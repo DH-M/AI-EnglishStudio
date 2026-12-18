@@ -7,8 +7,8 @@
 | 本地 SQLite 旁证 | 已有项目便携 CPython 3.14.11 / SQLite 3.50.4；不是 GRDB 或 iOS 的验收环境 |
 | GitHub | DH-M/AI-EnglishStudio；登录态仓库页面确认 Private；开始时空仓库 |
 | macOS Runner | P0 计划标准 macos-15、Xcode 16.4、iOS 18.5 模拟器；配额与实际可运行性须以仓库 Actions 为准 |
-| iPhone 与 iOS | 本人确认 iPhone 12 用于测试，iPhone 17 是主力机；系统版本待确认。iPhone 16 仅是 CI 模拟器设备名 |
-| Apple Developer Program | 本人确认尚未加入付费计划；P0 模拟器无需签名，真机拟用可配对的 Mac 上的 Xcode Personal Team，Mac 可用性待确认 |
+| iPhone 与 iOS | 本人确认 iPhone 12 / iOS 27.2 用于测试，iPhone 17 是主力机。iPhone 16 仅是 CI 模拟器设备名 |
+| Apple Developer Program | 本人确认尚未加入付费计划；P0 模拟器无需签名，真机拟用可配对的 Mac 上的 Xcode Personal Team，Mac 可用性待确认；官方 Xcode 27.2 需要 macOS Tahoe 26.6 或更新版本 |
 | AI API | DeepSeek / 通义账户是否可用未知；P0 不请求 API Key，不调用模型 |
 | Bundle ID | Spike 使用 `com.dhm.englishstudio.spike`；生产候选 `com.dhm.aienglishstudio`，签名前核验可用性 |
 

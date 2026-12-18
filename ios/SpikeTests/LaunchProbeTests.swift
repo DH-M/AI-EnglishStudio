@@ -5,6 +5,23 @@ import UIKit
 @testable import EnglishStudioSpike
 
 final class LaunchProbeTests: XCTestCase {
+    @MainActor
+    func testAudioProbeLoadsWithoutRequestingPermissions() {
+        for key in ["NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"] {
+            let purpose = Bundle.main.object(forInfoDictionaryKey: key) as? String
+            XCTAssertFalse(purpose?.isEmpty ?? true, "Missing permission explanation for \(key)")
+        }
+        let speech = OfflineSpeechProbe()
+        XCTAssertEqual(speech.state, .idle)
+        XCTAssertFalse(speech.isBusy)
+        speech.start(fileURL: URL(string: "https://example.invalid/audio.m4a")!)
+        XCTAssertEqual(speech.state, .failed)
+        XCTAssertFalse(speech.isBusy)
+        let host = UIHostingController(rootView: AudioProbeView())
+        host.loadViewIfNeeded()
+        XCTAssertTrue(host.isViewLoaded)
+    }
+
     func testConfirmationIsExplicitAndIdempotent() {
         var probe = LaunchProbe.waiting
         XCTAssertEqual(probe, .waiting)

@@ -48,10 +48,10 @@ check_xcode_summary() {
   python3 -c '
 import json, sys
 s = json.load(sys.stdin)
-if not (type(s.get("totalTestCount")) is int and s["totalTestCount"] >= 5
+if not (type(s.get("totalTestCount")) is int and s["totalTestCount"] >= 6
         and s.get("passedTests") == s["totalTestCount"] and s.get("failedTests") == 0
         and s.get("skippedTests") == 0):
-    sys.exit("Expected at least five launched and passing simulator XCTests, with no failures or skips.")
+    sys.exit("Expected at least six launched and passing simulator XCTests, with no failures or skips.")
 print("Verified simulator tests:", s["passedTests"])
 '
 }
@@ -90,8 +90,8 @@ PY
 }
 
 case "${1:-}" in
-  preflight|data|simulator) ;;
-  *) printf >&2 'Usage: bash scripts/ci-p0-ios.sh {preflight|data|simulator}\n'; exit 64 ;;
+  preflight|data|simulator|device) ;;
+  *) printf >&2 'Usage: bash scripts/ci-p0-ios.sh {preflight|data|simulator|device}\n'; exit 64 ;;
 esac
 
 : "${RUNNER_TEMP:?Set RUNNER_TEMP to a fresh scratch directory for the CI evidence.}"
@@ -160,5 +160,22 @@ PY
     xcrun xcresulttool get test-results summary --path "$out/AppTests.xcresult" \
       > "$out/simulator-summary.json"
     check_xcode_summary < "$out/simulator-summary.json"
+    ;;
+  device)
+    xcodebuild -project ios/EnglishStudioSpike.xcodeproj -scheme EnglishStudioSpike \
+      -configuration Release -destination 'generic/platform=iOS' -sdk iphoneos \
+      -derivedDataPath "$RUNNER_TEMP/p0-device" \
+      -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | sanitize | tee "$out/device-build.log"
+    python3 - "$RUNNER_TEMP/p0-device/Build/Products/Release-iphoneos/EnglishStudioSpike.app/Info.plist" <<'PY'
+import pathlib, plistlib, sys
+with pathlib.Path(sys.argv[1]).open("rb") as stream:
+    info = plistlib.load(stream)
+if info.get("DTPlatformName") != "iphoneos":
+    sys.exit("Expected a genuine iPhone device build, not a simulator product.")
+for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"):
+    if not isinstance(info.get(key), str) or not info[key].strip():
+        sys.exit(f"Missing iPhone permission purpose string: {key}")
+print("Verified unsigned iPhone build and both permission purposes; not installed or tested on a device.")
+PY
     ;;
 esac

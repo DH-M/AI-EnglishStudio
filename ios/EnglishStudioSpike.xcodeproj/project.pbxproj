@@ -56,6 +56,8 @@
 				AAAAAAAAAAAAAAAAAAAAAAAA,
 				AAAAAAAAAAAAAAAAAAAAAAAB,
 				BBBBBBBBBBBBBBBBBBBBBB01,
+				BBBBBBBBBBBBBBBBBBBBBB03,
+				BBBBBBBBBBBBBBBBBBBBBB05,
 			);
 			path = SpikeApp;
 			sourceTree = "<group>";
@@ -154,6 +156,26 @@
 			isa = PBXBuildFile;
 			fileRef = BBBBBBBBBBBBBBBBBBBBBB01;
 		};
+		BBBBBBBBBBBBBBBBBBBBBB03 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = AudioProbe.swift;
+			sourceTree = "<group>";
+		};
+		BBBBBBBBBBBBBBBBBBBBBB04 = {
+			isa = PBXBuildFile;
+			fileRef = BBBBBBBBBBBBBBBBBBBBBB03;
+		};
+		BBBBBBBBBBBBBBBBBBBBBB05 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = OfflineSpeechProbe.swift;
+			sourceTree = "<group>";
+		};
+		BBBBBBBBBBBBBBBBBBBBBB06 = {
+			isa = PBXBuildFile;
+			fileRef = BBBBBBBBBBBBBBBBBBBBBB05;
+		};
 		AAAAAAAAAAAAAAAAAAAAAAAD = {
 			isa = PBXBuildFile;
 			fileRef = AAAAAAAAAAAAAAAAAAAAAAAA;
@@ -177,6 +199,8 @@
 				AAAAAAAAAAAAAAAAAAAAAAAD,
 				AAAAAAAAAAAAAAAAAAAAAAAE,
 				BBBBBBBBBBBBBBBBBBBBBB02,
+				BBBBBBBBBBBBBBBBBBBBBB04,
+				BBBBBBBBBBBBBBBBBBBBBB06,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,6 +328,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "AI English Studio";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在你点击录音时使用麦克风。录音保存在这台设备上。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "仅在你主动试用识别时，对已保存的录音进行设备端英文识别。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -324,6 +350,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "AI English Studio";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在你点击录音时使用麦克风。录音保存在这台设备上。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "仅在你主动试用识别时，对已保存的录音进行设备端英文识别。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (

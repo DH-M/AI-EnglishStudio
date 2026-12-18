@@ -4,6 +4,13 @@ import SwiftUI
 
 @main
 struct EnglishStudioSpikeApp: App {
+    private var homeView: some View {
+        NavigationStack {
+            SpikeHome()
+                .toolbar { NavigationLink("真机音频验证") { AudioProbeView() } }
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG && targetEnvironment(simulator)
@@ -11,10 +18,10 @@ struct EnglishStudioSpikeApp: App {
                 Text("P0 simulator persistence probe")
                     .task { await PersistenceProbeRunner.shared.run(probe) }
             } else {
-                SpikeHome()
+                homeView
             }
             #else
-            SpikeHome()
+            homeView
             #endif
         }
     }

@@ -48,6 +48,11 @@ jobs:
         timeout-minutes: 4
         run: python3 scripts/ci-p0-restart.py
 
+      - name: Compile the unsigned physical-device target and verify permission descriptions
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 7
+        run: bash scripts/ci-p0-ios.sh device
+
       - name: Retain evidence (success or failure; never DerivedData)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

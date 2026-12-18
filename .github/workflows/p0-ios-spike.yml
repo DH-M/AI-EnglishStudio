@@ -4,6 +4,12 @@ on:
   push:
     branches: ['spike/p0-ios']
   workflow_dispatch:
+    inputs:
+      unsigned_ipa:
+        description: Package the verified iPhoneOS build for local signing
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -19,7 +25,7 @@ jobs:
       github.event.repository.private == true &&
       github.ref == 'refs/heads/spike/p0-ios'
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -49,9 +55,29 @@ jobs:
         run: python3 scripts/ci-p0-restart.py
 
       - name: Compile the unsigned physical-device target and verify permission descriptions
+        id: device
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         timeout-minutes: 7
         run: bash scripts/ci-p0-ios.sh device
+
+      - name: Package verified iPhoneOS build for local signing
+        id: unsigned_ipa
+        if: >-
+          success() && steps.device.outcome == 'success' &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p0-ipa]')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
+        timeout-minutes: 4
+        run: python3 scripts/ci-p0-ipa.py
+
+      - name: Retain the opt-in unsigned IPA
+        if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: p0-iphone12-unsigned-ipa
+          path: ${{ runner.temp }}/p0-unsigned-ipa/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
 
       - name: Retain evidence (success or failure; never DerivedData)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}

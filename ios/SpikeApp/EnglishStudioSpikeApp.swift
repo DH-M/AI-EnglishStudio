@@ -5,7 +5,18 @@ import SwiftUI
 @main
 struct EnglishStudioSpikeApp: App {
     var body: some Scene {
-        WindowGroup { SpikeHome() }
+        WindowGroup {
+            #if DEBUG && targetEnvironment(simulator)
+            if let probe = PersistenceProbe(arguments: Array(ProcessInfo.processInfo.arguments.dropFirst())) {
+                Text("P0 simulator persistence probe")
+                    .task { await PersistenceProbeRunner.shared.run(probe) }
+            } else {
+                SpikeHome()
+            }
+            #else
+            SpikeHome()
+            #endif
+        }
     }
 }
 

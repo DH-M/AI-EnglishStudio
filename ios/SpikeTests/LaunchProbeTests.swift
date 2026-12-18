@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 import SwiftUI
 import UIKit
@@ -26,6 +27,54 @@ final class LaunchProbeTests: XCTestCase {
         XCTAssertTrue(files.fileExists(atPath: url.path))
         XCTAssertEqual(try SpikeStorage.read(id, at: url), "synthetic-cup")
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func testProbeRequiresExactOptInArguments() {
+        let nonce = "432578ba-c2cd-4000-a83b-a214c61fd465"
+        XCTAssertNotNil(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce, "write"]))
+        XCTAssertNotNil(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce, "read"]))
+        XCTAssertNil(PersistenceProbe(arguments: []))
+        XCTAssertNil(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce.uppercased(), "read"]))
+        XCTAssertNil(PersistenceProbe(arguments: ["--p0-persistence-probe", "../" + nonce, "read"]))
+        XCTAssertNil(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce, "READ"]))
+        XCTAssertNil(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce, "read", "extra"]))
+    }
+
+    func testProbeReceiptsDoNotOverwriteAndReadRequiresActualDatabase() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        addTeardownBlock { try FileManager.default.removeItem(at: folder) }
+        let nonce = UUID().uuidString.lowercased()
+        let write = try XCTUnwrap(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce, "write"]))
+        let read = try XCTUnwrap(PersistenceProbe(arguments: ["--p0-persistence-probe", nonce, "read"]))
+        let fixture = folder.appendingPathComponent("P0PersistenceProbe").appendingPathComponent(nonce)
+        try write.execute(in: folder)
+        let writeResult = fixture.appendingPathComponent("write-result.json")
+        let writtenBytes = try Data(contentsOf: writeResult)
+        let written = try JSONDecoder().decode(PersistenceProbe.Receipt.self, from: writtenBytes)
+        XCTAssertTrue(written.ok)
+        XCTAssertEqual(written.nonce, nonce)
+        XCTAssertEqual(written.phase, .write)
+        XCTAssertGreaterThan(try XCTUnwrap(written.id), 0)
+        XCTAssertEqual(written.label, "synthetic-cup")
+        XCTAssertEqual(written.count, 1)
+        XCTAssertThrowsError(try write.execute(in: folder))
+        XCTAssertEqual(try Data(contentsOf: writeResult), writtenBytes)
+
+        // A valid write receipt alone must not pass; do not recreate the removed SQLite file.
+        let database = fixture.appendingPathComponent("probe.sqlite")
+        try files.removeItem(at: database)
+        try read.execute(in: folder)
+        let readResult = fixture.appendingPathComponent("read-result.json")
+        let reopened = try JSONDecoder().decode(PersistenceProbe.Receipt.self,
+                                                from: Data(contentsOf: readResult))
+        XCTAssertFalse(reopened.ok)
+        XCTAssertEqual(reopened.phase, .read)
+        XCTAssertEqual(reopened.code, PersistenceProbe.Failure.invalidDatabase.rawValue)
+        XCTAssertFalse(files.fileExists(atPath: database.path))
+    }
+    #endif
 
     @MainActor
     func testSpikeEntryLoadsInNativeAppHost() {

@@ -19,7 +19,7 @@ jobs:
       github.event.repository.private == true &&
       github.ref == 'refs/heads/spike/p0-ios'
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -38,9 +38,15 @@ jobs:
         run: bash scripts/ci-p0-ios.sh data
 
       - name: Build the app and run its hosted unit tests on an iPhone simulator
+        id: simulator
         if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
         timeout-minutes: 14
         run: bash scripts/ci-p0-ios.sh simulator
+
+      - name: Verify local database survives app termination and relaunch
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 4
+        run: python3 scripts/ci-p0-restart.py
 
       - name: Retain evidence (success or failure; never DerivedData)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}

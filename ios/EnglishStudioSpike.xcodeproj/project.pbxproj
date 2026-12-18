@@ -55,6 +55,7 @@
 			children = (
 				AAAAAAAAAAAAAAAAAAAAAAAA,
 				AAAAAAAAAAAAAAAAAAAAAAAB,
+				BBBBBBBBBBBBBBBBBBBBBB01,
 			);
 			path = SpikeApp;
 			sourceTree = "<group>";
@@ -143,6 +144,16 @@
 			path = LaunchProbeTests.swift;
 			sourceTree = "<group>";
 		};
+		BBBBBBBBBBBBBBBBBBBBBB01 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PersistenceProbe.swift;
+			sourceTree = "<group>";
+		};
+		BBBBBBBBBBBBBBBBBBBBBB02 = {
+			isa = PBXBuildFile;
+			fileRef = BBBBBBBBBBBBBBBBBBBBBB01;
+		};
 		AAAAAAAAAAAAAAAAAAAAAAAD = {
 			isa = PBXBuildFile;
 			fileRef = AAAAAAAAAAAAAAAAAAAAAAAA;
@@ -165,6 +176,7 @@
 			files = (
 				AAAAAAAAAAAAAAAAAAAAAAAD,
 				AAAAAAAAAAAAAAAAAAAAAAAE,
+				BBBBBBBBBBBBBBBBBBBBBB02,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

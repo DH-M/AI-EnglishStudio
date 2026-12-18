@@ -7,11 +7,22 @@ choose_device() {
   python3 -c '
 import json, sys, uuid
 devices = json.load(sys.stdin)["devices"].get("com.apple.CoreSimulator.SimRuntime.iOS-18-5", [])
-ids = sorted({str(uuid.UUID(d["udid"])) for d in devices
-              if d.get("isAvailable") is True and d.get("name") == "iPhone 16"})
+ids = set()
+for device in devices:
+    if device.get("isAvailable") is not True or device.get("name") != "iPhone 16":
+        continue
+    udid = device["udid"]
+    try:
+        valid = type(udid) is str and str(uuid.UUID(udid)) == udid.lower()
+    except ValueError:
+        valid = False
+    if not valid:
+        sys.exit("Invalid simulator ID from simctl.")
+    # xcodebuild destination IDs are case-sensitive; preserve the exact value.
+    ids.add(udid)
 if not ids:
     sys.exit("No available iPhone 16 with iOS 18.5 on this runner.")
-print(ids[0])
+print(min(ids))
 '
 }
 
@@ -37,22 +48,45 @@ check_xcode_summary() {
   python3 -c '
 import json, sys
 s = json.load(sys.stdin)
-if not (type(s.get("totalTestCount")) is int and s["totalTestCount"] > 0
+if not (type(s.get("totalTestCount")) is int and s["totalTestCount"] >= 5
         and s.get("passedTests") == s["totalTestCount"] and s.get("failedTests") == 0
         and s.get("skippedTests") == 0):
-    sys.exit("Expected at least one launched and passing simulator XCTest, with no failures or skips.")
+    sys.exit("Expected at least five launched and passing simulator XCTests, with no failures or skips.")
 print("Verified simulator tests:", s["passedTests"])
 '
 }
 
-check_xunit() {
-  python3 -c '
-import sys, xml.etree.ElementTree as ET
-cases = ET.parse(sys.argv[1]).getroot().findall(".//testcase")
-if not cases or any(c.find(t) is not None for c in cases for t in ("failure", "error", "skipped")):
-    sys.exit("Expected nonempty passing SwiftPM test evidence; skips/failures are not accepted.")
-print("Verified SwiftPM tests:", len(cases))
-' "$1"
+check_data_tests() {
+  python3 - "$1" "$2" <<'PY'
+import json, pathlib, re, sys
+
+baseline = {
+    "testCRUDRoundTripsTextAndDoesNotReuseDeletedID",
+    "testUnknownRecordIsNotReportedAsUpdatedOrDeleted",
+    "testReopenOnDiskPreservesUpdatesAndDeletion",
+    "testOpensHistoricalV1WithoutLosingTextAndMigratesOnlyOnce",
+    "testFailedMigrationRollsBackItsWritesAndSchemaChange",
+    "testNewerSchemaIsRejectedWithoutResettingRows",
+    "testConcurrentWritersDoNotLoseUpdates",
+}
+log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+started, passed, bad = [], [], []
+for raw in log.splitlines():
+    if not raw.startswith("Test Case "):
+        continue
+    m = re.fullmatch(r"Test Case '-\[(?:[A-Za-z_]\w*\.)*ProbeRepositoryTests (test[A-Za-z_]\w*)\]' (started|passed|failed|skipped)(?: \([^)]*\))?\.", raw)
+    if m is None:
+        bad.append(raw)
+        continue
+    name, outcome = m.groups()
+    {"started": started, "passed": passed, "failed": bad, "skipped": bad}[outcome].append(name)
+if (bad or not baseline <= set(passed) or len(set(passed)) != len(passed)
+    or sorted(started) != sorted(passed)):
+    sys.exit("Expected one genuine passing XCTest for every GRDB baseline case, with no skips or failures.")
+report = {"requiredCount": len(baseline), "passedCount": len(passed), "passedCases": sorted(passed)}
+pathlib.Path(sys.argv[2]).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+print("Verified SwiftPM XCTest cases:", len(passed))
+PY
 }
 
 case "${1:-}" in
@@ -82,11 +116,11 @@ case "$1" in
     ;;
   data)
     xcrun swift test --force-resolved-versions --package-path packages/LocalDataSpike \
-      --parallel --num-workers 1 --disable-swift-testing --xunit-output "$out/grdb-tests.xml" 2>&1 | sanitize | tee "$out/grdb.log"
-    check_xunit "$out/grdb-tests.xml"
+      --disable-swift-testing 2>&1 | sanitize | tee "$out/grdb.log"
+    check_data_tests "$out/grdb.log" "$out/grdb-tests.json"
     ;;
   simulator)
-    udid=$(xcrun simctl list devices available --json | choose_device)
+    read -r udid < "$out/simulator-id.txt"
     printf 'Selected iPhone 16 / iOS 18.5 (%s)\n' "$udid"
     xcodebuild -resolvePackageDependencies -project ios/EnglishStudioSpike.xcodeproj \
       -scheme EnglishStudioSpike -derivedDataPath "$RUNNER_TEMP/p0-derived" \

@@ -1,0 +1,37 @@
+# Apple/Xcode, package builds and CI output
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+.ci-results/
+ci-artifacts/
+artifacts/
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.pem
+*.p8
+*.key
+.env
+.env.*
+!.env.example
+
+# Never add personal data or machine-local settings
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.m4a
+recordings/
+.vscode/
+__pycache__/

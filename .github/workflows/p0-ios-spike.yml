@@ -1,0 +1,52 @@
+# Private P0 smoke only. No pull_request_target, releases, credentials or signing jobs.
+name: P0 iOS spike
+on:
+  push:
+    branches: ['spike/p0-ios']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p0-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    if: >-
+      github.repository == 'DH-M/AI-EnglishStudio' &&
+      github.event.repository.private == true &&
+      github.ref == 'refs/heads/spike/p0-ios'
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: Check out the triggering commit
+        id: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Record and check the build environment
+        id: preflight
+        run: bash scripts/ci-p0-ios.sh preflight
+
+      - name: Test GRDB using the host Swift package
+        timeout-minutes: 8
+        run: bash scripts/ci-p0-ios.sh data
+
+      - name: Build the app and run its hosted unit tests on an iPhone simulator
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
+        timeout-minutes: 14
+        run: bash scripts/ci-p0-ios.sh simulator
+
+      - name: Retain evidence (success or failure; never DerivedData)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: p0-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p0-evidence/
+          if-no-files-found: error
+          retention-days: 3

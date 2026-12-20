@@ -36,6 +36,17 @@ final class P3CourseUITests: XCTestCase {
         tap(app, "p3.listen")
         label(app, "p3.audioStatus", "Course audio finished.")
     }
+    @MainActor private func choose(_ app: XCUIApplication, position: Int, mode: String,
+                                     file: StaticString = #filePath, line: UInt = #line) {
+        tap(app, "p3.activity", file: file, line: line)
+        let title = "\(position). \(mode)"
+        let option = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 8), title, file: file, line: line)
+        XCTAssertTrue(option.isHittable, title, file: file, line: line)
+        option.tap()
+        label(app, "p3.activity.position", "Activity \(position) of 7", file: file, line: line)
+        label(app, "p31.mode", mode, file: file, line: line)
+    }
     @MainActor private func hidden(_ app: XCUIApplication, _ answer: String,
                                    file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(e(app, "p3.english").exists, file: file, line: line)
@@ -109,8 +120,7 @@ final class P3CourseUITests: XCTestCase {
     @MainActor func testHiddenRecallSupportAndRepeatPractice() {
         let app = fresh()
         open(app, "daily-wash")
-        for _ in 0..<5 { tap(app, "p3.next") }
-        label(app, "p31.mode", "Apply")
+        choose(app, position: 6, mode: "Apply")
         hidden(app, "I wash my cup after breakfast.")
         XCTAssertFalse(e(app, "p3.listen").exists)
         tap(app, "p31.begin")
@@ -134,15 +144,14 @@ final class P3CourseUITests: XCTestCase {
     @MainActor func testReviewAndTransferDoNotExposeTheModel() {
         let app = fresh()
         open(app, "food-milk")
-        for _ in 0..<3 { tap(app, "p3.next") }
-        label(app, "p31.mode", "Review")
+        choose(app, position: 4, mode: "Review")
         hidden(app, "milk")
         tap(app, "p31.skip")
         label(app, "p3.progress", "0 of 7 studied")
         tap(app, "p31.repeat")
         hidden(app, "milk")
-        for _ in 0..<3 { tap(app, "p3.next") }
-        label(app, "p31.mode", "Transfer")
+        label(app, "p3.activity.position", "Activity 4 of 7")
+        choose(app, position: 7, mode: "Transfer")
         hidden(app, "Would you like some milk?")
         XCTAssertFalse(e(app, "p3.listen").exists)
         tap(app, "p31.reveal")

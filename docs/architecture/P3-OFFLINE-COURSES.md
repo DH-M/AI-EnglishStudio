@@ -1,5 +1,7 @@
 # P3 离线课程包 v1 和学习历史
 
+> 本文为 P3 已发布 v1 格式的历史规范。P3.1 兼容读取 v1；新增知识引用、能力维度和教学模式的正式发布采用 [v2 schema](offline-course-v2.schema.json)。[ADR-006](ADR-006-course-evidence.md) 和 [P3.1 开发与复审](../dev/P3.1-ENGINEERING.md) 补充当前的绑定、隔离、逐版迁移及同版资源修复策略。两个 schema 均不要求每课包含全部题型。
+
 实现依据：设计 01–06，特别是 05 §8。内置包位于 `ios/Resources/Courses/starter-en/`；课程独立于 SwiftUI，不需要联网、AI SDK 或下载语音模型。
 
 ## 作者契约

@@ -36,7 +36,12 @@ struct LessonStudyView: View {
                         ForEach(lesson.items.indices, id: \.self) { n in
                             Text("\(n + 1). \(lesson.items[n].mode?.rawValue.capitalized ?? "Legacy")").tag(n)
                         }
-                    }.accessibilityIdentifier("p3.activity").disabled(saving)
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("p3.activity")
+                    .disabled(saving)
+                    Text("Activity \(index + 1) of \(lesson.items.count)")
+                        .font(.caption).accessibilityIdentifier("p3.activity.position")
                     LessonCard(workspace: workspace, lesson: lesson, item: item,
                                mode: item.mode ?? Self.legacyPresentation(item),
                                alreadyStudied: finished.contains(item.id), saving: saving,

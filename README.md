@@ -1,15 +1,10 @@
 # AI English Studio
 
-个人 iPhone 英语听说练习工具。先听懂场景里的英语，再按指令做选择、回听自己的口语、尝试不看提示表达和复习。翻译只作为可选提示，不做语法背诵；免看屏听力与互动学习保持分开。核心学习离线可用，AI 不是入口的前置条件。
+个人 iPhone 英语听说应用。本分支为 **P1 工程基础候选**，不是 V1.0 正式发布。首页、七个功能入口、依赖注入、随包合成资源验证和 P0 音频/本地交互探针可用；未实现的学习或 AI 功能明确为待开发。没有账号体系、AI SDK 或新模型。
 
-当前是 **P0 技术验证**，不是可使用、可安装的 V1.0。此阶段不包含正式课程、登录、API 接入或发布包。
+- [阶段状态及验收边界](docs/dev/ROADMAP.md) · [P1 实施记录](docs/dev/P1-ENGINEERING.md) · [P1 真机清单](docs/dev/P1-DEVICE.md)
+- [工程生成](docs/architecture/ADR-005-xcodegen.md) · [课程资源管理](docs/dev/P1-COURSE-RESOURCES.md) · [SwiftUI 骨架](docs/dev/P1-SHELL.md)
+- [P0 基线](docs/dev/P1-BASELINE.md) · [已有真机证据](docs/dev/P0-04-DEVICE-MATRIX.md) · [Windows 个人签名方法](docs/dev/P0-04-SIDELOADLY.md)
+- [开源评估](docs/OPEN_SOURCE_EVALUATION.md) · [依赖清单](docs/DEPENDENCY_INVENTORY.md) · [许可](THIRD_PARTY_NOTICES.md)
 
-- [开发阶段和验收](docs/dev/ROADMAP.md)
-- [开发环境](docs/dev/ENVIRONMENT_BASELINE.md)
-- [P0 开发、测试和复审记录](docs/dev/P0.md)
-- [原生构建、数据库和冷启动验证结果](docs/dev/P0-RESULTS.md)
-- [iPhone 12 音频真机安装和测试](docs/dev/P0-04-INSTALL.md)
-- [Windows：用 Sideloadly 安装 P0 测试包](docs/dev/P0-04-SIDELOADLY.md)
-- [Xcode、数据库、音频和签名决策](docs/architecture/)
-
-Windows 用于编辑、提交和复核；以真实 macOS/Xcode 模拟器测试确认 iOS 工程。以真实 iPhone 验证麦克风、录音回放和权限；不把模拟器或 Windows 结果当成真机验收。不提交任何个人录音、密钥、签名资料或原始学习数据。
+Windows 无需安装 Xcode；CI 固定 macOS/Xcode，生成原生工程并执行模拟器和真机构建。IPA 为未个人签名的 ARM64 设备包；需要自己签名安装。仅使用 iPhone 12 / iOS 27.2 做本轮验收，现阶段无需动用主力机。P1 候选交付后暂停，等待反馈，不提前进入 P2。

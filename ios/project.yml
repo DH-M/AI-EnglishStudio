@@ -51,7 +51,7 @@ targets:
     settings:
       base:
         CODE_SIGN_STYLE: Automatic
-        CURRENT_PROJECT_VERSION: '1'
+        CURRENT_PROJECT_VERSION: '2'
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: AI English Studio
         INFOPLIST_KEY_NSMicrophoneUsageDescription: 仅在你点击录音时使用麦克风。录音保存在这台设备上。
@@ -83,15 +83,33 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dhm.aienglishstudio.spike.tests
         PRODUCT_NAME: '$(TARGET_NAME)'
         TEST_HOST: '$(BUILT_PRODUCTS_DIR)/EnglishStudioSpike.app/EnglishStudioSpike'
+  EnglishStudioShellUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ShellUITests
+        includes: ['*.swift', '**/*.swift']
+    dependencies:
+      - target: EnglishStudioSpike
+        link: false
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dhm.aienglishstudio.spike.shelluitests
+        PRODUCT_NAME: '$(TARGET_NAME)'
+        TEST_TARGET_NAME: EnglishStudioSpike
+        LD_RUNPATH_SEARCH_PATHS: '$(inherited) @executable_path/Frameworks @loader_path/Frameworks'
 schemes:
   EnglishStudioSpike:
     build:
       targets:
         EnglishStudioSpike: all
         EnglishStudioSpikeTests: [test]
+        EnglishStudioShellUITests: [test]
     test:
       config: Debug
-      targets: [EnglishStudioSpikeTests]
+      targets: [EnglishStudioSpikeTests, EnglishStudioShellUITests]
     run:
       config: Debug
     profile:

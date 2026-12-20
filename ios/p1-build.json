@@ -6,7 +6,7 @@
   "p1Ref": "refs/heads/feat/p1-foundation",
   "minimumOS": "17.0",
   "version": "0.1",
-  "build": "1",
+  "build": "2",
   "ipa": "AI-English-Studio-P1-unsigned.ipa",
   "evidence": "p0-evidence",
   "derived": "p0-derived",
@@ -24,6 +24,9 @@
     "EnglishStudioSpikeTests": [
       "SpikeTests",
       "ResourceTests"
+    ],
+    "EnglishStudioShellUITests": [
+      "ShellUITests"
     ]
   },
   "resourceRoots": {
@@ -31,6 +34,7 @@
       ".p1-resource-stage/Courses",
       "Resources/Legal/GRDB-LICENSE.txt"
     ],
-    "EnglishStudioSpikeTests": []
+    "EnglishStudioSpikeTests": [],
+    "EnglishStudioShellUITests": []
   }
 }

@@ -7,5 +7,11 @@
   "LaunchProbeTests/testSpikeEntryLoadsInNativeAppHost",
   "CourseFixtureTests/testCourseFixtureIsDecodedInActualAppBundle",
   "CourseFixtureTests/testMissingFixtureFailsWithoutFallingBackToUserFiles",
-  "CourseFixtureTests/testFixtureRefusesMetadataThatPointsOutsideBundle"
+  "CourseFixtureTests/testFixtureRefusesMetadataThatPointsOutsideBundle",
+  "AppShellTests/testLiveShellListsAllModulesWithoutProviders",
+  "AppShellTests/testMocksDriveLocalCheckAndAIState",
+  "AppShellTests/testLocalFixtureRequiresOptInAndSurvivesNewRepository",
+  "AppShellTests/testUnexpectedFixtureIsNeverReplaced",
+  "AppShellTests/testShellAndEveryDestinationLoadInAppHost",
+  "ShellNavigationUITests/testNavigateToRecordingAndConfirmLocalInteraction"
 ]

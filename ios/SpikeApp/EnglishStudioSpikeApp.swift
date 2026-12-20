@@ -3,13 +3,10 @@ import LocalDataSpike
 import SwiftUI
 
 @main
+@MainActor
 struct EnglishStudioSpikeApp: App {
-    private var homeView: some View {
-        NavigationStack {
-            SpikeHome()
-                .toolbar { NavigationLink("真机音频验证") { AudioProbeView() } }
-        }
-    }
+    private let container = AppContainer.live()
+    private var homeView: some View { StudioShell(container: container) }
 
     var body: some Scene {
         WindowGroup {

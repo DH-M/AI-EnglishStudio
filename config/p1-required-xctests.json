@@ -1,0 +1,11 @@
+[
+  "LaunchProbeTests/testAudioProbeLoadsWithoutRequestingPermissions",
+  "LaunchProbeTests/testConfirmationIsExplicitAndIdempotent",
+  "LaunchProbeTests/testDatabaseReopensInAppSandbox",
+  "LaunchProbeTests/testProbeRequiresExactOptInArguments",
+  "LaunchProbeTests/testProbeReceiptsDoNotOverwriteAndReadRequiresActualDatabase",
+  "LaunchProbeTests/testSpikeEntryLoadsInNativeAppHost",
+  "CourseFixtureTests/testCourseFixtureIsDecodedInActualAppBundle",
+  "CourseFixtureTests/testMissingFixtureFailsWithoutFallingBackToUserFiles",
+  "CourseFixtureTests/testFixtureRefusesMetadataThatPointsOutsideBundle"
+]

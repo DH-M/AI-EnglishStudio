@@ -14,12 +14,13 @@ import sys
 import tempfile
 import zipfile
 
-REPO = "DH-M/AI-EnglishStudio"
-REF = "refs/heads/spike/p0-ios"
-APP = "EnglishStudioSpike.app"
-APP_EXECUTABLE = "EnglishStudioSpike"
-IPA = "AI-English-Studio-P0-unsigned.ipa"
-BUNDLE = "com.dhm.aienglishstudio.spike"
+from p1_ci_context import CONFIG, REPO, authorized_event
+
+REF = CONFIG["p1Ref"]
+APP_EXECUTABLE = CONFIG["product"]
+APP = APP_EXECUTABLE + ".app"
+IPA = CONFIG["ipa"]
+BUNDLE = CONFIG["bundle"]
 ARCHIVE_ROOT = f"Payload/{APP}"
 SENSITIVE_PARTS = {"__macosx", "_codesignature", "sc_info", "coderesources", ".ds_store"}
 SENSITIVE_EXTENSIONS = {
@@ -143,20 +144,9 @@ def verify_macho(path: Path) -> str:
 
 
 def main() -> None:
-    expected = {
-        "GITHUB_ACTIONS": "true", "RUNNER_OS": "macOS", "RUNNER_ENVIRONMENT": "github-hosted",
-        "GITHUB_REPOSITORY": REPO, "GITHUB_REF": REF, "GITHUB_JOB": "simulator",
-    }
-    if sys.platform != "darwin" or any(os.environ.get(k) != v for k, v in expected.items()):
-        raise PackageError("IPA packaging is restricted to the authorized private GitHub macOS job")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
-    if not (event.get("repository", {}).get("private") is True and (
-        (os.environ.get("GITHUB_EVENT_NAME") == "push" and
-         "[p0-ipa]" in (event.get("head_commit") or {}).get("message", "").casefold())
-        or (os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and
-            (event.get("inputs") or {}).get("unsigned_ipa") in (True, "true"))
-    )):
-        raise PackageError("no matching opt-in to package this private build")
+    if sys.platform != "darwin" or not authorized_event(os.environ, event, package=True):
+        raise PackageError("no authorized private P1 candidate event")
     sha = os.environ["GITHUB_SHA"]
     run_id, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
     if (
@@ -168,7 +158,7 @@ def main() -> None:
     root = Path(os.environ["RUNNER_TEMP"])
     if not root.is_absolute() or not root.is_dir():
         raise PackageError("expected an isolated Actions temporary directory")
-    app = root / "p0-device" / "Build" / "Products" / "Release-iphoneos" / APP
+    app = root / CONFIG["deviceDerived"] / "Build" / "Products" / "Release-iphoneos" / APP
     entries, code = app_tree(app)
     with (app / "Info.plist").open("rb") as f:
         info = plistlib.load(f)
@@ -176,7 +166,8 @@ def main() -> None:
     if (
         info.get("DTPlatformName") != "iphoneos" or info.get("CFBundleIdentifier") != BUNDLE
         or info.get("CFBundleExecutable") != APP_EXECUTABLE
-        or type(minimum) is not str or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", minimum)
+        or minimum != CONFIG["minimumOS"] or info.get("CFBundleVersion") != CONFIG["build"]
+        or info.get("CFBundleShortVersionString") != CONFIG["version"]
     ):
         raise PackageError("app plist is not the expected unsigned iPhone project")
     states = {verify_macho(binary) for binary in code}
@@ -196,6 +187,7 @@ def main() -> None:
         archive = validated / IPA
         run("/usr/bin/ditto", "-c", "-k", "--norsrc", "--keepParent", str(payload), str(archive))
         check_archive(archive, entries)
+        run(sys.executable, "scripts/p1-assets.py", "verify-ipa", str(archive))
         with archive.open("rb") as f:
             checksum = digest(f)
         (validated / f"{IPA}.sha256").write_text(f"{checksum}  {IPA}\n", encoding="ascii")
@@ -206,10 +198,11 @@ def main() -> None:
             "architectures": ["arm64"], "minimumOSVersion": minimum,
             "signing": "linker-ad-hoc" if "linker-ad-hoc" in states else "unsigned",
             "requiresLocalSigning": True, "xcodeVersion": "16.4", "xcodeBuild": "16F6",
+            "marketingVersion": info["CFBundleShortVersionString"], "buildNumber": info["CFBundleVersion"],
             "sdkVersion": sdk, "packageFiles": len(entries),
         }
         (validated / "package.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        out = root / "p0-unsigned-ipa"
+        out = root / "p1-unsigned-ipa"
         if out.exists():
             raise PackageError("refusing to replace previously published IPA artifacts")
         validated.rename(out)

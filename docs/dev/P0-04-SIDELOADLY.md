@@ -14,4 +14,4 @@
 
 - 源码 `af8b2de35ead3de875fd673fb9cdcdb097470259`，[私有 CI 构建](https://github.com/DH-M/AI-EnglishStudio/actions/runs/50247993809)成功：[下载制品 ZIP](https://github.com/DH-M/AI-EnglishStudio/actions/runs/50247993809/artifacts/17204903062)，留存 14 天。Windows 已另存解压后的原始 IPA、SHA-256 和构建清单在项目 `artifacts/ios-p0/50247993809/`，本地文件不会随 GitHub 到期删除。
 - 大小 1786071 字节；SHA-256 `c6481967015f0e228b0fe9a0b90a0247677ab787229f48e8de401a05e38be19c`。独立校验了 ZIP CRC、真机 `iphoneos` arm64 主程序（非 Simulator）、iOS 17.0 部署下限、权限用途说明，以及无嵌入签名/配置描述文件。运行包含 7 项 GRDB、6 项 iOS 模拟器 XCTest、App 重启与无签名 iPhone Release 构建，全部通过。
-- Windows 的打包检查通过 27 项合成测试，独立复审另执行 24 项布局、篡改、签名和平台筛查；合成检查不代替 macOS 已完成的实际打包。手机不在身边，未安装、未登录、未个人签名；iPhone 12 实装与 P0 音频结果待用户方便时测试。
+- Windows 的打包检查通过 27 项合成测试，独立复审另执行 24 项布局、篡改、签名和平台筛查；合成检查不代替 macOS 已完成的实际打包。12 月 18 日打包时手机不在身边；12 月 19 日用户确认已自行安装并实测。当前结果见[真机矩阵](P0-04-DEVICE-MATRIX.md)。

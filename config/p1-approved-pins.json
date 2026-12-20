@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "approved": [
+    {
+      "identity": "grdb.swift",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/groue/GRDB.swift.git",
+      "version": "7.6.1",
+      "revision": "8ba1bc9a96afc731a000fd4136dd13a5a46297bd"
+    }
+  ]
+}

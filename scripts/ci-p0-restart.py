@@ -12,8 +12,10 @@ import sys
 import time
 import uuid
 
-BUNDLE_ID = "com.dhm.aienglishstudio.spike"
-APP = "EnglishStudioSpike.app"
+from p1_ci_context import CONFIG, authorized_event
+
+BUNDLE_ID = CONFIG["bundle"]
+APP = CONFIG["product"] + ".app"
 RESULT_DIR = Path("Library", "Application Support", "P0PersistenceProbe")
 RESULT_KEYS = {"nonce", "phase", "ok", "id", "label", "count", "pid"}
 LABEL = "synthetic-cup"
@@ -162,19 +164,15 @@ def run_probe(device: str, app: Path, report: Path, command=simctl) -> None:
 
 
 def main() -> None:
-    expected_environment = {
-        "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "DH-M/AI-EnglishStudio",
-        "GITHUB_REF": "refs/heads/feat/p1-foundation", "GITHUB_JOB": "simulator",
-        "RUNNER_OS": "macOS", "RUNNER_ENVIRONMENT": "github-hosted",
-    }
-    if sys.platform != "darwin" or any(os.environ.get(k) != v for k, v in expected_environment.items()):
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    if sys.platform != "darwin" or not authorized_event(os.environ, event):
         raise ProbeError("restart verification may run only on this project's GitHub-hosted macOS job")
     temp = Path(os.environ["RUNNER_TEMP"])
     if not temp.is_absolute() or not temp.is_dir():
         raise ProbeError("expected a job-owned scratch directory")
-    out = temp / "p0-evidence"
+    out = temp / CONFIG["evidence"]
     device = (out / "simulator-id.txt").read_text(encoding="utf-8").strip()
-    app = temp / "p0-derived" / "Build" / "Products" / "Debug-iphonesimulator" / APP
+    app = temp / CONFIG["derived"] / "Build" / "Products" / "Debug-iphonesimulator" / APP
     run_probe(device, app, out / "simulator-restart.json")
 
 

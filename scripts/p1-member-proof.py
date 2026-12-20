@@ -21,22 +21,51 @@ def memberships(gen, folder):
         raise RuntimeError("ambiguous generated project")
     doc = json.loads(subprocess.check_output(["plutil","-convert","json","-o","-",str(files[0])]))
     objects = doc["objects"]
-    out = {}
+    parent = {}
+    for gid,group in objects.items():
+        for child in group.get("children",[]):
+            if child in parent and parent[child] != gid:
+                raise RuntimeError("ambiguous PBX source group")
+            parent[child] = gid
+
+    def resolved(ref_id):
+        pieces = []
+        seen = set()
+        while ref_id:
+            if ref_id in seen:
+                raise RuntimeError("cyclic PBX source group")
+            seen.add(ref_id)
+            ref = objects[ref_id]
+            if ref.get("path"):
+                pieces.insert(0,ref["path"])
+            tree = ref.get("sourceTree","<group>")
+            if tree == "SOURCE_ROOT":
+                break
+            if tree != "<group>":
+                raise RuntimeError("unexpected PBX source tree")
+            ref_id = parent.get(ref_id)
+        path = Path("ios").joinpath(*pieces)
+        if path.is_absolute() or ".." in path.parts:
+            raise RuntimeError("source outside iOS tree")
+        return path.as_posix()
+
+    out, names = {}, {}
     for target in (objects[t] for t in objects[doc["rootObject"]]["targets"]):
-        types = {"com.apple.product-type.application":"app","com.apple.product-type.bundle.unit-test":"test"}
+        types = {"com.apple.product-type.application":"app","com.apple.product-type.bundle.unit-test":"test",
+                 "com.apple.product-type.bundle.ui-testing":"ui"}
         kind = types.get(target["productType"])
         if not kind or kind in out:
             raise RuntimeError("unexpected target")
+        names[kind] = target["name"]
         result = collections.Counter()
         for pid in target["buildPhases"]:
             phase = objects[pid]
             if phase["isa"] != "PBXSourcesBuildPhase":
                 continue
             for file in phase["files"]:
-                ref = objects[objects[file]["fileRef"]]
-                result[Path(ref.get("path") or ref["name"]).name] += 1
+                result[resolved(objects[file]["fileRef"])] += 1
         out[kind] = result
-    if set(out) != {"app","test"}:
+    if not {"app","test"} <= set(out) or names["test"] != names["app"]+"Tests" or ("ui" in out and names["ui"] != "EnglishStudioShellUITests"):
         raise RuntimeError("missing expected targets")
     return out
 
@@ -67,13 +96,14 @@ def main():
         code, cases = app.read_bytes(), test.read_bytes()
         need(b"BundledFixtureProbe.load()" in cases, "host test no longer references real source")
         before = memberships(gen,repo)
-        need(before["app"][app.name] == 1 and before["test"][app.name] == 0 and
-             before["test"][test.name] == 1 and before["app"][test.name] == 0,"target ownership mismatch")
+        need(before["app"][APP_SOURCE.as_posix()] == before["test"][TEST_SOURCE.as_posix()] == 1 and
+             all(not group[APP_SOURCE.as_posix()] for g,group in before.items() if g!="app") and
+             all(not group[TEST_SOURCE.as_posix()] for g,group in before.items() if g!="test"),"target ownership mismatch")
         app.unlink()
         test.unlink()
         empty = memberships(gen,repo)
         for group in empty.values():
-            need(not group[app.name] and not group[test.name],"deleted source still included")
+            need(not group[APP_SOURCE.as_posix()] and not group[TEST_SOURCE.as_posix()],"deleted source still included")
         # Reintroduce the real files under different names and at a nested depth.
         # The exact unmodified bodies are executed by the normal pristine hosted test lane.
         moved = []
@@ -84,7 +114,9 @@ def main():
             moved.append(dest)
         after=memberships(gen,repo)
         for kind, added in zip(["app","test"],moved):
-            need(after[kind] == empty[kind] + collections.Counter({added.name:1}), "moved source wrong owner")
+            need(after[kind] == empty[kind] + collections.Counter({added.relative_to(repo).as_posix():1}), "moved source wrong owner")
+        if "ui" in after:
+            need(after["ui"] == before["ui"] == empty["ui"], "app/unit fixture leaked into UI tests")
         moved[0].unlink()
         moved[1].unlink()
         need(memberships(gen,repo) == empty,"delete did not remove moved files")

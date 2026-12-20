@@ -98,7 +98,13 @@ esac
 : "${DEVELOPER_DIR:=/Applications/Xcode_16.4.app/Contents/Developer}"
 export DEVELOPER_DIR
 export GIT_TERMINAL_PROMPT=0
-out="$RUNNER_TEMP/p0-evidence"
+cfg() { python3 scripts/p1_ci_context.py "$1"; }
+proj="$(cfg project)"
+scheme="$(cfg scheme)"
+product="$(cfg product)"
+derived="$RUNNER_TEMP/$(cfg derived)"
+device_derived="$RUNNER_TEMP/$(cfg deviceDerived)"
+out="$RUNNER_TEMP/$(cfg evidence)"
 mkdir -p "$out"
 case "$1" in
   preflight)
@@ -111,10 +117,14 @@ case "$1" in
       xcrun --sdk iphonesimulator --show-sdk-version
     } 2>&1 | sanitize | tee "$out/toolchain.log"
     grep -qx 'Xcode 16.4' "$out/toolchain.log"
+    for sdk in iphoneos iphonesimulator; do
+      [[ "$(xcrun --sdk "$sdk" --show-sdk-version)" == 18.5 ]] || { echo "$sdk 18.5 required" >&2; exit 1; }
+    done
     grep -qx 'Build version 16F6' "$out/toolchain.log"
     xcrun simctl list devices available --json | choose_device > "$out/simulator-id.txt"
     ;;
   data)
+    python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved
     xcrun swift test --force-resolved-versions --package-path packages/LocalDataSpike \
       --disable-swift-testing 2>&1 | sanitize | tee "$out/grdb.log"
     check_data_tests "$out/grdb.log" "$out/grdb-tests.json"
@@ -123,52 +133,32 @@ case "$1" in
   simulator)
     read -r udid < "$out/simulator-id.txt"
     printf 'Selected iPhone 16 / iOS 18.5 (%s)\n' "$udid"
-    xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project ios/EnglishStudioSpike.xcodeproj \
-      -scheme EnglishStudioSpike -derivedDataPath "$RUNNER_TEMP/p0-derived" \
+    xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project "$proj" \
+      -scheme "$scheme" -derivedDataPath "$derived" \
       2>&1 | sanitize | tee "$out/xcode-resolve.log"
-    python3 - "$out/xcode-Package.resolved.json" <<'PY'
-import json, pathlib, re, sys
-# Xcode owns its lock format/originHash. Compare only identity, allowed source
-# and full state against the checked-in SwiftPM lock, not a hand-made originHash.
-src = pathlib.Path("ios/EnglishStudioSpike.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
-if not src.is_file():
-    sys.exit("Xcode resolution did not produce the expected workspace Package.resolved.")
-def pin(lock):
-    pins = lock.get("pins", [])
-    if len(pins) != 1:
-        sys.exit("Expected exactly one remote dependency: GRDB.swift.")
-    p = pins[0]
-    if (p.get("identity") != "grdb.swift" or p.get("kind") != "remoteSourceControl"
-        or p.get("location", "").lower().removesuffix(".git") != "https://github.com/groue/grdb.swift"):
-        sys.exit("Unexpected source in dependency lock.")
-    state = p["state"]
-    if not re.fullmatch("[0-9a-f]{40}", state.get("revision", "")) or state.get("version") != "7.6.1":
-        sys.exit("Expected GRDB 7.6.1 pinned to a complete Git revision.")
-    return state
-expected = json.loads(pathlib.Path("packages/LocalDataSpike/Package.resolved").read_bytes())
-actual = json.loads(src.read_bytes())
-if pin(actual) != pin(expected):
-    sys.exit("Xcode and checked-in SwiftPM locks resolved different GRDB revisions.")
-pathlib.Path(sys.argv[1]).write_bytes(src.read_bytes())
-print("Verified Xcode GRDB resolution:", pin(actual)["revision"])
-PY
-    python3 scripts/p1-checkout.py "$RUNNER_TEMP/p0-derived/SourcePackages/checkouts" "$out/grdb-xcode-checkout.json"
+    xlock="$proj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved "$xlock"
+    cp "$xlock" "$out/xcode-Package.resolved.json"
+    python3 scripts/p1-checkout.py "$derived/SourcePackages/checkouts" "$out/grdb-xcode-checkout.json"
     # Limit the runner to one simulator and a non-parallel test lane.
-    xcodebuild -project ios/EnglishStudioSpike.xcodeproj -scheme EnglishStudioSpike \
+    xcodebuild -project "$proj" -scheme "$scheme" \
       -configuration Debug -destination "platform=iOS Simulator,id=$udid" \
       -destination-timeout 90 -parallel-testing-enabled NO \
-      -derivedDataPath "$RUNNER_TEMP/p0-derived" -resultBundlePath "$out/AppTests.xcresult" \
+      -derivedDataPath "$derived" -resultBundlePath "$out/AppTests.xcresult" \
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO test 2>&1 | sanitize | tee "$out/simulator.log"
     xcrun xcresulttool get test-results summary --path "$out/AppTests.xcresult" \
       > "$out/simulator-summary.json"
     check_xcode_summary < "$out/simulator-summary.json"
+    xcrun xcresulttool get test-results tests --path "$out/AppTests.xcresult" > "$out/test-tree.json"
+    python3 scripts/p1_xctests.py "$out/test-tree.json" "$out/simulator-summary.json" > "$out/cases.json"
     ;;
   device)
-    xcodebuild -project ios/EnglishStudioSpike.xcodeproj -scheme EnglishStudioSpike \
+    xcodebuild -project "$proj" -scheme "$scheme" \
       -configuration Release -destination 'generic/platform=iOS' -sdk iphoneos \
-      -derivedDataPath "$RUNNER_TEMP/p0-device" \
+      -derivedDataPath "$device_derived" \
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | sanitize | tee "$out/device-build.log"
-    python3 - "$RUNNER_TEMP/p0-device/Build/Products/Release-iphoneos/EnglishStudioSpike.app/Info.plist" <<'PY'
+    python3 scripts/p1-checkout.py "$device_derived/SourcePackages/checkouts" "$out/grdb-device-checkout.json"
+    python3 - "$device_derived/Build/Products/Release-iphoneos/$product.app/Info.plist" <<'PY'
 import pathlib, plistlib, sys
 with pathlib.Path(sys.argv[1]).open("rb") as stream:
     info = plistlib.load(stream)

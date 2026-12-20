@@ -118,11 +118,12 @@ case "$1" in
     xcrun swift test --force-resolved-versions --package-path packages/LocalDataSpike \
       --disable-swift-testing 2>&1 | sanitize | tee "$out/grdb.log"
     check_data_tests "$out/grdb.log" "$out/grdb-tests.json"
+    python3 scripts/p1-checkout.py packages/LocalDataSpike/.build/checkouts "$out/grdb-host-checkout.json"
     ;;
   simulator)
     read -r udid < "$out/simulator-id.txt"
     printf 'Selected iPhone 16 / iOS 18.5 (%s)\n' "$udid"
-    xcodebuild -resolvePackageDependencies -project ios/EnglishStudioSpike.xcodeproj \
+    xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project ios/EnglishStudioSpike.xcodeproj \
       -scheme EnglishStudioSpike -derivedDataPath "$RUNNER_TEMP/p0-derived" \
       2>&1 | sanitize | tee "$out/xcode-resolve.log"
     python3 - "$out/xcode-Package.resolved.json" <<'PY'
@@ -131,8 +132,7 @@ import json, pathlib, re, sys
 # and full state against the checked-in SwiftPM lock, not a hand-made originHash.
 src = pathlib.Path("ios/EnglishStudioSpike.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
 if not src.is_file():
-    candidates = [str(p.relative_to("ios")) for p in pathlib.Path("ios").rglob("Package.resolved")]
-    sys.exit(f"Xcode resolution did not produce the expected workspace Package.resolved; ios candidates: {candidates}.")
+    sys.exit("Xcode resolution did not produce the expected workspace Package.resolved.")
 def pin(lock):
     pins = lock.get("pins", [])
     if len(pins) != 1:
@@ -152,6 +152,7 @@ if pin(actual) != pin(expected):
 pathlib.Path(sys.argv[1]).write_bytes(src.read_bytes())
 print("Verified Xcode GRDB resolution:", pin(actual)["revision"])
 PY
+    python3 scripts/p1-checkout.py "$RUNNER_TEMP/p0-derived/SourcePackages/checkouts" "$out/grdb-xcode-checkout.json"
     # Limit the runner to one simulator and a non-parallel test lane.
     xcodebuild -project ios/EnglishStudioSpike.xcodeproj -scheme EnglishStudioSpike \
       -configuration Debug -destination "platform=iOS Simulator,id=$udid" \

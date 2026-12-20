@@ -34,3 +34,5 @@ if [[ ! -f "$work/contents.xcworkspacedata" ]]; then
 <Workspace version="1.0"><FileRef location="self:"/></Workspace>
 XML
 fi
+# Tracked native Xcode lock from P0, never synthesize its originHash.
+cp ios/Package.resolved.xcode "$work/xcshareddata/swiftpm/Package.resolved"

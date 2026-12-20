@@ -8,3 +8,7 @@
 正式 P1 骨架需在迁移等价成立后再加入。各阶段实际 CI 与独立复审状态在最终证据记录中列出；真机验收不以成功打包代替。
 
 生成器等价验证：`9c688ed` 对应 [Actions 50579942521](https://github.com/DH-M/AI-EnglishStudio/actions/runs/50579942521)，Xcode 使用 P0 原生 lock，先后对真实 SwiftPM 与 Xcode checkout 验 SHA 和来源。前两次失败记录被保留；完整结果以运行页面为准。
+
+OSS-02/03：`9ca3b71` 资源、`203db63` CI/清单，合并验证 [50580450906](https://github.com/DH-M/AI-EnglishStudio/actions/runs/50580450906) 成功。全新 checkout 19 个脚本单测、7 项 GRDB、9 项命名 iOS XCTests（含 3 项课程资源），0 跳过/0 失败；模拟器两进程读回，真机 .app 内容、三个实际 GRDB checkout（宿主、模拟器和 Release）及 MIT 原文核对。临时新增/删除/移动是对**真实生成工程的文件归属**的五态对照，不声称为每一种临时变体各编译了一次；真正编译并由 App 内 XCTest 调用的是原始夹具源码和测试。独立检查还验证了哨兵 .m4a 不在 Git/设备产物中。
+
+OSS-04/05：[SwiftUI 模块说明](P1-SHELL.md) 与 [最后提交、完整测试/复审和 IPA 核验](P1-RESULTS.md)，交付后按 [真机清单](P1-DEVICE.md) 等待用户反馈。

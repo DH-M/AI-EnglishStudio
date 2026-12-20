@@ -7,3 +7,5 @@
 - [Windows 本机签名安装](docs/dev/P0-04-SIDELOADLY.md) · [生成工程](docs/architecture/ADR-005-xcodegen.md) · [资源](docs/dev/P1-COURSE-RESOURCES.md) · [开源依赖](docs/DEPENDENCY_INVENTORY.md) · [许可](THIRD_PARTY_NOTICES.md)
 
 从设置进入「P2 本地数据验证」，仅在手动写入时创建独立合成样例。真实旧录音仍在原位；在录音页显式点按可为选中片段建立 P2 本地副本。IPA 是未签名的 ARM64 设备包，测试安装前不要删 P1。P2 交付后暂停，等用户实机反馈，P3 尚未开始。
+
+最新：[P2 录音副本收尾与专项真机清单](docs/dev/P2-CLOSEOUT.md)。P2 实机验收仍待此项通过；未进入 P3。

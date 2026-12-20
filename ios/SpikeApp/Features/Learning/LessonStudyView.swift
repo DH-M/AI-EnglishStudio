@@ -60,13 +60,18 @@ struct LessonStudyView: View {
     }
     // Presentation fallback only. Never infer or persist legacy knowledge links,
     // evidence or historical teaching modes from text/kind.
-    private static func legacyPresentation(_ item: OfflineCourseItem) -> CourseActivityMode {
+    static func legacyPresentation(_ item: OfflineCourseItem) -> CourseActivityMode {
+        if item.kind == "listening" { return .understand }
+        if item.options != nil { return item.kind == "visual" ? .discover : .recognize }
         switch item.kind {
-        case "listening": return .understand
         case "speaking": return .imitate
         case "pattern", "scene": return .apply
         default: return .discover
         }
+    }
+    static func listeningOnlyLegacyProgress(_ item: OfflineCourseItem, heard: Bool) -> Bool? {
+        guard item.mode == nil, item.needsCompletedPlayback, item.options == nil else { return nil }
+        return heard
     }
     private func open() async {
         do {
@@ -139,6 +144,7 @@ private struct LessonCard: View {
     // For protected production modes an audio example is itself an answer.
     private var canPlayModel: Bool { showsTarget || needsAudio }
     private var allowedToFinish: Bool {
+        if let legacy = LessonStudyView.listeningOnlyLegacyProgress(item, heard: attempt.heard) { return legacy }
         if mode == .imitate || generates { return attempt.responded }
         if item.options != nil { return attempt.correct && (!needsAudio || attempt.heard) }
         return mode == .discover && attempt.revealed
@@ -178,7 +184,7 @@ private struct LessonCard: View {
             Text(instruction).font(.subheadline).accessibilityIdentifier("p31.instruction")
             if alreadyStudied { Text("Previously studied. You can practise again.").font(.caption) }
             if attempt.failed {
-                Text("Could not save this action locally. No credit was given.")
+                Text("This action has not been saved. Retry to continue this practice.")
                 Button("Retry saving this action") { attempt.retry() }.accessibilityIdentifier("p31.retry")
             }
             if savedRound || attempt.skipped {

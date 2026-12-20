@@ -9,7 +9,9 @@ public struct OfflineCourseItem: Codable, Equatable, Sendable, Identifiable {
     public let dimensions: [AbilityDimension]?
     public let requiresPlayback: Bool?
     public var needsCompletedPlayback: Bool {
-        requiresPlayback == true || kind == "listening" || (mode == .understand && dimensions?.contains(.listeningComprehension) == true)
+        if requiresPlayback == true || kind == "listening" { return true }
+        guard mode == .understand || mode == .recognize else { return false }
+        return dimensions?.contains(where: { $0 == .listeningComprehension || $0 == .soundDiscrimination }) == true
     }
     public let prompt, imageID, audioID: String?
     public let options: [String]?

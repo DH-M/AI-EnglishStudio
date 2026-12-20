@@ -36,6 +36,18 @@ final class P3CourseTests: XCTestCase {
 
     @MainActor
     func testAttemptRetryKeepsIdentityAndSupportWithoutMastery() async throws {
+        func legacy(_ kind: String, choice: Bool) throws -> OfflineCourseItem {
+            var payload: [String: Any] = ["id": "old", "kind": kind, "english": "old", "helpZH": "help"]
+            if choice { payload["options"] = ["one", "two"]; payload["answer"] = "two" }
+            return try JSONDecoder().decode(OfflineCourseItem.self, from: JSONSerialization.data(withJSONObject: payload))
+        }
+        let oldListening = try legacy("listening", choice: false)
+        XCTAssertEqual(LessonStudyView.legacyPresentation(oldListening), .understand)
+        XCTAssertEqual(LessonStudyView.listeningOnlyLegacyProgress(oldListening, heard: false), false)
+        XCTAssertEqual(LessonStudyView.listeningOnlyLegacyProgress(oldListening, heard: true), true)
+        let oldChoice = try legacy("scene", choice: true)
+        XCTAssertEqual(LessonStudyView.legacyPresentation(oldChoice), .recognize)
+        XCTAssertNil(LessonStudyView.listeningOnlyLegacyProgress(oldChoice, heard: true))
         struct SimulatedFailure: Error {}
         var seen: [CourseFact] = []
         let attempt = CourseAttempt(pack: "local", version: 3, lesson: "room", item: "try") {

@@ -55,6 +55,12 @@ final class CourseEvidenceTests: XCTestCase {
         }
         var unusable=item("question"); unusable["mode"]="recognize"
         XCTAssertThrowsError(try publish(pack("bad",items:[unusable]),root:dir,db:db))
+        var leaks=item("before-recall"); leaks["requiresPlayback"]=true
+        var wrongKind=item("before-transfer",mode:"transfer"); wrongKind["kind"]="listening"
+        let notListening=item("understand",mode:"understand")
+        for badMode in [leaks,wrongKind,notListening] {
+            XCTAssertThrowsError(try publish(pack("bad-mode",items:[badMode]),root:dir,db:db))
+        }
         XCTAssertEqual(try count(db,"offlinePacks"),2); XCTAssertEqual(try count(db,"knowledge"),2)
     }
 
@@ -131,7 +137,7 @@ final class CourseEvidenceTests: XCTestCase {
             try old.write { db in
                 try db.execute(sql:"""
                     INSERT INTO profiles VALUES('local-owner','Fixture','','en-US',1,1);
-                    INSERT INTO captures VALUES('old-capture','local-owner','audio','',1,1);
+                    INSERT INTO captures VALUES('old-capture','local-owner','audio',NULL,1,1);
                     """)
                 try db.execute(sql:"INSERT INTO audioAssets VALUES(?,?,?,?,?,?,?,?,?,?)",
                                arguments:[aid,"old-capture","original","wav",relative,wave.count,10,CheckedPack.hash(wave),1,"ready"])

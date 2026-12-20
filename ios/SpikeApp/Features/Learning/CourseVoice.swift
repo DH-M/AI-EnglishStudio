@@ -13,9 +13,6 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     private var ownsSession = false
     private var finished: (() -> Void)?
 
-    /// Drop the receipt before stopping. A late AVFoundation callback from a
-    /// cancelled/replaced request must never unlock a different activity.
-
     private let availableVoices: () -> [AVSpeechSynthesisVoice]
     init(availableVoices: @escaping () -> [AVSpeechSynthesisVoice] = { AVSpeechSynthesisVoice.speechVoices() }) {
         self.availableVoices = availableVoices
@@ -23,6 +20,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         synth.delegate = self
         synth.usesApplicationAudioSession = true
     }
+    /// Invalidate the receipt before stopping; stale delegates cannot unlock another activity.
     func stop(clearMessage: Bool = true) {
         finished = nil
         let a = audio

@@ -74,7 +74,7 @@ extension StudioDatabase {
             let keys = try String.fetchAll(db,sql:"SELECT knowledgeID FROM courseActivityKnowledge WHERE packID=? AND token=? ORDER BY position",arguments:[fact.packID,token])
             guard let first = keys.first else { throw StoreError.damaged }
             try db.execute(sql:"""
-                INSERT INTO profiles(id,displayName,goal,locale,createdAt,updatedAt) VALUES('local-owner','Local learner','','en-US',?,?)
+                INSERT INTO profiles(id,displayName,goal,locale,createdAt,updatedAt) VALUES('local-owner','本机学习者','','en-US',?,?)
                 ON CONFLICT(id) DO NOTHING
                 """,arguments:[ms,ms])
             // P2's optional lessonID is an FK to authored P2 lessons (not namespaced pack lessons).

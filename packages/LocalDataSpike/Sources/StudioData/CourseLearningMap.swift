@@ -25,6 +25,11 @@ enum CourseLearningMap {
                     (i.options != nil && i.mode.map({ [.recall,.apply,.transfer,.imitate,.review].contains($0) }) == true) {
                     throw CoursePackIssue("teaching mode disagrees with response type", "\(m.id)/\(lesson.id)/\(i.id)")
                 }
+                if (i.requiresPlayback == true && i.mode != .understand && i.mode != .recognize) ||
+                    (i.kind == "listening" && i.mode != .understand && i.mode != .recognize) ||
+                    (i.mode == .understand && i.dimensions?.contains(.listeningComprehension) != true) {
+                    throw CoursePackIssue("incompatible listening requirement", "\(m.id)/\(lesson.id)/\(i.id)")
+                }
                 guard i.mode != nil, let keys = i.knowledgeIds, (1...32).contains(keys.count),
                       Set(keys).count == keys.count, Set(keys).isSubset(of:ids),
                       let dims = i.dimensions, !dims.isEmpty, dims.count <= AbilityDimension.allCases.count,

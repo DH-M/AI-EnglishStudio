@@ -35,6 +35,61 @@ actor StudioWorkspace {
         self.sample = sample
     }
 
+    private var courses: StudioDatabase?
+    private var seenStarter = false
+
+    // Lazy access: presenting another feature does not open or migrate the user's store.
+    private func courseStore() throws -> StudioDatabase {
+        if let courses { return courses }
+        guard let root = try folder(fixture: false, create: true) else { throw Issue.unsafeLocation }
+        let db = try StudioDatabase(fileURL: root.appendingPathComponent("studio.sqlite"))
+        courses = db
+        return db
+    }
+
+    struct Catalog: Sendable {
+        let lessons: [OfflineCourseLesson]
+        let notice: String?
+    }
+
+    func courseCatalog() throws -> Catalog {
+        let db = try courseStore()
+        var notice: String?
+        if !seenStarter {
+            do {
+                guard let url = Bundle.main.url(forResource: "manifest", withExtension: "json",
+                                                subdirectory: "Courses/starter-en") else { throw Issue.fixture }
+                _ = try db.importCoursePack(at: url.deletingLastPathComponent())
+                seenStarter = true
+            } catch {
+                // A newer installed pack always wins. A broken bundled upgrade must
+                // neither remove nor hide an already usable previous version.
+                if let issue = error as? CoursePackIssue, issue.code == "downgrade" {
+                    seenStarter = true
+                } else {
+                    notice = "Could not load the built-in course. Existing lessons were kept."
+                }
+            }
+        }
+        return Catalog(lessons: try db.courseLessons(), notice: notice)
+    }
+
+    func importLocalCourse(at directory: URL) throws -> CourseImportResult {
+        // URL is selected explicitly with Files; permission is transient.
+        let granted = directory.startAccessingSecurityScopedResource()
+        defer { if granted { directory.stopAccessingSecurityScopedResource() } }
+        return try courseStore().importCoursePack(at: directory)
+    }
+    func completedCourseItems(pack: String, lesson: String) throws -> Set<String> {
+        try courseStore().lessonProgress(packID: pack, lessonID: lesson)
+    }
+    func completeCourseItem(pack: String, lesson: String, item: String) throws {
+        try courseStore().markCourseItemComplete(packID: pack, lessonID: lesson, itemID: item)
+    }
+    func courseMedia(pack: String, id: String) throws -> Data {
+        try courseStore().courseAsset(packID: pack, id: id).data
+    }
+
     /// Distinct durable store; never put synthetic profile/event data in production.
     private func folder(fixture: Bool, create: Bool) throws -> URL? {
         let base = try support().standardizedFileURL

@@ -44,7 +44,7 @@ public final class StudioDatabase: Sendable {
             let reader = try DatabaseQueue(path: url.path, configuration: rc)
             try reader.read { db in
                 try Self.recognize(db)
-                guard try Int.fetchOne(db,sql:"PRAGMA user_version")==StudioSchema.names.count else { throw StoreError.unsupportedSchema }
+                guard let version = try Int.fetchOne(db,sql:"PRAGMA user_version"), version >= 2 else { throw StoreError.unsupportedSchema }
             }
             return reader
         }
@@ -78,18 +78,22 @@ public final class StudioDatabase: Sendable {
     /// records the migration ID. Extra v1 items are preserved (a collision rolls back).
     static func validateStructure(_ db: Database, version: Int) throws {
         let names = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='table'"))
-        let required: Set<String> = version == 1 ? ["profiles","captures"] : Set(columns.keys)
+        let schema = version >= 3 ? columns.merging(OfflineCourseSchema.columns) { lhs, _ in lhs } : columns
+        let required: Set<String> = version == 1 ? ["profiles","captures"] : Set(schema.keys)
         guard required.isSubset(of:names) else { throw StoreError.damaged }
         for table in required {
             let actual = Set(try String.fetchAll(db,sql:"SELECT name FROM pragma_table_info(?)",arguments:[table]))
-            guard let expected = columns[table], actual==Set(expected.split(separator:" ").map(String.init)) else { throw StoreError.damaged }
+            guard let expected = schema[table], actual==Set(expected.split(separator:" ").map(String.init)) else { throw StoreError.damaged }
         }
-        if version == 2 {
+        if version >= 2 {
             let triggers = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='trigger'"))
             let neededTriggers: Set<String> = ["capture_preserve_original","correction_append_only","lesson_scene_insert","lesson_scene_update","used_scene_course_update","used_unit_course_update","captures_enqueue_audio","review_attempt_append_only"]
             guard neededTriggers.isSubset(of:triggers),
                   try Int.fetchOne(db,sql:"SELECT 1 FROM pragma_index_list('audioAssets') WHERE name='audioAssets_original' AND [unique]=1 AND partial=1")==1
             else { throw StoreError.damaged }
+        }
+        if version >= 3 {
+            guard try Int.fetchOne(db,sql:"SELECT 1 FROM pragma_index_list('offlineItemKeys') WHERE name='offline_one_active_identity' AND [unique]=1 AND partial=1")==1 else { throw StoreError.damaged }
         }
         guard try String.fetchOne(db,sql:"PRAGMA quick_check(1)")=="ok",
               try Row.fetchOne(db,sql:"PRAGMA foreign_key_check")==nil else { throw StoreError.damaged }
@@ -99,7 +103,7 @@ public final class StudioDatabase: Sendable {
         catch let e as CocoaError where e.code == .fileNoSuchFile || e.code == .fileReadNoSuchFile { return nil }
     }
 
-    /// Build v1 and v2 at a private temporary sibling and exclusively rename the completed
+    /// Build the full schema at a private temporary sibling and exclusively rename the completed
     /// file into place. A process death can leave only this unpublished temporary, never
     /// an empty production file; a racing initializer can only win, never be replaced.
     private static func publishFresh(at url: URL) throws {
@@ -140,6 +144,7 @@ public final class StudioDatabase: Sendable {
 func translated<T>(_ action: () throws -> T) throws -> T {
     do { return try action() }
     catch let e as StoreError { throw e }
+    catch let e as CoursePackIssue { throw e }
     catch let e as DatabaseError {
         switch e.extendedResultCode.rawValue {
         case 1555, 2067: throw StoreError.conflict

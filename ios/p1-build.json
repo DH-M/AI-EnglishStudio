@@ -5,12 +5,13 @@
   "bundle": "com.dhm.aienglishstudio.spike",
   "minimumOS": "17.0",
   "version": "0.1",
-  "build": "4",
-  "ipa": "AI-English-Studio-P2-Closeout-unsigned.ipa",
+  "build": "5",
+  "ipa": "AI-English-Studio-P3-unsigned.ipa",
   "evidence": "p0-evidence",
   "derived": "p0-derived",
   "deviceDerived": "p0-device",
   "approvedBranches": [
+    "feat/p3-offline-courses",
     "feat/p2-local-data",
     "feat/p1-foundation",
     "spike/p0-ios",
@@ -37,5 +38,7 @@
     "EnglishStudioSpikeTests": [],
     "EnglishStudioShellUITests": []
   },
-  "candidateRef": "refs/heads/feat/p2-local-data"
+  "candidateRef": "refs/heads/feat/p3-offline-courses",
+  "candidateMarker": "[p3-ipa]",
+  "ipaDirectory": "p3-unsigned-ipa"
 }

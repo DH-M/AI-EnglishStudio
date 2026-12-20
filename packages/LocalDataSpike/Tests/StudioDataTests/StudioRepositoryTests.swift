@@ -77,7 +77,7 @@ final class StudioRepositoryTests: XCTestCase {
         XCTAssertEqual(try later.revisions(forCapture:"old-note").map(\.text),["New"])
         XCTAssertEqual(try later.captureRecord(id:"old-note")?.rawText,"Original fixture")
         let meta = try later.queue.read { try String.fetchAll($0,sql:"SELECT identifier FROM grdb_migrations ORDER BY rowid") }
-        XCTAssertEqual(meta,["studio-v1-core","studio-v2-learning"])
+        XCTAssertEqual(meta,["studio-v1-core","studio-v2-learning","studio-v3-offline-courses"])
     }
     func testMigrationFailureLeavesV1DataAndDDLIntact() throws {
         let url=try file(); try frozenV1(url,conflict:true)

@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI English Studio offline course pack v1",
+  "description": "UTF-8 manifest.json. The Swift validator also enforces IDs, references, byte/path/count budgets, source registration, unique answers and SHA-256 before publication.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "$ref": "#/$defs/text"
+    },
+    "language": {
+      "const": "en"
+    },
+    "accent": {
+      "enum": [
+        "en-US",
+        "en-GB"
+      ]
+    },
+    "level": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "sourceID": {
+      "$ref": "#/$defs/id"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 1,
+      "maxItems": 128
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      },
+      "minItems": 0,
+      "maxItems": 512
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lesson"
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "itemAliases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/alias"
+      },
+      "minItems": 0,
+      "maxItems": 4096
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "version",
+    "id",
+    "title",
+    "language",
+    "accent",
+    "level",
+    "sourceID",
+    "sources",
+    "assets",
+    "lessons"
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "creator": {
+          "$ref": "#/$defs/text"
+        },
+        "origin": {
+          "$ref": "#/$defs/text"
+        },
+        "license": {
+          "enum": [
+            "original",
+            "CC0-1.0",
+            "CC-BY-4.0",
+            "Public-Domain-US"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "creator",
+        "origin",
+        "license"
+      ],
+      "additionalProperties": true
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 240,
+          "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*){0,7}$"
+        },
+        "kind": {
+          "enum": [
+            "image",
+            "audio"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sourceID": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "kind",
+        "sha256",
+        "sourceID"
+      ],
+      "additionalProperties": true
+    },
+    "lesson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "sceneID": {
+          "$ref": "#/$defs/id"
+        },
+        "sceneTitle": {
+          "$ref": "#/$defs/text"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "goal": {
+          "$ref": "#/$defs/text"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "id",
+        "sceneID",
+        "sceneTitle",
+        "title",
+        "items"
+      ],
+      "additionalProperties": true
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "visual",
+            "listening",
+            "speaking",
+            "phonics",
+            "ipa",
+            "pattern",
+            "scene"
+          ]
+        },
+        "english": {
+          "$ref": "#/$defs/text"
+        },
+        "helpZH": {
+          "$ref": "#/$defs/text"
+        },
+        "prompt": {
+          "$ref": "#/$defs/text"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "minItems": 2,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "answer": {
+          "$ref": "#/$defs/text"
+        },
+        "imageID": {
+          "$ref": "#/$defs/id"
+        },
+        "audioID": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "english",
+        "helpZH"
+      ],
+      "additionalProperties": true,
+      "dependentRequired": {
+        "options": [
+          "answer",
+          "prompt"
+        ],
+        "answer": [
+          "options"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "visual"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "imageID"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "listening"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "prompt"
+            ]
+          }
+        }
+      ]
+    },
+    "alias": {
+      "type": "object",
+      "properties": {
+        "fromLesson": {
+          "$ref": "#/$defs/id"
+        },
+        "fromItem": {
+          "$ref": "#/$defs/id"
+        },
+        "toLesson": {
+          "$ref": "#/$defs/id"
+        },
+        "toItem": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "fromLesson",
+        "fromItem",
+        "toLesson",
+        "toItem"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

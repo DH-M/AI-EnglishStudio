@@ -32,8 +32,8 @@ def unique(pairs):
         out[k] = v
     return out
 
-def rules(root):
-    doc = json.loads((root/"config/p1-course-assets.json").read_bytes(), object_pairs_hook=unique)
+def approvals(path):
+    doc = json.loads(path.read_bytes(), object_pairs_hook=unique)
     files = doc["files"]
     if set(doc) != {"schema","files"} or type(doc["schema"]) is not int or doc["schema"] != 1 or type(files) is not dict or not files:
         raise ValueError("invalid asset approvals")
@@ -46,10 +46,47 @@ def rules(root):
         raise ValueError("case or normalization collision in approvals")
     return files
 
+STARTER = "starter-en"
+STARTER_MANIFEST = STARTER + "/manifest.json"
+APPROVALS_P3 = "config/p3-course-assets.json"
+
+def rules(root):
+    baseline = approvals(root/"config/p1-course-assets.json")
+    # The CLI always requires the P3 inventory. Keeping the pure rule helpers
+    # usable with P1-only test trees also verifies the untouched P1 contract.
+    p3_rules = root/APPROVALS_P3
+    if not p3_rules.exists():
+        return baseline
+    starter = approvals(p3_rules)
+    if STARTER_MANIFEST not in starter or not set(starter).isdisjoint(baseline):
+        raise ValueError("missing starter approval or colliding baseline asset")
+    if any(name != STARTER_MANIFEST and not re.fullmatch(
+        r"starter-en/assets/(?:images/[a-z0-9][a-z0-9_-]*\.png|audio/[a-z0-9][a-z0-9_-]*\.m4a)", name
+    ) for name in starter):
+        raise ValueError("non-course file in starter approvals")
+    return baseline | starter
+
+def verify_starter_index(allowed, data):
+    if STARTER_MANIFEST not in allowed:
+        return
+    doc = json.loads(data, object_pairs_hook=unique)
+    entries = doc["assets"]
+    if type(entries) is not list or not entries:
+        raise ValueError("empty starter media index")
+    declared = {}
+    for item in entries:
+        path = STARTER + "/" + item["path"]
+        if path in declared or path == STARTER_MANIFEST:
+            raise ValueError("duplicate starter media path")
+        declared[path] = item["sha256"]
+    expected = {p: h for p, h in allowed.items() if p.startswith(STARTER+"/") and p != STARTER_MANIFEST}
+    if declared != expected:
+        raise ValueError("starter index differs from reviewed asset approvals")
+
 def regular(path, directory=False):
     st = path.lstat()
     if (getattr(st,"st_file_attributes",0) & getattr(stat,"FILE_ATTRIBUTE_REPARSE_POINT",1024)
-        or not (stat.S_ISDIR if directory else stat.S_ISREG)(st.st_mode)):
+        or not (stat.S_ISDIR if directory else stat.S_ISREG)(st.st_mode) or (not directory and st.st_nlink != 1)):
         raise ValueError("link or unexpected file type")
     return st.st_size
 
@@ -104,6 +141,7 @@ def read_courses(src, allowed):
         files[name] = verified(path,allowed[name])
     if set(files) != set(allowed):
         raise ValueError("required course assets are missing")
+    verify_starter_index(allowed, files.get(STARTER_MANIFEST))
     return files
 
 def stage(root):
@@ -166,7 +204,9 @@ def verify_bundle(root, app):
             legal = True
         if classify(name,isdir,allowed):
             rel = name.split("/",1)[1]
-            verified(path,allowed[rel])
+            data = verified(path,allowed[rel])
+            if rel == STARTER_MANIFEST:
+                verify_starter_index(allowed, data)
             found.add(rel)
     if not legal or found != set(allowed):
         raise ValueError("missing notice or built course assets")
@@ -200,8 +240,13 @@ def verify_ipa(root, ipa):
                 legal = True
             if classify(rel,info.is_dir(),allowed):
                 local = "/".join(parts[3:])
-                if info.file_size > 8 * MIB or hash_bytes(z.read(info)) != allowed[local]:
+                if info.file_size > 8 * MIB:
+                    raise ValueError("unexpected IPA course asset size")
+                data = z.read(info)
+                if hash_bytes(data) != allowed[local]:
                     raise ValueError("unexpected IPA course asset bytes")
+                if local == STARTER_MANIFEST:
+                    verify_starter_index(allowed, data)
                 found.add(local)
     if not legal or len(apps) != 1 or found != set(allowed):
         raise ValueError("unexpected app or missing course assets in IPA")
@@ -249,14 +294,16 @@ def main():
     for name in ["verify-bundle","verify-ipa"]:
         sub.add_parser(name).add_argument("path",type=Path)
     v = parser.parse_args()
+    if not (ROOT/APPROVALS_P3).is_file():
+        raise ValueError("reviewed P3 asset approvals are required")
     if v.mode in ("stage","ci-sentinel","git-audit"):
         n = {"stage":stage,"ci-sentinel":ci_sentinel,"git-audit":git_audit}[v.mode](ROOT)
     else:
         n = (verify_bundle if v.mode == "verify-bundle" else verify_ipa)(ROOT,v.path)
-    print(f"P1 {v.mode}: {n} approved course fixture files verified.")
+    print(f"Course {v.mode}: {n} approved course files verified.")
 
 if __name__ == "__main__":
     try:
         main()
     except (ValueError,OSError,KeyError,TypeError,zipfile.BadZipFile):
-        sys.exit("P1 resource check failed: missing, changed, duplicate, or out-of-scope file. Check approvals and use a clean build.")
+        sys.exit("Course resource check failed: missing, changed, duplicate, or out-of-scope file. Check approvals and use a clean build.")

@@ -4,7 +4,7 @@ struct TodayFeature: View {
     var body: some View {
         List {
             Section {
-                Text("这版可以录音、回听，并尝试本机英文转写。课程还在准备中。")
+                Text("从「课程」打开 My Room，离线看图、听英语、保存进度。「语音练习」仍可录音和回听。")
                     .fixedSize(horizontal: false, vertical: true)
             } header: {
                 Text("AI English Studio")

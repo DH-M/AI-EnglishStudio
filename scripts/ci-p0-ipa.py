@@ -146,7 +146,7 @@ def verify_macho(path: Path) -> str:
 def main() -> None:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     if sys.platform != "darwin" or not authorized_event(os.environ, event, package=True):
-        raise PackageError("no authorized private P2 candidate event")
+        raise PackageError("no authorized private P3 candidate event")
     sha = os.environ["GITHUB_SHA"]
     run_id, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
     if (
@@ -202,7 +202,7 @@ def main() -> None:
             "sdkVersion": sdk, "packageFiles": len(entries),
         }
         (validated / "package.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        out = root / "p2-unsigned-ipa"
+        out = root / CONFIG["ipaDirectory"]
         if out.exists():
             raise PackageError("refusing to replace previously published IPA artifacts")
         validated.rename(out)

@@ -47,7 +47,7 @@ struct StudioShell: View {
     func destination(_ route: StudioRoute) -> some View {
         switch route {
         case .feature(.today): TodayFeature()
-        case .feature(.learning): LearningFeature()
+        case .feature(.learning): LearningFeature(workspace: container.workspace)
         case .feature(.speechCapture): SpeechCaptureFeature()
         case .feature(.aiTutor): AITutorFeature(registry: container.ai)
         case .feature(.library): LibraryFeature()

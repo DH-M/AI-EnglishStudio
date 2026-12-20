@@ -1,11 +1,11 @@
-# Private P2 local-data lane; original P0 branch remains independently reproducible.
-name: P2 iOS local data
+# Private P3 course lane; each earlier stage remains reproducible on its own branch.
+name: P3 iOS offline courses
 on:
   push:
-    branches: ['feat/p2-local-data', 'feat/p1-foundation', 'spike/p0-ios', 'main']
+    branches: ['feat/p3-offline-courses', 'main']
     paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
-    branches: ['feat/p2-local-data', 'feat/p1-foundation', 'spike/p0-ios', 'main']
+    branches: ['feat/p3-offline-courses', 'main']
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
     inputs:
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p2-ios-${{ github.workflow }}-${{ github.ref }}
+  group: p3-ios-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -78,18 +78,18 @@ jobs:
       - name: Package verified iPhoneOS candidate for local signing
         id: unsigned_ipa
         if: >-
-          success() && github.ref == 'refs/heads/feat/p2-local-data' &&
-          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p2-ipa]')) ||
+          success() && github.ref == 'refs/heads/feat/p3-offline-courses' &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p3-ipa]')) ||
            (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
         timeout-minutes: 4
         run: python3 scripts/ci-p0-ipa.py
 
-      - name: Retain the verified P2 IPA
+      - name: Retain the verified P3 IPA
         if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: p2-closeout-iphone12-unsigned-ipa
-          path: ${{ runner.temp }}/p2-unsigned-ipa/
+          name: p3-iphone12-unsigned-ipa
+          path: ${{ runner.temp }}/p3-unsigned-ipa/
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -98,7 +98,7 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: p2-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          name: p3-ios-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/p0-evidence/
           if-no-files-found: error
           retention-days: 14

@@ -20,5 +20,7 @@
   "StudioWorkspaceTests/testRejectsNonUUIDBeforeCreatingProductionStore",
   "StudioDataProcessUITests/testP2FixtureSurvivesApplicationRelaunch",
   "StudioWorkspaceTests/testP2LookupNeverCreatesOrReturnsAnUnverifiedCopy",
-  "P2CopyCloseoutUITests/testP2CopyPlaysAfterProcessRelaunchAndNeverFallsBack"
+  "P2CopyCloseoutUITests/testP2CopyPlaysAfterProcessRelaunchAndNeverFallsBack",
+  "P3CourseUITests/testStudyOfflineStarterAndResumeAfterRelaunch",
+  "P3CourseTests/testBundledStarterImportsThroughWorkspaceAndDecodesEnglishAudio"
 ]

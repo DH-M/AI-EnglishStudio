@@ -19,7 +19,7 @@ class AssetTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.src=self.root/"ios/Resources/Courses"
-        shutil.copytree(assets.ROOT/"ios/Resources/Courses",self.src)
+        shutil.copytree(assets.ROOT/"ios/Resources/Courses/p1-probe",self.src/"p1-probe")
         (self.root/"config").mkdir()
         shutil.copyfile(assets.ROOT/"config/p1-course-assets.json",self.root/"config/p1-course-assets.json")
         self.approved=assets.rules(self.root)
@@ -132,7 +132,8 @@ class AssetTests(unittest.TestCase):
             self.assertEqual(assets.ci_sentinel(self.root),3)
             self.assertTrue((self.root/"ios/SpikeApp/excluded-p1-recording.m4a").is_file())
             for name in ["recordings/personal.m4a","ios/Resources/Courses/p1-probe/personal.m4a",
-                         "elsewhere/tone.m4a","elsewhere/voice.M4A"]:
+                         "elsewhere/tone.m4a","elsewhere/voice.M4A",
+                         "ios/Resources/Courses/starter-en/assets/audio/unknown.m4a","elsewhere/voice.WAV"]:
                 self.assertEqual(git("check-ignore","--no-index","-q",name,check=False).returncode,0)
             git("add","-f","--","ios/SpikeApp/excluded-p1-recording.m4a")
             with self.assertRaises(ValueError):
@@ -141,3 +142,43 @@ class AssetTests(unittest.TestCase):
             git("rm","--cached","--","ios/Resources/Courses/p1-probe/tone.m4a")
             with self.assertRaises(ValueError):
                 assets.ci_sentinel(self.root)
+
+    def test_p3_reviews_manifest_and_rejects_unapproved_course_audio(self):
+        pack=self.src/"starter-en"
+        clip=pack/"assets/audio/listen.m4a"
+        clip.parent.mkdir(parents=True)
+        clip.write_bytes(b"synthetic course media")
+        checksum=hashlib.sha256(clip.read_bytes()).hexdigest()
+        p3=self.root/assets.APPROVALS_P3
+        media={"path":"assets/audio/listen.m4a","sha256":checksum}
+        def publish(index):
+            data=json.dumps({"assets":index}).encode("utf-8")
+            (pack/"manifest.json").write_bytes(data)
+            p3.write_text(json.dumps({"schema":1,"files":{
+                "starter-en/manifest.json":hashlib.sha256(data).hexdigest(),
+                "starter-en/assets/audio/listen.m4a":checksum}}),encoding="utf-8")
+        publish([media])
+        self.assertEqual(assets.stage(self.root),5)
+        self.assertEqual(assets.verify_bundle(self.root,self.app()),5)
+        ipa=self.root/"p3-course.ipa"
+        def write_ipa(include_media):
+            prefix="Payload/Fixture.app/"
+            with zipfile.ZipFile(ipa,"w") as z:
+                z.writestr(prefix+"Info.plist",b"stub")
+                z.writestr(prefix+assets.LEGAL_FILE,self.license.read_bytes())
+                for rel in assets.rules(self.root):
+                    if include_media or rel != "starter-en/assets/audio/listen.m4a":
+                        z.write(self.src/rel,prefix+"Courses/"+rel)
+        write_ipa(True)
+        self.assertEqual(assets.verify_ipa(self.root,ipa),5)
+        write_ipa(False)
+        with self.assertRaises(ValueError):
+            assets.verify_ipa(self.root,ipa)
+        for bad in ([media,media], [media | {"sha256":"0"*64}], [media | {"path":"assets/audio/unapproved.m4a"}]):
+            with self.subTest(index=bad),self.assertRaises(ValueError):
+                publish(bad)
+                assets.stage(self.root)
+        publish([media])
+        clip.with_name("unapproved.m4a").write_bytes(b"must not publish")
+        with self.assertRaises(ValueError):
+            assets.stage(self.root)

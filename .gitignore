@@ -39,7 +39,39 @@ __pycache__/
 # Generated on macOS; ios/project.yml is the source of truth.
 /ios/EnglishStudioSpike.xcodeproj/
 
-# P1: only reviewed course audio is eligible for tracking; never a recording or staged output.
+# Course audio is tracked only through the reviewed entries below.
 *.[mM]4[aA]
+*.[aA][aA][cC]
+*.[cC][aA][fF]
+*.[wW][aA][vV]
+*.[mM][pP]3
+*.[aA][iI][fF]
+*.[aA][iI][fF][fF]
+*.[fF][lL][aA][cC]
+*.[oO][pP][uU][sS]
+*.[mM][pP]4
 !ios/Resources/Courses/p1-probe/tone.m4a
+!ios/Resources/Courses/starter-en/assets/audio/can-i-have-some-milk-please.m4a
+!ios/Resources/Courses/starter-en/assets/audio/cup.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-can-lift-it.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-can-lift-the-cup.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-need-a-rest.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-see-a-cup.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-see-a-cup-on-the-desk.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-wash-my-cup.m4a
+!ios/Resources/Courses/starter-en/assets/audio/i-wash-my-cup-after-breakfast.m4a
+!ios/Resources/Courses/starter-en/assets/audio/im-tired.m4a
+!ios/Resources/Courses/starter-en/assets/audio/im-tired-i-need-a-rest.m4a
+!ios/Resources/Courses/starter-en/assets/audio/lift.m4a
+!ios/Resources/Courses/starter-en/assets/audio/lift-the-cup.m4a
+!ios/Resources/Courses/starter-en/assets/audio/lift-the-cup-then-set-it-down.m4a
+!ios/Resources/Courses/starter-en/assets/audio/milk.m4a
+!ios/Resources/Courses/starter-en/assets/audio/milk-please.m4a
+!ios/Resources/Courses/starter-en/assets/audio/my-cup-is-in-the-sink.m4a
+!ios/Resources/Courses/starter-en/assets/audio/put-the-cup-on-the-desk.m4a
+!ios/Resources/Courses/starter-en/assets/audio/rest.m4a
+!ios/Resources/Courses/starter-en/assets/audio/sink.m4a
+!ios/Resources/Courses/starter-en/assets/audio/the-cup-is-on-the-desk.m4a
+!ios/Resources/Courses/starter-en/assets/audio/tired.m4a
+!ios/Resources/Courses/starter-en/assets/audio/would-you-like-some-milk.m4a
 /ios/.p1-resource-stage/

@@ -40,7 +40,7 @@ extension StudioDatabase {
         } }
     }
 
-    static let fixtureContentTables = ["profiles", "courses", "scenes", "courseUnits", "lessons", "contentBlocks", "exercises", "resources", "knowledge", "pronunciations", "knowledgeRelations", "examples", "captures", "revisions", "extractions", "events", "assessments", "reviews", "reviewAttempts", "jobs", "audioAssets"]
+    static let fixtureContentTables = ["profiles", "courses", "scenes", "courseUnits", "lessons", "contentBlocks", "exercises", "resources", "knowledge", "pronunciations", "knowledgeRelations", "examples", "captures", "revisions", "extractions", "events", "assessments", "reviews", "reviewAttempts", "jobs", "audioAssets"] + Array(OfflineCourseSchema.columns.keys)
     public func validationSnapshot() throws -> ValidationSnapshot {
         try translated { try queue.read(Self.snapshot) }
     }

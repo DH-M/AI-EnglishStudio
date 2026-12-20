@@ -11,3 +11,5 @@
 /ios/Resources/Courses/** -text
 /ios/Resources/Legal/GRDB-LICENSE.txt text eol=lf
 /ios/Package.resolved.xcode text eol=lf
+# Freeze the exact P3 v1 manifest bytes used by the real update regression.
+/config/testing/starter-en-v1.json -text

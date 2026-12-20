@@ -146,7 +146,7 @@ def verify_macho(path: Path) -> str:
 def main() -> None:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     if sys.platform != "darwin" or not authorized_event(os.environ, event, package=True):
-        raise PackageError("no authorized private P3 candidate event")
+        raise PackageError("no authorized private release-candidate event")
     sha = os.environ["GITHUB_SHA"]
     run_id, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
     if (
@@ -214,5 +214,5 @@ if __name__ == "__main__":
         main()
     except (PackageError, KeyError, OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
         message = str(exc) if isinstance(exc, PackageError) else "invalid build product or runner evidence"
-        print(f"P0 IPA packaging failed: {message}", file=sys.stderr)
+        print(f"Unsigned IPA packaging failed: {message}", file=sys.stderr)
         raise SystemExit(1)

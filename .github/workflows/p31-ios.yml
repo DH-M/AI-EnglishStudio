@@ -1,11 +1,11 @@
-# Private P3 course lane; each earlier stage remains reproducible on its own branch.
-name: P3 iOS offline courses
+# Private P3.1 design-alignment lane; each earlier stage remains reproducible on its own branch.
+name: P3.1 iOS design alignment
 on:
   push:
-    branches: ['feat/p3-offline-courses', 'main']
+    branches: ['feat/p3-1-design-alignment', 'main']
     paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
-    branches: ['feat/p3-offline-courses', 'main']
+    branches: ['feat/p3-1-design-alignment', 'main']
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
     inputs:
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p3-ios-${{ github.workflow }}-${{ github.ref }}
+  group: p31-ios-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -78,18 +78,18 @@ jobs:
       - name: Package verified iPhoneOS candidate for local signing
         id: unsigned_ipa
         if: >-
-          success() && github.ref == 'refs/heads/feat/p3-offline-courses' &&
-          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p3-ipa]')) ||
+          success() && github.ref == 'refs/heads/feat/p3-1-design-alignment' &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p31-ipa]')) ||
            (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
         timeout-minutes: 4
         run: python3 scripts/ci-p0-ipa.py
 
-      - name: Retain the verified P3 IPA
+      - name: Retain the verified P3.1 IPA
         if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: p3-iphone12-unsigned-ipa
-          path: ${{ runner.temp }}/p3-unsigned-ipa/
+          name: p31-iphone12-unsigned-ipa
+          path: ${{ runner.temp }}/p31-unsigned-ipa/
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -98,7 +98,7 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: p3-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          name: p31-ios-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/p0-evidence/
           if-no-files-found: error
           retention-days: 14

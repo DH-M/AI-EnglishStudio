@@ -35,3 +35,6 @@ artifacts/
 recordings/
 .vscode/
 __pycache__/
+
+# Generated on macOS; ios/project.yml is the source of truth.
+/ios/EnglishStudioSpike.xcodeproj/

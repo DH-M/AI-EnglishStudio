@@ -1,0 +1,93 @@
+name: EnglishStudioSpike
+options:
+  minimumXcodeGenVersion: 2.44.1
+  xcodeVersion: '16.4'
+  deploymentTarget:
+    iOS: '17.0'
+  settingPresets: none
+configs:
+  Debug: debug
+  Release: release
+packages:
+  LocalDataSpike:
+    path: ../packages/LocalDataSpike
+settings:
+  base:
+    ALWAYS_SEARCH_USER_PATHS: NO
+    CLANG_ENABLE_MODULES: YES
+    CLANG_ENABLE_OBJC_ARC: YES
+    IPHONEOS_DEPLOYMENT_TARGET: '17.0'
+    SDKROOT: iphoneos
+    SUPPORTED_PLATFORMS: 'iphoneos iphonesimulator'
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1'
+  configs:
+    Debug:
+      DEBUG_INFORMATION_FORMAT: dwarf
+      ENABLE_TESTABILITY: YES
+      ONLY_ACTIVE_ARCH: YES
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: 'DEBUG $(inherited)'
+      SWIFT_OPTIMIZATION_LEVEL: '-Onone'
+    Release:
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+      SWIFT_COMPILATION_MODE: wholemodule
+targets:
+  EnglishStudioSpike:
+    type: application
+    platform: iOS
+    sources:
+      - path: SpikeApp
+        includes: ['*.swift', '**/*.swift']
+    dependencies:
+      - package: LocalDataSpike
+        product: LocalDataSpike
+    settings:
+      base:
+        CODE_SIGN_STYLE: Automatic
+        CURRENT_PROJECT_VERSION: '1'
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: AI English Studio
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 仅在你点击录音时使用麦克风。录音保存在这台设备上。
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: 仅在你主动试用识别时，对已保存的录音进行设备端英文识别。
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        LD_RUNPATH_SEARCH_PATHS: '$(inherited) @executable_path/Frameworks'
+        MARKETING_VERSION: '0.1'
+        PRODUCT_BUNDLE_IDENTIFIER: com.dhm.aienglishstudio.spike
+        PRODUCT_NAME: '$(TARGET_NAME)'
+        SUPPORTS_MACCATALYST: NO
+  EnglishStudioSpikeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SpikeTests
+        includes: ['*.swift', '**/*.swift']
+    dependencies:
+      - target: EnglishStudioSpike
+        link: false
+    settings:
+      base:
+        BUNDLE_LOADER: '$(TEST_HOST)'
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        LD_RUNPATH_SEARCH_PATHS: '$(inherited) @executable_path/Frameworks @loader_path/Frameworks'
+        PRODUCT_BUNDLE_IDENTIFIER: com.dhm.aienglishstudio.spike.tests
+        PRODUCT_NAME: '$(TARGET_NAME)'
+        TEST_HOST: '$(BUILT_PRODUCTS_DIR)/EnglishStudioSpike.app/EnglishStudioSpike'
+schemes:
+  EnglishStudioSpike:
+    build:
+      targets:
+        EnglishStudioSpike: all
+        EnglishStudioSpikeTests: [test]
+    test:
+      config: Debug
+      targets: [EnglishStudioSpikeTests]
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

@@ -164,7 +164,7 @@ def run_probe(device: str, app: Path, report: Path, command=simctl) -> None:
 def main() -> None:
     expected_environment = {
         "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "DH-M/AI-EnglishStudio",
-        "GITHUB_REF": "refs/heads/spike/p0-ios", "GITHUB_JOB": "simulator",
+        "GITHUB_REF": "refs/heads/feat/p1-foundation", "GITHUB_JOB": "simulator",
         "RUNNER_OS": "macOS", "RUNNER_ENVIRONMENT": "github-hosted",
     }
     if sys.platform != "darwin" or any(os.environ.get(k) != v for k, v in expected_environment.items()):

@@ -93,17 +93,65 @@ struct AudioFiles: Sendable {
         return data
     }
 
+    /// The private scratch name is never authoritative. A process kill during
+    /// write can leave only an unpublished scratch inside the OS replacement
+    /// area, not a torn canonical stage that would prevent the original's retry.
+    private func stage(_ bytes: Data, at target: URL, row: AudioRow,
+                       step: @Sendable (AudioStep) throws -> Void) throws {
+        let fm = FileManager.default
+        let work = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                              appropriateFor: target.deletingLastPathComponent(), create: true)
+        // The OS chooses a temporary replacement directory on the target volume.
+        // rmdir is intentionally nonrecursive and never removes unrelated files.
+        defer { _ = Darwin.rmdir(work.path) }
+        let scratch = work.appendingPathComponent(UUID().uuidString.lowercased() + ".writing")
+        let fd = Darwin.open(scratch.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, mode_t(0o600))
+        guard fd >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+        defer { _ = Darwin.close(fd) }
+        var owned = stat()
+        guard fstat(fd,&owned) == 0 else { throw NSError(domain:NSPOSIXErrorDomain,code:Int(errno)) }
+        defer {
+            if let st = try? Self.status(scratch), st.st_dev == owned.st_dev, st.st_ino == owned.st_ino {
+                _ = Darwin.unlink(scratch.path)
+            }
+        }
+        #if os(iOS)
+        try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: scratch.path)
+        #endif
+        func put(_ start: Int, _ end: Int) throws {
+            try bytes.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+                guard let base = raw.baseAddress else { throw AudioStoreError.invalidInput }
+                var pos = start
+                while pos < end {
+                    let n = Darwin.write(fd, base.advanced(by: pos), end - pos)
+                    if n > 0 { pos += n; continue }
+                    let code = errno
+                    if n < 0, code == EINTR { continue }
+                    throw NSError(domain:NSPOSIXErrorDomain,code:Int(n == 0 ? EIO : code))
+                }
+            }
+        }
+        let middle = max(1, bytes.count / 2)
+        try put(0,middle)
+        try step(.duringScratchWrite)
+        try put(middle,bytes.count)
+        guard fsync(fd) == 0 else { throw NSError(domain:NSPOSIXErrorDomain,code:Int(errno)) }
+        guard try read(scratch,peer:target,row:row) != nil else { throw AudioStoreError.missingFile }
+        // Darwin same-volume rename with no replacement, not check-then-rename.
+        guard renamex_np(scratch.path, target.path, UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            if code == EEXIST { throw AudioStoreError.unsafePath }
+            throw NSError(domain:NSPOSIXErrorDomain,code:Int(code))
+        }
+    }
+
     func publish(_ row: AudioRow, bytes: Data?, step: @Sendable (AudioStep) throws -> Void) throws -> Bool {
         let p = try paths(row, create: bytes != nil)
         var final = try read(p.final, peer: p.stage, row: row)
         var staged = try read(p.stage, peer: p.final, row: row)
         if staged == nil && final == nil, let bytes {
             try step(.beforeStaging)
-            #if os(iOS)
-            try bytes.write(to: p.stage, options: [.withoutOverwriting, .completeFileProtection])
-            #else
-            try bytes.write(to: p.stage, options: .withoutOverwriting)
-            #endif
+            try stage(bytes, at: p.stage, row: row, step: step)
             try step(.afterStaging)
             staged = try read(p.stage, peer: p.final, row: row)
         }

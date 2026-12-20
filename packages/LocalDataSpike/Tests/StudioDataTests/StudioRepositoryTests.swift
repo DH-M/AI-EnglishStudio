@@ -113,6 +113,21 @@ final class StudioRepositoryTests: XCTestCase {
         let priorFuture=try Data(contentsOf:future)
         XCTAssertThrowsError(try StudioDatabase(fileURL:future)) {XCTAssertEqual($0 as? StoreError,.unsupportedSchema)}
         XCTAssertEqual(try Data(contentsOf:future),priorFuture)
+        let invalidV1=try file(); try frozenV1(invalidV1)
+        do { let q=try DatabaseQueue(path:invalidV1.path); try q.write { db in
+            try db.execute(sql:"DELETE FROM captures; DELETE FROM profiles; DROP TABLE profiles")
+        } }
+        let damagedV1=try Data(contentsOf:invalidV1)
+        XCTAssertThrowsError(try StudioDatabase(fileURL:invalidV1)) {XCTAssertEqual($0 as? StoreError,.damaged)}
+        XCTAssertEqual(try Data(contentsOf:invalidV1),damagedV1)
+        let invalidV2=try file()
+        do { let s=try StudioDatabase(fileURL:invalidV2);try s.queue.write { db in
+            try db.execute(sql:"DROP TRIGGER captures_enqueue_audio; DROP TABLE audioAssets")
+        } }
+        let damagedV2=try Data(contentsOf:invalidV2)
+        XCTAssertThrowsError(try StudioDatabase(readOnlyFileURL:invalidV2)) {XCTAssertEqual($0 as? StoreError,.damaged)}
+        XCTAssertThrowsError(try StudioDatabase(fileURL:invalidV2)) {XCTAssertEqual($0 as? StoreError,.damaged)}
+        XCTAssertEqual(try Data(contentsOf:invalidV2),damagedV2)
         let zero=try file();try Data().write(to:zero)
         XCTAssertThrowsError(try StudioDatabase(fileURL:zero));XCTAssertEqual(try Data(contentsOf:zero).count,0)
     }
@@ -131,6 +146,9 @@ final class StudioRepositoryTests: XCTestCase {
         try catalog.insert(Course(id:"other",title:"Other",summary:"",level:"x",locale:"en",version:1,createdAt:1,updatedAt:1))
         try catalog.insert(Scene(id:"other-scene",courseID:"other",title:"x",createdAt:1,updatedAt:1))
         XCTAssertThrowsError(try catalog.insert(les("bad",3,"u","other-scene")))
+        for sql in ["UPDATE lessons SET sceneID='other-scene' WHERE id='a'", "UPDATE scenes SET courseID='other' WHERE id='scene'", "UPDATE courseUnits SET courseID='other' WHERE id='u'"] {
+            XCTAssertThrowsError(try db.queue.write {try $0.execute(sql:sql)})
+        }
         XCTAssertThrowsError(try catalog.insert(les("dup",2))) {XCTAssertEqual($0 as? StoreError,.conflict)}
         let block=ContentBlock(id:"b1",lessonID:"a",kind:"text",payload:"fixture",position:0,createdAt:1,updatedAt:1)
         let exercise=Exercise(id:"q",lessonID:"a",kind:"probe",prompt:"x",answerSpec:"test",feedback:"x",createdAt:1,updatedAt:1)
@@ -175,6 +193,10 @@ final class StudioRepositoryTests: XCTestCase {
         XCTAssertEqual(try s.assessmentHistory(profileID:"p",knowledgeID:"w",dimension:.speaking).map(\.level),[1])
         XCTAssertEqual(try s.assessmentHistory(profileID:"p2",knowledgeID:"w",dimension:.listeningComprehension).map(\.level),[2])
         XCTAssertEqual(try s.assessmentHistory(profileID:"p",knowledgeID:"w",dimension:.spelling),[])
+        XCTAssertEqual(try s.masteryRecord(profileID:"p",knowledgeID:"w",dimension:.listeningComprehension)?.lastAssessment?.id,"a1")
+        XCTAssertNil(try s.masteryRecord(profileID:"no",knowledgeID:"w",dimension:.speaking))
+        let unknown = try XCTUnwrap(s.masteryRecord(profileID:"p",knowledgeID:"w",dimension:.spelling))
+        XCTAssertNil(unknown.lastAssessment); XCTAssertNil(unknown.lastReviewedAt); XCTAssertNil(unknown.nextDueAt)
         XCTAssertThrowsError(try s.insert(observation("crossed","ev1",.spelling,1,owner:"p2")))
     }
     func testEventAndAssessmentRollBackTogether() throws {
@@ -206,6 +228,8 @@ final class StudioRepositoryTests: XCTestCase {
         XCTAssertEqual(try reviews.reviewHistory(id:"a"), [first,second])
         XCTAssertEqual(try reviews.reviewHistory(id:"x"), [])
         XCTAssertEqual(try reviews.reviewItem(id:"a")?.dueAt,50)
+        let projection = try s.masteryRecord(profileID:"p",knowledgeID:"w",dimension:.spelling)
+        XCTAssertEqual(projection?.lastReviewedAt,4); XCTAssertEqual(projection?.nextDueAt,20)
         XCTAssertThrowsError(try reviews.rescheduleReview(id:"missing",state:.suspended,dueAt:0,intervalDays:0,updatedAt:3)) {XCTAssertEqual($0 as? StoreError,.notFound)}
     }
     func testSyntheticFixturePersistsAndDoesNotMixWithUserData() throws {

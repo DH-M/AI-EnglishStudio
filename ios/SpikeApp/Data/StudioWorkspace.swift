@@ -1,4 +1,5 @@
 import AVFoundation
+import Darwin
 import Foundation
 import StudioData
 import StudioDomain
@@ -12,8 +13,10 @@ actor StudioWorkspace {
         let dimensions: [String]
         let checkedAudioBytes: Int
         var complete: Bool {
-            profiles > 0 && knowledge > 0 && courses > 0 && captures > 0 && events > 0 &&
-                assessments > 0 && reviews > 0 && dimensions.count >= 6 && checkedAudioBytes > 0
+            profiles == 1 && knowledge == 3 && courses == 1 && captures == 1 && events == 6 &&
+                assessments == 6 && reviews == 1 &&
+                Set(dimensions) == Set(["visualComprehension", "readingComprehension", "listeningComprehension",
+                                        "speaking", "spelling", "sceneUse"]) && checkedAudioBytes > 0
         }
     }
 
@@ -90,6 +93,10 @@ actor StudioWorkspace {
         guard a[.type] as? FileAttributeType == .typeRegular else { throw Issue.unsafeLocation }
         let db = try StudioDatabase(readOnlyFileURL: path)
         let s = try db.validationSnapshot()
+        guard let capture = try db.captureRecord(id: "fixture-capture"),
+              capture.profileID == "fixture-profile", capture.rawText == "Synthetic original",
+              try db.revisions(forCapture: capture.id).map(\.text) == ["Synthetic revision"]
+        else { throw Issue.fixture }
         let media = StudioAudioRepository(database: db, mediaRoot: r.appendingPathComponent("P2Media"))
         let items = try media.assets(for: "fixture-capture")
         guard items.count == 1, items[0].kind == .original else { throw Issue.fixture }
@@ -110,36 +117,42 @@ actor StudioWorkspace {
             guard try Self.attributes(path)?[.type] as? FileAttributeType == .typeDirectory else { throw Issue.missing }
         }
         let original = clips.appendingPathComponent(id + ".m4a")
-        guard let a = try Self.attributes(original), a[.type] as? FileAttributeType == .typeRegular,
-              let count = (a[.size] as? NSNumber)?.intValue, count > 0, count <= 32 * 1024 * 1024,
-              let created = a[.creationDate] as? Date else { throw Issue.invalidClip }
-        let handle = try FileHandle(forReadingFrom: original)
+        // Open once, never follow the leaf symlink. Both bytes and duration are
+        // obtained from this snapshot, not by reopening the source path.
+        let fd = Darwin.open(original.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw Issue.missing }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
+        var before = stat()
+        guard fstat(fd, &before) == 0, (UInt32(before.st_mode) & UInt32(S_IFMT)) == UInt32(S_IFREG), before.st_nlink == 1,
+              before.st_size > 0, before.st_size <= 32 * 1024 * 1024 else { throw Issue.invalidClip }
+        let count = Int(before.st_size)
         guard let bytes = try handle.read(upToCount: count + 1), bytes.count == count else { throw Issue.invalidClip }
-        let file = try AVAudioFile(forReading: original)
-        let rate = file.processingFormat.sampleRate
-        guard rate.isFinite, rate > 0, file.length > 0 else { throw Issue.invalidClip }
-        let duration = (Double(file.length) * 1000 / rate).rounded()
+        var after = stat()
+        guard fstat(fd, &after) == 0, before.st_size == after.st_size, after.st_nlink == 1,
+              before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec,
+              before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec else { throw Issue.invalidClip }
+        let audio = try AVAudioPlayer(data: bytes)   // metadata only: never call play/prepareToPlay
+        let duration = (audio.duration * 1000).rounded()
         guard duration.isFinite, duration > 0, duration <= 65_000 else { throw Issue.invalidClip }
+        let createdMillis = Int64(before.st_birthtimespec.tv_sec) * 1000 + Int64(before.st_birthtimespec.tv_nsec) / 1_000_000
         guard let r = try folder(fixture: false, create: true) else { throw Issue.unsafeLocation }
         let db = try StudioDatabase(fileURL: r.appendingPathComponent("studio.sqlite"))
-        let cap = try db.ensureRecordingCapture(id: uuid, originalCreatedAt: Int64(created.timeIntervalSince1970 * 1000))
+        let cap = try db.ensureRecordingCapture(id: uuid, originalCreatedAt: createdMillis)
         let media = StudioAudioRepository(database: db, mediaRoot: r.appendingPathComponent("P2Media"))
         // Never reconcile unrelated learner files during a single-clip import.
         let items = try media.assets(for: cap).filter { $0.kind == .original }
-        if !items.isEmpty {
-            guard items.count == 1, try media.verifiedBytes(id: items[0].id) == bytes else { throw Issue.conflictingCopy }
-            return false
-        }
+        guard items.count <= 1 else { throw Issue.conflictingCopy }
         let result = try media.attach(bytes: bytes, to: cap, kind: .original, format: .m4a,
                                       durationMillis: Int64(duration), now: Int64(Date().timeIntervalSince1970 * 1000))
         guard try media.verifiedBytes(id: result.id) == bytes else { throw Issue.conflictingCopy }
-        return true
+        return items.isEmpty
     }
 
     nonisolated static func publicMessage(_ error: Error) -> String {
         if let e = error as? AudioStoreError {
             switch e {
+            case .conflict: return "已有不同内容的关联，未覆盖。"
             case .outOfSpace: return "空间不足。请腾出空间后重试；原录音未删除。"
             case .missingFile, .damagedFile: return "关联文件缺失或校验失败。未修改原录音。"
             default: break

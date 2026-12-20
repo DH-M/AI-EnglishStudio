@@ -39,6 +39,7 @@ public protocol LearningProgressRepository: Sendable {
     func insert(_ value: SkillAssessment) throws
     func skillAssessment(id: String) throws -> SkillAssessment?
     func record(_ event: LearningEvent, assessment: SkillAssessment) throws
+    func masteryRecord(profileID: String, knowledgeID: String, dimension: AbilityDimension) throws -> MasteryRecord?
     func assessmentHistory(profileID: String, knowledgeID: String, dimension: AbilityDimension) throws -> [SkillAssessment]
 }
 

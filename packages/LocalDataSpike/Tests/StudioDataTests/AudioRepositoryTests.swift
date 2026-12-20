@@ -154,13 +154,16 @@ final class AudioRepositoryTests: XCTestCase {
             let (db,repo,media) = try fixture(root)
             let id = try XCTUnwrap(UUID(uuidString:fixedID))
             let faulty = StudioAudioRepository(database:db,mediaRoot:media,makeID:{id},step:{ step in
-                if step == .beforeStaging { throw NSError(domain:NSPOSIXErrorDomain,code:28) }
+                if step == .duringScratchWrite { throw NSError(domain:NSPOSIXErrorDomain,code:28) }
             })
             XCTAssertThrowsError(try attach(faulty)) { XCTAssertEqual($0 as? AudioStoreError,.outOfSpace) }
             XCTAssertTrue(try repo.assets(for:cap).isEmpty)
             XCTAssertNotNil(try db.captureRecord(id:cap))
+            XCTAssertFalse(FileManager.default.fileExists(atPath:media.appendingPathComponent("Audio/Staging/"+fixedID+".part").path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath:media.appendingPathComponent("Audio/original/"+fixedID+".wav").path))
             XCTAssertEqual(try repo.reconcile().blocked,1)
             XCTAssertEqual(try attach(repo).id,fixedID)
+            XCTAssertEqual(try repo.verifiedBytes(id:fixedID),wave())
             XCTAssertEqual(try repo.reconcile(),AudioRecoveryReport())
         }
     }
@@ -179,6 +182,10 @@ final class AudioRepositoryTests: XCTestCase {
             try db.deleteCapture(id:cap)
             XCTAssertTrue(try repo.assets(for:cap).isEmpty)
             XCTAssertTrue(FileManager.default.fileExists(atPath:media.appendingPathComponent(second.relativePath).path))
+            let readOnly = try StudioDatabase(readOnlyFileURL: root.appendingPathComponent("studio.sqlite"))
+            let reader = StudioAudioRepository(database:readOnly,mediaRoot:media)
+            XCTAssertThrowsError(try reader.reconcile())
+            XCTAssertEqual(try Data(contentsOf:media.appendingPathComponent(second.relativePath)),wave())
             XCTAssertEqual(try repo.reconcile().removed,2)
             XCTAssertFalse(FileManager.default.fileExists(atPath:media.appendingPathComponent(second.relativePath).path))
             XCTAssertEqual(try repo.reconcile(),AudioRecoveryReport())

@@ -32,6 +32,7 @@ enum StudioSchema {
                 );
                 PRAGMA user_version = 1;
                 """)
+            try StudioDatabase.validateStructure(db,version:1)
         }
         migrator.registerMigration(names[1]) { db in
             try db.execute(sql: """
@@ -256,9 +257,19 @@ enum StudioSchema {
                 CREATE TRIGGER lesson_scene_insert BEFORE INSERT ON lessons WHEN NEW.sceneID IS NOT NULL AND NOT EXISTS
                 (SELECT 1 FROM courseUnits u JOIN scenes s ON u.courseID=s.courseID WHERE u.id=NEW.unitID AND s.id=NEW.sceneID)
                 BEGIN SELECT RAISE(ABORT,'unrelated scene'); END;
+                CREATE TRIGGER lesson_scene_update BEFORE UPDATE OF sceneID,unitID ON lessons WHEN NEW.sceneID IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM courseUnits u JOIN scenes s ON u.courseID=s.courseID WHERE u.id=NEW.unitID AND s.id=NEW.sceneID)
+                BEGIN SELECT RAISE(ABORT,'unrelated scene'); END;
+                CREATE TRIGGER used_scene_course_update BEFORE UPDATE OF courseID ON scenes WHEN EXISTS
+                (SELECT 1 FROM lessons l JOIN courseUnits u ON l.unitID=u.id WHERE l.sceneID=OLD.id AND u.courseID<>NEW.courseID)
+                BEGIN SELECT RAISE(ABORT,'unrelated scene'); END;
+                CREATE TRIGGER used_unit_course_update BEFORE UPDATE OF courseID ON courseUnits WHEN EXISTS
+                (SELECT 1 FROM lessons l JOIN scenes s ON l.sceneID=s.id WHERE l.unitID=OLD.id AND s.courseID<>NEW.courseID)
+                BEGIN SELECT RAISE(ABORT,'unrelated scene'); END;
                 PRAGMA user_version = 2;
                 """)
             try AudioSchema.install(db)
+            try StudioDatabase.validateStructure(db,version:2)
         }
         return migrator
     }

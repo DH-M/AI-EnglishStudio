@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import XCTest
 @testable import EnglishStudioSpike
@@ -46,11 +47,22 @@ final class StudioWorkspaceTests: XCTestCase {
         let duplicate = try await StudioWorkspace(support: { r }).indexRecording(id)
         XCTAssertFalse(duplicate)
         XCTAssertEqual(try Data(contentsOf: file), original)
+        XCTAssertGreaterThan(try AVAudioFile(forReading: file).length, 0, "Original must still decode")
         XCTAssertFalse(FileManager.default.fileExists(atPath: r.appendingPathComponent("EnglishStudioP2Validation").path))
     }
     func testRejectsNonUUIDBeforeCreatingProductionStore() async throws {
         let r = try fresh()
         do { _ = try await StudioWorkspace(support: { r }).indexRecording("../not-a-clip"); XCTFail("Unexpected import") }
         catch { XCTAssertFalse(FileManager.default.fileExists(atPath: r.appendingPathComponent("EnglishStudio").path)) }
+        let external = r.appendingPathComponent("outside.m4a")
+        let original = try Self.fixture(self)
+        try original.write(to: external)
+        let dir = r.appendingPathComponent("AudioProbe/clips")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let id = UUID().uuidString.lowercased()
+        try FileManager.default.linkItem(at: external, to: dir.appendingPathComponent(id + ".m4a"))
+        do { _ = try await StudioWorkspace(support: { r }).indexRecording(id); XCTFail("Hard link accepted") }
+        catch { XCTAssertFalse(FileManager.default.fileExists(atPath: r.appendingPathComponent("EnglishStudio").path)) }
+        XCTAssertEqual(try Data(contentsOf: external), original)
     }
 }

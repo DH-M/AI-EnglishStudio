@@ -436,3 +436,18 @@ public struct ReviewAttempt: Equatable, Sendable {
         self.id = id; self.reviewID = reviewID; self.occurredAt = occurredAt; self.outcome = outcome
     }
 }
+
+public struct MasteryRecord: Equatable, Sendable {
+    public let profileID: String
+    public let knowledgeID: String
+    public let dimension: AbilityDimension
+    /// Last observed evidence, not a computed or default score. No evidence means unknown.
+    public let lastAssessment: SkillAssessment?
+    public let lastReviewedAt: Int64?
+    public let nextDueAt: Int64?
+    public init(profileID: String, knowledgeID: String, dimension: AbilityDimension,
+                lastAssessment: SkillAssessment?, lastReviewedAt: Int64?, nextDueAt: Int64?) {
+        self.profileID=profileID; self.knowledgeID=knowledgeID; self.dimension=dimension
+        self.lastAssessment=lastAssessment; self.lastReviewedAt=lastReviewedAt; self.nextDueAt=nextDueAt
+    }
+}

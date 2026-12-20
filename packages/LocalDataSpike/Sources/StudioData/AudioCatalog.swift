@@ -3,7 +3,7 @@ import GRDB
 import StudioDomain
 
 enum AudioStep: Sendable, Equatable {
-    case beforeStaging, afterStaging, afterLink, beforeReadyCommit, afterDeletingBytes
+    case beforeStaging, duringScratchWrite, afterStaging, afterLink, beforeReadyCommit, afterDeletingBytes
 }
 
 enum AudioSchema {
@@ -147,6 +147,7 @@ public final class StudioAudioRepository: AudioRepository, Sendable {
                     return try row.metadata()
                 }
                 guard row.state == "pending" else { throw AudioStoreError.notFound }
+                try Self.assertWritable(db)
                 guard try self.files.publish(row,bytes:bytes,step:self.step) else { throw AudioStoreError.missingFile }
                 try db.execute(sql: "UPDATE audioAssets SET state='ready' WHERE id=? AND state='pending'", arguments:[reservedID])
                 guard let asset = try Self.row(db,reservedID) else { throw AudioStoreError.unavailable }
@@ -185,11 +186,18 @@ public final class StudioAudioRepository: AudioRepository, Sendable {
         }
     }
 
+    /// Even a read-only SQLite transaction may successfully SELECT. Require a
+    /// writer *before* cross-store file IO (also covers SQLite query_only).
+    private static func assertWritable(_ db: Database) throws {
+        try db.execute(sql: "UPDATE audioAssets SET state=state WHERE 0")
+    }
+
     private enum Action { case published, removed, blocked, unchanged }
 
     private func reconcileOne(_ id: String) throws -> Action {
         try database.queue.write { db in
             guard let row = try Self.row(db,id) else { return .unchanged }
+            try Self.assertWritable(db)
             switch row.state {
             case "pending":
                 guard try self.files.publish(row,bytes:nil,step:{ _ in }) else { return .blocked }

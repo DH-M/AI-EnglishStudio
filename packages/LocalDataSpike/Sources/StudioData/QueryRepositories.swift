@@ -21,6 +21,18 @@ extension StudioDatabase {
             try Self.add(assessment,to:db)
         } }
     }
+    public func masteryRecord(profileID: String, knowledgeID: String, dimension: AbilityDimension) throws -> MasteryRecord? {
+        try translated { try queue.read { db in
+            guard try Int.fetchOne(db,sql:"SELECT 1 FROM profiles p,knowledge k WHERE p.id=? AND k.id=?",arguments:[profileID,knowledgeID]) != nil
+            else { return nil }
+            let args: StatementArguments = [profileID,knowledgeID,dimension.rawValue]
+            let latest = try Row.fetchOne(db,sql:"SELECT * FROM assessments WHERE profileID=? AND knowledgeID=? AND dimension=? ORDER BY createdAt DESC,id DESC LIMIT 1",
+                                          arguments:args).map(Self.readSkillAssessment)
+            let last = try Int64.fetchOne(db,sql:"SELECT a.occurredAt FROM reviewAttempts a JOIN reviews r ON a.reviewID=r.id WHERE r.profileID=? AND r.knowledgeID=? AND r.dimension=? ORDER BY a.occurredAt DESC LIMIT 1",arguments:args)
+            let next = try Int64.fetchOne(db,sql:"SELECT dueAt FROM reviews WHERE profileID=? AND knowledgeID=? AND dimension=? AND state='due' ORDER BY dueAt LIMIT 1",arguments:args)
+            return MasteryRecord(profileID:profileID,knowledgeID:knowledgeID,dimension:dimension,lastAssessment:latest,lastReviewedAt:last,nextDueAt:next)
+        } }
+    }
     public func assessmentHistory(profileID: String, knowledgeID: String, dimension: AbilityDimension) throws -> [SkillAssessment] {
         try translated { try queue.read { db in
             try Row.fetchAll(db,sql:"SELECT * FROM assessments WHERE profileID=? AND knowledgeID=? AND dimension=? ORDER BY createdAt,id",
@@ -54,11 +66,7 @@ extension StudioDatabase {
     public func reviewHistory(id: String) throws -> [ReviewAttempt] {
         try translated { try queue.read { db in
             try Row.fetchAll(db,sql:"SELECT id,reviewID,occurredAt,outcome FROM reviewAttempts WHERE reviewID=? ORDER BY occurredAt,id",
-                             arguments:[id]).map { row in
-                guard let outcome = ReviewOutcome(rawValue:try Self.text(row,"outcome")) else { throw StoreError.damaged }
-                return try ReviewAttempt(id:Self.text(row,"id"),reviewID:Self.text(row,"reviewID"),
-                                         occurredAt:Self.integer(row,"occurredAt"),outcome:outcome)
-            }
+                             arguments:[id]).map(Self.readReviewAttempt)
         } }
     }
     public func rescheduleReview(id: String,state: ReviewState,dueAt: Int64,intervalDays: Int64,updatedAt: Int64) throws {

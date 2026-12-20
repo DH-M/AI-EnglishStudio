@@ -229,6 +229,10 @@ extension StudioDatabase {
             createdAt: try integer(row, "createdAt"),
             updatedAt: try integer(row, "updatedAt"))
     }
+    static func readReviewAttempt(_ row: Row) throws -> ReviewAttempt {
+        try ReviewAttempt(id:text(row,"id"), reviewID:text(row,"reviewID"), occurredAt:integer(row,"occurredAt"),
+                          outcome:enumValue(row,"outcome",ReviewOutcome.self))
+    }
     static func add(_ v: ProcessingJob, to db: Database) throws {
         try db.execute(sql: "INSERT INTO jobs (id, captureID, kind, state, providerID, retryCount, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", arguments: [v.id, v.captureID, v.kind, v.state.rawValue, v.providerID, v.retryCount, v.createdAt, v.updatedAt])
     }

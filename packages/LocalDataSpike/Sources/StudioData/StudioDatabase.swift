@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import GRDB
 import StudioDomain
 
@@ -10,32 +11,25 @@ public final class StudioDatabase: Sendable {
     public init(fileURL: URL) throws {
         queue = try translated {
             guard fileURL.isFileURL, fileURL.lastPathComponent.hasSuffix(".sqlite") else { throw StoreError.invalidInput }
-            let fm = FileManager.default
-            // Never claim a pre-existing zero-length, unmarked or unrelated database.
-            // Only a missing file is eligible for initialization. Never delete/erase on error.
-            if let attributes = try Self.existingAttributes(at: fileURL) {
-                guard attributes[.type] as? FileAttributeType == .typeRegular,
-                      (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0 else { throw StoreError.unsupportedSchema }
-                var rc = Configuration(); rc.readonly = true; rc.busyMode = .timeout(5)
-                let ro = try DatabaseQueue(path: fileURL.path, configuration: rc)
-                try ro.read { try Self.recognize($0, allowEmpty: false) }
-            } else {
-                guard fm.fileExists(atPath: fileURL.deletingLastPathComponent().path) else { throw StoreError.unavailable }
+            if try Self.existingAttributes(at:fileURL) == nil { try Self.publishFresh(at:fileURL) }
+            guard let attributes = try Self.existingAttributes(at:fileURL),
+                  attributes[.type] as? FileAttributeType == .typeRegular,
+                  ((attributes[.size] as? NSNumber)?.int64Value ?? 0)>0 else { throw StoreError.unsupportedSchema }
+            // Preflight a recognized store with a read-only connection before opening a writer.
+            var rc = Configuration(); rc.readonly = true; rc.busyMode = .timeout(5)
+            do {
+                let ro = try DatabaseQueue(path:fileURL.path,configuration:rc)
+                try ro.read { try Self.recognize($0) }
             }
             var config = Configuration()
             config.foreignKeysEnabled = true
             config.busyMode = .timeout(5)
             let writer = try DatabaseQueue(path: fileURL.path, configuration: config)
-            try writer.read { try Self.recognize($0, allowEmpty: true) }
+            try writer.read { try Self.recognize($0) }
             try StudioSchema.migrator().migrate(writer)
             try writer.read { db in
-                try Self.recognize(db, allowEmpty: false)
-                guard try Int.fetchOne(db, sql: "PRAGMA foreign_keys")==1,
-                      try String.fetchOne(db,sql:"PRAGMA quick_check(1)")=="ok",
-                      try Row.fetchOne(db,sql:"PRAGMA foreign_key_check")==nil else { throw StoreError.damaged }
-                // Validate the owned schema, not just version metadata. This does not fetch learner records.
-                let names = Set(try String.fetchAll(db, sql: "SELECT name FROM sqlite_schema WHERE type='table'"))
-                guard Set(StudioDatabase.requiredTables).isSubset(of: names) else { throw StoreError.damaged }
+                try Self.recognize(db)
+                guard try Int.fetchOne(db,sql:"PRAGMA foreign_keys")==1 else { throw StoreError.damaged }
             }
             return writer
         }
@@ -49,30 +43,96 @@ public final class StudioDatabase: Sendable {
             var rc = Configuration(); rc.readonly = true; rc.busyMode = .timeout(5)
             let reader = try DatabaseQueue(path: url.path, configuration: rc)
             try reader.read { db in
-                try Self.recognize(db, allowEmpty: false)
-                let present = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='table'"))
-                guard try Int.fetchOne(db,sql:"PRAGMA user_version")==StudioSchema.names.count,
-                      Set(StudioDatabase.requiredTables).isSubset(of: present) else { throw StoreError.unsupportedSchema }
+                try Self.recognize(db)
+                guard try Int.fetchOne(db,sql:"PRAGMA user_version")==StudioSchema.names.count else { throw StoreError.unsupportedSchema }
             }
             return reader
         }
     }
 
-    private static let requiredTables = ["profiles", "courses", "scenes", "courseUnits", "lessons", "contentBlocks", "exercises", "resources", "knowledge", "pronunciations", "knowledgeRelations", "examples", "captures", "revisions", "extractions", "events", "assessments", "reviews", "reviewAttempts", "jobs", "audioAssets"]
+    // Stored as constants, never assembled from user-controlled values.
+    private static let columns: [String:String] = [
+        "profiles": "id displayName goal locale createdAt updatedAt",
+        "courses": "id title summary level locale version createdAt updatedAt",
+        "scenes": "id courseID title createdAt updatedAt",
+        "courseUnits": "id courseID title position createdAt updatedAt",
+        "lessons": "id unitID sceneID title goal estimatedMinutes position createdAt updatedAt",
+        "contentBlocks": "id lessonID kind payload position createdAt updatedAt",
+        "exercises": "id lessonID kind prompt answerSpec feedback createdAt updatedAt",
+        "resources": "id lessonID relativePath mediaType checksum source license createdAt updatedAt",
+        "knowledge": "id kind content meaning difficulty createdAt updatedAt",
+        "pronunciations": "id knowledgeID ipa accent syllables stress resourceID createdAt updatedAt",
+        "knowledgeRelations": "id sourceID targetID kind createdAt updatedAt",
+        "examples": "id knowledgeID text context source createdAt updatedAt",
+        "captures": "id profileID inputMode rawText createdAt updatedAt",
+        "revisions": "id captureID kind text source ordinal createdAt updatedAt",
+        "extractions": "id captureID phrase meaning example createdAt updatedAt",
+        "events": "id profileID knowledgeID lessonID kind result createdAt updatedAt",
+        "assessments": "id profileID knowledgeID dimension eventID level evidence createdAt updatedAt",
+        "reviews": "id profileID knowledgeID dimension state dueAt intervalDays createdAt updatedAt",
+        "jobs": "id captureID kind state providerID retryCount createdAt updatedAt",
+        "reviewAttempts": "id reviewID occurredAt outcome",
+        "audioAssets": "id captureID kind format relativePath byteCount durationMillis checksum createdAt state",
+    ]
+    /// Validate before touching an existing store and inside each migration, before GRDB
+    /// records the migration ID. Extra v1 items are preserved (a collision rolls back).
+    static func validateStructure(_ db: Database, version: Int) throws {
+        let names = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='table'"))
+        let required: Set<String> = version == 1 ? ["profiles","captures"] : Set(columns.keys)
+        guard required.isSubset(of:names) else { throw StoreError.damaged }
+        for table in required {
+            let actual = Set(try String.fetchAll(db,sql:"SELECT name FROM pragma_table_info(?)",arguments:[table]))
+            guard let expected = columns[table], actual==Set(expected.split(separator:" ").map(String.init)) else { throw StoreError.damaged }
+        }
+        if version == 2 {
+            let triggers = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='trigger'"))
+            let neededTriggers: Set<String> = ["capture_preserve_original","correction_append_only","lesson_scene_insert","lesson_scene_update","used_scene_course_update","used_unit_course_update","captures_enqueue_audio","review_attempt_append_only"]
+            guard neededTriggers.isSubset(of:triggers),
+                  try Int.fetchOne(db,sql:"SELECT 1 FROM pragma_index_list('audioAssets') WHERE name='audioAssets_original' AND [unique]=1 AND partial=1")==1
+            else { throw StoreError.damaged }
+        }
+        guard try String.fetchOne(db,sql:"PRAGMA quick_check(1)")=="ok",
+              try Row.fetchOne(db,sql:"PRAGMA foreign_key_check")==nil else { throw StoreError.damaged }
+    }
     private static func existingAttributes(at url: URL) throws -> [FileAttributeKey: Any]? {
         do { return try FileManager.default.attributesOfItem(atPath: url.path) }
         catch let e as CocoaError where e.code == .fileNoSuchFile || e.code == .fileReadNoSuchFile { return nil }
     }
 
-    static func recognize(_ db: Database, allowEmpty: Bool) throws {
+    /// Build v1 and v2 at a private temporary sibling and exclusively rename the completed
+    /// file into place. A process death can leave only this unpublished temporary, never
+    /// an empty production file; a racing initializer can only win, never be replaced.
+    private static func publishFresh(at url: URL) throws {
+        let fm = FileManager.default
+        let temporary = url.deletingLastPathComponent().appendingPathComponent(".studio-init-"+UUID().uuidString+".sqlite")
+        try Data().write(to:temporary,options:.withoutOverwriting)
+        defer { try? fm.removeItem(at:temporary) }
+        do {
+            var config=Configuration(); config.foreignKeysEnabled=true; config.busyMode = .timeout(5)
+            let db=try DatabaseQueue(path:temporary.path,configuration:config)
+            try StudioSchema.migrator().migrate(db)
+            try db.read { connection in
+                guard try String.fetchOne(connection,sql:"PRAGMA journal_mode")?.lowercased()=="delete" else { throw StoreError.unavailable }
+                try Self.recognize(connection)
+            }
+            try db.close()
+        }
+        guard renamex_np(temporary.path,url.path,UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            // A simultaneous winner must pass the same read-only preflight as any existing file.
+            if code == EEXIST { return }
+            throw NSError(domain:NSPOSIXErrorDomain,code:Int(code))
+        }
+    }
+
+    static func recognize(_ db: Database) throws {
         let id = try Int.fetchOne(db,sql:"PRAGMA application_id")
         let version = try Int.fetchOne(db,sql:"PRAGMA user_version") ?? -1
-        let objects = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'")
-        if allowEmpty, id==0, version==0, objects==0 { return }
         guard id==StudioSchema.applicationID, (1...StudioSchema.names.count).contains(version),
               try db.tableExists("grdb_migrations") else { throw StoreError.unsupportedSchema }
         let identifiers = try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid")
         guard identifiers==Array(StudioSchema.names.prefix(version)) else { throw StoreError.unsupportedSchema }
+        try validateStructure(db,version:version)
     }
 }
 

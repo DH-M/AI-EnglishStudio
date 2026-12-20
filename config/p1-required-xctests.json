@@ -13,5 +13,10 @@
   "AppShellTests/testLocalFixtureRequiresOptInAndSurvivesNewRepository",
   "AppShellTests/testUnexpectedFixtureIsNeverReplaced",
   "AppShellTests/testShellAndEveryDestinationLoadInAppHost",
-  "ShellNavigationUITests/testNavigateToRecordingAndConfirmLocalInteraction"
+  "ShellNavigationUITests/testNavigateToRecordingAndConfirmLocalInteraction",
+  "StudioWorkspaceTests/testReadOnFreshPathDoesNotCreateDatabase",
+  "StudioWorkspaceTests/testSyntheticWorkspaceDoesNotCreateProductionStoreAndReopens",
+  "StudioWorkspaceTests/testExplicitCopyOfSelectedClipIsIdempotentAndPreservesOriginal",
+  "StudioWorkspaceTests/testRejectsNonUUIDBeforeCreatingProductionStore",
+  "StudioDataProcessUITests/testP2FixtureSurvivesApplicationRelaunch"
 ]

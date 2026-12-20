@@ -28,7 +28,7 @@ enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
 }
 
 enum StudioRoute: Hashable {
-    case feature(StudioFeature), interactionProbe, audioProbe, resources
+    case feature(StudioFeature), interactionProbe, audioProbe, resources, dataValidation
 }
 
 @MainActor
@@ -56,6 +56,7 @@ struct StudioShell: View {
         case .interactionProbe: SpikeHome().navigationTitle("本地交互验证")
         case .audioProbe: container.audio.makeView()
         case .resources: BundledFixtureProbeView()
+        case .dataValidation: StudioValidationView(service: container.workspace)
         }
     }
 }

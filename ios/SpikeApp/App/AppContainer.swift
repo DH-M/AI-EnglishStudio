@@ -18,10 +18,12 @@ struct AppContainer {
     let context: RuntimeContext
     let deviceCheck: DeviceCheck
     let ai: any AIProviderRegistry
+    let workspace: StudioWorkspace
     let audio: AudioDiagnosticsEntry
 
     init(context: RuntimeContext, repository: any DeviceCheckRepository,
-         ai: any AIProviderRegistry, audio: AudioDiagnosticsEntry) {
+         ai: any AIProviderRegistry, audio: AudioDiagnosticsEntry, workspace: StudioWorkspace = StudioWorkspace()) {
+        self.workspace = workspace
         self.context = context
         self.deviceCheck = DeviceCheck(repository: repository)
         self.ai = ai
@@ -34,7 +36,8 @@ struct AppContainer {
         #else
         let context = RuntimeContext.localDevice
         #endif
+        let workspace = StudioWorkspace()
         return Self(context: context, repository: LocalDeviceCheckRepository(),
-                    ai: EmptyAIProviderRegistry(), audio: .live)
+                    ai: EmptyAIProviderRegistry(), audio: .indexed(by: workspace), workspace: workspace)
     }
 }

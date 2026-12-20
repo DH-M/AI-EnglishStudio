@@ -3,15 +3,15 @@
   "scheme": "EnglishStudioSpike",
   "product": "EnglishStudioSpike",
   "bundle": "com.dhm.aienglishstudio.spike",
-  "p1Ref": "refs/heads/feat/p1-foundation",
   "minimumOS": "17.0",
   "version": "0.1",
-  "build": "2",
-  "ipa": "AI-English-Studio-P1-unsigned.ipa",
+  "build": "3",
+  "ipa": "AI-English-Studio-P2-unsigned.ipa",
   "evidence": "p0-evidence",
   "derived": "p0-derived",
   "deviceDerived": "p0-device",
   "approvedBranches": [
+    "feat/p2-local-data",
     "feat/p1-foundation",
     "spike/p0-ios",
     "main"
@@ -36,5 +36,6 @@
     ],
     "EnglishStudioSpikeTests": [],
     "EnglishStudioShellUITests": []
-  }
+  },
+  "candidateRef": "refs/heads/feat/p2-local-data"
 }

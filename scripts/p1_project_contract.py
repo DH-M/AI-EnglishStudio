@@ -84,7 +84,7 @@ for tid in root["targets"]:
     unit = name == NAME + "Tests"
     require(product == (NAME + ".app" if app else name + ".xctest"), "product name drift")
     if app:
-        require([obj[k]["productName"] for k in target.get("packageProductDependencies", [])] == ["LocalDataSpike"],
+        require(sorted(obj[k]["productName"] for k in target.get("packageProductDependencies", [])) == ["LocalDataSpike", "StudioData", "StudioDomain"],
                 "local package product drift")
     else:
         deps = {obj[obj[k]["target"]]["name"] for k in target.get("dependencies", []) if "target" in obj[k]}

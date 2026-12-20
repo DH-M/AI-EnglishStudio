@@ -1,11 +1,11 @@
-# Private P1 construction lane; original P0 branch remains independently reproducible.
-name: P1 iOS foundation
+# Private P2 local-data lane; original P0 branch remains independently reproducible.
+name: P2 iOS local data
 on:
   push:
-    branches: ['feat/p1-foundation', 'spike/p0-ios', 'main']
+    branches: ['feat/p2-local-data', 'feat/p1-foundation', 'spike/p0-ios', 'main']
     paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
-    branches: ['feat/p1-foundation', 'spike/p0-ios', 'main']
+    branches: ['feat/p2-local-data', 'feat/p1-foundation', 'spike/p0-ios', 'main']
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
     inputs:
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p1-ios-${{ github.workflow }}-${{ github.ref }}
+  group: p2-ios-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,7 +46,7 @@ jobs:
       - name: Generate and validate the Xcode project twice
         id: generated
         run: |
-          python3 -m unittest discover -s scripts/tests -p 'test_p1_*.py'
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py'
           python3 scripts/p1-assets.py ci-sentinel
           python3 scripts/p1-assets.py stage
           bash scripts/p1-generate.sh
@@ -78,18 +78,18 @@ jobs:
       - name: Package verified iPhoneOS candidate for local signing
         id: unsigned_ipa
         if: >-
-          success() && github.ref == 'refs/heads/feat/p1-foundation' &&
-          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p1-ipa]')) ||
+          success() && github.ref == 'refs/heads/feat/p2-local-data' &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p2-ipa]')) ||
            (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
         timeout-minutes: 4
         run: python3 scripts/ci-p0-ipa.py
 
-      - name: Retain the verified P1 IPA
+      - name: Retain the verified P2 IPA
         if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: p1-iphone12-unsigned-ipa
-          path: ${{ runner.temp }}/p1-unsigned-ipa/
+          name: p2-iphone12-unsigned-ipa
+          path: ${{ runner.temp }}/p2-unsigned-ipa/
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -98,7 +98,7 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: p1-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          name: p2-ios-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/p0-evidence/
           if-no-files-found: error
           retention-days: 14

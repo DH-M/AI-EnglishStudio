@@ -7,6 +7,10 @@ import UIKit
 /// P0-04 only. This screen is installed behind an explicit navigation entry, not the launch screen.
 @MainActor
 struct AudioProbeView: View {
+    let indexRecording: ((String) async throws -> Bool)?
+    init(indexRecording: ((String) async throws -> Bool)? = nil) { self.indexRecording = indexRecording }
+    @State private var indexing = false
+    @State private var indexStatus = ""
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var audio = AudioProbeController()
     @StateObject private var speech = OfflineSpeechProbe()
@@ -43,6 +47,25 @@ struct AudioProbeView: View {
                         Button("播放选中片段") { audio.play() }
                             .disabled(!audio.canStart || audio.selected == nil || speech.isBusy)
                     }
+                }
+            }
+            if let indexRecording {
+                Section("P2 本地录音关联") {
+                    Button("关联选中录音到本地语料") {
+                        guard !indexing, let id = audio.selectedID else { return }
+                        indexing = true
+                        Task {
+                            defer { indexing = false }
+                            do {
+                                let added = try await indexRecording(id)
+                                indexStatus = added ? "已关联，原录音保留在原位置。" : "已有相同的完整副本，未重复写入。"
+                            } catch {
+                                indexStatus = StudioWorkspace.publicMessage(error)
+                            }
+                        }
+                    }
+                    .disabled(!audio.canStart || audio.selectedID == nil || speech.isBusy || indexing)
+                    Text(indexStatus.isEmpty ? "仅在你点按后复制当前录音，不扫描其他录音，不转写、不上传。" : indexStatus)
                 }
             }
             Section("离线英文识别") {

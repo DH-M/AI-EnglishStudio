@@ -27,10 +27,10 @@ def authorized_event(env, event, *, package=False):
         return False
     if not package:
         return True
-    if ref != CONFIG["p1Ref"]:
+    if ref != CONFIG["candidateRef"]:
         return False
     if name == "push":
-        return "[p1-ipa]" in (event.get("head_commit") or {}).get("message", "").lower()
+        return "[p2-ipa]" in (event.get("head_commit") or {}).get("message", "").lower()
     return (event.get("inputs") or {}).get("unsigned_ipa") in (True, "true")
 
 

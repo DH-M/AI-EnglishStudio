@@ -57,36 +57,7 @@ print("Verified simulator tests:", s["passedTests"])
 }
 
 check_data_tests() {
-  python3 - "$1" "$2" <<'PY'
-import json, pathlib, re, sys
-
-baseline = {
-    "testCRUDRoundTripsTextAndDoesNotReuseDeletedID",
-    "testUnknownRecordIsNotReportedAsUpdatedOrDeleted",
-    "testReopenOnDiskPreservesUpdatesAndDeletion",
-    "testOpensHistoricalV1WithoutLosingTextAndMigratesOnlyOnce",
-    "testFailedMigrationRollsBackItsWritesAndSchemaChange",
-    "testNewerSchemaIsRejectedWithoutResettingRows",
-    "testConcurrentWritersDoNotLoseUpdates",
-}
-log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-started, passed, bad = [], [], []
-for raw in log.splitlines():
-    if not raw.startswith("Test Case "):
-        continue
-    m = re.fullmatch(r"Test Case '-\[(?:[A-Za-z_]\w*\.)*ProbeRepositoryTests (test[A-Za-z_]\w*)\]' (started|passed|failed|skipped)(?: \([^)]*\))?\.", raw)
-    if m is None:
-        bad.append(raw)
-        continue
-    name, outcome = m.groups()
-    {"started": started, "passed": passed, "failed": bad, "skipped": bad}[outcome].append(name)
-if (bad or not baseline <= set(passed) or len(set(passed)) != len(passed)
-    or sorted(started) != sorted(passed)):
-    sys.exit("Expected one genuine passing XCTest for every GRDB baseline case, with no skips or failures.")
-report = {"requiredCount": len(baseline), "passedCount": len(passed), "passedCases": sorted(passed)}
-pathlib.Path(sys.argv[2]).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-print("Verified SwiftPM XCTest cases:", len(passed))
-PY
+  python3 scripts/p2-host-tests.py "$1" "$2"
 }
 
 case "${1:-}" in

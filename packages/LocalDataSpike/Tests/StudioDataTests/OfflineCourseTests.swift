@@ -65,6 +65,10 @@ final class OfflineCourseTests: XCTestCase {
         }
         var future = make(version:2); future["schemaVersion"] = 9; try put(future, at:root)
         XCTAssertThrowsError(try db.importCoursePack(at:root))
+        var rights = make(version:2)
+        rights["sources"] = [["id":"owned","creator":"Fixture","license":"unknown","origin":"unspecified"]]
+        try put(rights,at:root)
+        XCTAssertThrowsError(try db.importCoursePack(at:root)) { XCTAssertEqual(($0 as? CoursePackIssue)?.location,"starter.sources[0]") }
         var broken = item("bad"); broken["audioID"]="sketch"
         try put(make(version:2,items:[broken]), at:root)
         XCTAssertThrowsError(try db.importCoursePack(at:root))

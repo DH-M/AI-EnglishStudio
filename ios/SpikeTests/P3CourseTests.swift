@@ -5,6 +5,17 @@ import XCTest
 @testable import EnglishStudioSpike
 
 final class P3CourseTests: XCTestCase {
+    @MainActor
+    func testMissingOrUndecodableAudioWithoutMatchingLocalVoiceStaysReadable() {
+        let player = CourseVoice(availableVoices: { [] })
+        for bytes in [nil, Data("not an audio file".utf8)] as [Data?] {
+            player.speak("a cup", accent: "en-GB", clip: bytes)
+            XCTAssertEqual(player.message, "No local voice for en-GB is available. You can still read this card.")
+        }
+        player.stop()
+        XCTAssertNil(player.message)
+    }
+
     func testBundledStarterImportsThroughWorkspaceAndDecodesEnglishAudio() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

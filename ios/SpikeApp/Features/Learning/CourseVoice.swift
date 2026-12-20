@@ -12,7 +12,9 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     private var utterance: AVSpeechUtterance?
     private var ownsSession = false
 
-    override init() {
+    private let availableVoices: () -> [AVSpeechSynthesisVoice]
+    init(availableVoices: @escaping () -> [AVSpeechSynthesisVoice] = { AVSpeechSynthesisVoice.speechVoices() }) {
+        self.availableVoices = availableVoices
         super.init()
         synth.delegate = self
         synth.usesApplicationAudioSession = true
@@ -32,18 +34,23 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             ownsSession = false
         }
     }
-    func speak(_ english: String, accent: String, clip: Data?) {
-        stop()
+    private func activateSession() -> Bool {
+        if ownsSession { return true }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio)
             try session.setActive(true)
             ownsSession = true
+            return true
         } catch {
             message = "Audio output is unavailable. You can still read and study."
-            return
+            return false
         }
+    }
+    func speak(_ english: String, accent: String, clip: Data?) {
+        stop()
         if let clip, let decoded = try? AVAudioPlayer(data: clip), decoded.duration > 0 {
+            guard activateSession() else { return }
             decoded.delegate = self
             audio = decoded
             if decoded.prepareToPlay(), decoded.play() {
@@ -54,7 +61,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         }
         // Select a voice actually enumerated by this device. Never request a
         // downloadable voice or default to a language different from the pack.
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter {
+        let voices = availableVoices().filter {
             $0.language.caseInsensitiveCompare(accent) == .orderedSame &&
                 $0.identifier.hasPrefix("com.apple.") && !$0.voiceTraits.contains(.isPersonalVoice) &&
                 !$0.voiceTraits.contains(.isNoveltyVoice)
@@ -64,6 +71,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             message = "No local voice for \(accent) is available. You can still read this card."
             return
         }
+        guard activateSession() else { return }
         let u = AVSpeechUtterance(string: english)
         u.voice = voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9

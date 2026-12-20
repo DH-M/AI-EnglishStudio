@@ -4,7 +4,7 @@
 
 从首页「课程」进入 My Room、Daily Life、Actions、Food & Drink 或 Feelings。先看图、听英语，按需显示中文帮助。学习进度保存在本机；不需要 AI、账号或在线订阅。原「语音练习」的录音、原音回放、P2 副本和设备端识别入口仍在。
 
-- [P3 开发说明](docs/dev/P3-ENGINEERING.md) · [iPhone 12 真机清单](docs/dev/P3-DEVICE.md)
+- [P3 开发说明](docs/dev/P3-ENGINEERING.md) · [课程包标准](docs/architecture/P3-OFFLINE-COURSES.md) · [内容/许可](docs/dev/P3-CONTENT.md) · [代码复审](docs/dev/P3-REVIEW.md) · [测试记录](docs/dev/P3-RESULTS.md) · [iPhone 12 真机清单](docs/dev/P3-DEVICE.md)
 - [阶段门槛](docs/dev/ROADMAP.md) · [P2 收尾](docs/dev/P2-CLOSEOUT.md) · [P1 基线](docs/dev/P1-RESULTS.md) · [P0 真机记录](docs/dev/P0-04-DEVICE-MATRIX.md)
 - [Windows 本机签名安装](docs/dev/P0-04-SIDELOADLY.md) · [生成工程](docs/architecture/ADR-005-xcodegen.md) · [开源依赖](docs/DEPENDENCY_INVENTORY.md) · [许可](THIRD_PARTY_NOTICES.md)
 

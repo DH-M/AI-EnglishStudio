@@ -22,5 +22,6 @@
   "StudioWorkspaceTests/testP2LookupNeverCreatesOrReturnsAnUnverifiedCopy",
   "P2CopyCloseoutUITests/testP2CopyPlaysAfterProcessRelaunchAndNeverFallsBack",
   "P3CourseUITests/testStudyOfflineStarterAndResumeAfterRelaunch",
+  "P3CourseTests/testMissingOrUndecodableAudioWithoutMatchingLocalVoiceStaysReadable",
   "P3CourseTests/testBundledStarterImportsThroughWorkspaceAndDecodesEnglishAudio"
 ]

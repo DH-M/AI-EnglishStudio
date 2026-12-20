@@ -38,6 +38,13 @@ targets:
     sources:
       - path: SpikeApp
         includes: ['*.swift', '**/*.swift']
+      - path: ResourcesSupport
+        includes: ['*.swift', '**/*.swift']
+      - path: .p1-resource-stage/Courses
+        type: folder
+        buildPhase: resources
+      - path: Resources/Legal/GRDB-LICENSE.txt
+        buildPhase: resources
     dependencies:
       - package: LocalDataSpike
         product: LocalDataSpike
@@ -61,6 +68,8 @@ targets:
     platform: iOS
     sources:
       - path: SpikeTests
+        includes: ['*.swift', '**/*.swift']
+      - path: ResourceTests
         includes: ['*.swift', '**/*.swift']
     dependencies:
       - target: EnglishStudioSpike

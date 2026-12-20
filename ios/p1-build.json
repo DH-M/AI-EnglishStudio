@@ -1,0 +1,36 @@
+{
+  "project": "ios/EnglishStudioSpike.xcodeproj",
+  "scheme": "EnglishStudioSpike",
+  "product": "EnglishStudioSpike",
+  "bundle": "com.dhm.aienglishstudio.spike",
+  "p1Ref": "refs/heads/feat/p1-foundation",
+  "minimumOS": "17.0",
+  "version": "0.1",
+  "build": "1",
+  "ipa": "AI-English-Studio-P1-unsigned.ipa",
+  "evidence": "p0-evidence",
+  "derived": "p0-derived",
+  "deviceDerived": "p0-device",
+  "approvedBranches": [
+    "feat/p1-foundation",
+    "spike/p0-ios",
+    "main"
+  ],
+  "swiftRoots": {
+    "EnglishStudioSpike": [
+      "SpikeApp",
+      "ResourcesSupport"
+    ],
+    "EnglishStudioSpikeTests": [
+      "SpikeTests",
+      "ResourceTests"
+    ]
+  },
+  "resourceRoots": {
+    "EnglishStudioSpike": [
+      ".p1-resource-stage/Courses",
+      "Resources/Legal/GRDB-LICENSE.txt"
+    ],
+    "EnglishStudioSpikeTests": []
+  }
+}

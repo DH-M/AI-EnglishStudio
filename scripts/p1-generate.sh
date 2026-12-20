@@ -18,6 +18,11 @@ ln -s "$gen" "$RUNNER_TEMP/p1-bin/xcodegen"
 # A new checkout must not supply a checked-in/stale Xcode project.
 test ! -e ios/EnglishStudioSpike.xcodeproj
 for n in 1 2; do
+  if [[ "$n" == 2 ]]; then
+    # Move the first generated bundle into job-owned scratch; generation 2 starts clean.
+    test -d ios/EnglishStudioSpike.xcodeproj
+    mv ios/EnglishStudioSpike.xcodeproj "$toolroot/first-generation.xcodeproj"
+  fi
   "$gen" generate --spec ios/project.yml
   python3 scripts/p1_project_contract.py > "$toolroot/generation-$n.json"
 done

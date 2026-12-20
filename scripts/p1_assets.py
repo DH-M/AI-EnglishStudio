@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Stage approved built-in files only; validate both the actual Release .app and the final IPA."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile
+import unicodedata
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+MIB = 1024 * 1024
+LEGAL_FILE = "GRDB-LICENSE.txt"
+# Exact bytes from GRDB.swift 8ba1bc9a96afc731a000fd4136dd13a5a46297bd/LICENSE.
+LEGAL_SHA256 = "9853f9dce81365fcc1d9b46004633354450164b8d17904e92e80c444545f7e87"
+AUDIO = {".m4a", ".aac", ".caf", ".wav", ".mp3", ".aif", ".aiff", ".flac", ".opus", ".mp4"}
+PRIVATE = {".db", ".sqlite", ".sqlite3", ".swift", ".p8", ".p12", ".pem", ".key", ".xcresult", ".xctest"}
+
+def key(s):
+    return unicodedata.normalize("NFC", s).casefold()
+
+def unique(pairs):
+    out = {}
+    for k,v in pairs:
+        if k in out:
+            raise ValueError("duplicate JSON key")
+        out[k] = v
+    return out
+
+def rules(root):
+    doc = json.loads((root/"config/p1-course-assets.json").read_bytes(), object_pairs_hook=unique)
+    files = doc["files"]
+    if set(doc) != {"schema","files"} or type(doc["schema"]) is not int or doc["schema"] != 1 or type(files) is not dict or not files:
+        raise ValueError("invalid asset approvals")
+    for name,digest in files.items():
+        if (not all(re.fullmatch(r"[a-z0-9][a-z0-9._-]*", part) for part in name.split("/")) or
+            PurePosixPath(name).suffix not in {".png",".json",".m4a"} or
+            not re.fullmatch(r"[0-9a-f]{64}",digest)):
+            raise ValueError("invalid asset name or digest")
+    if len(files) != len({key(name) for name in files}):
+        raise ValueError("case or normalization collision in approvals")
+    return files
+
+def regular(path, directory=False):
+    st = path.lstat()
+    if (getattr(st,"st_file_attributes",0) & getattr(stat,"FILE_ATTRIBUTE_REPARSE_POINT",1024)
+        or not (stat.S_ISDIR if directory else stat.S_ISREG)(st.st_mode)):
+        raise ValueError("link or unexpected file type")
+    return st.st_size
+
+def safe_dir(root, suffix):
+    here = root
+    for part in suffix.split("/"):
+        here = here / part
+        regular(here, True)
+    return here
+
+def entries(folder):
+    regular(folder, True)
+    stack = [folder]
+    seen = set()
+    while stack:
+        parent = stack.pop()
+        for path in parent.iterdir():
+            rel = path.relative_to(folder).as_posix()
+            if key(rel) in seen:
+                raise ValueError("case or normalization collision")
+            seen.add(key(rel))
+            if path.is_dir():
+                regular(path, True)
+                stack.append(path)
+                yield rel, path, True
+            else:
+                regular(path)
+                yield rel, path, False
+
+def hash_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+def verified(path, digest):
+    if regular(path) > 8 * MIB:
+        raise ValueError("fixture exceeds the size limit")
+    data = path.read_bytes()
+    if hash_bytes(data) != digest:
+        raise ValueError("course asset hash mismatch")
+    return data
+
+def expected_dirs(allowed):
+    return {p.as_posix() for name in allowed for p in PurePosixPath(name).parents if p.as_posix() != "."}
+
+def read_courses(src, allowed):
+    files = {}
+    dirs = expected_dirs(allowed)
+    for name,path,isdir in entries(src):
+        if isdir and name in dirs:
+            continue
+        if isdir or name not in allowed:
+            raise ValueError("unexpected file or directory in course assets")
+        files[name] = verified(path,allowed[name])
+    if set(files) != set(allowed):
+        raise ValueError("required course assets are missing")
+    return files
+
+def stage(root):
+    allowed = rules(root)
+    files = read_courses(safe_dir(root, "ios/Resources/Courses"), allowed)
+    dest = root/"ios/.p1-resource-stage"
+    dest.mkdir(exist_ok=True)
+    regular(dest, True)
+    bundle = dest/"Courses"
+    bundle.mkdir(exist_ok=True)
+    regular(bundle, True)
+    dirs = expected_dirs(allowed)
+    # Never delete unknown local files or follow links. Clean CI starts empty.
+    for name,_,isdir in entries(bundle):
+        if (isdir and name not in dirs) or (not isdir and name not in files):
+            raise ValueError("unexpected staged path; use a fresh disposable build directory")
+    for name,data in files.items():
+        dst = bundle/name
+        dst.parent.mkdir(parents=True,exist_ok=True)
+        if dst.exists() and verified_or_stale(dst,data):
+            continue
+        with NamedTemporaryFile(dir=dst.parent, prefix=".p1-stage-",delete=False) as tmp:
+            temp = Path(tmp.name)
+            tmp.write(data)
+        try:
+            os.replace(temp,dst)
+        finally:
+            temp.unlink(missing_ok=True)
+    read_courses(bundle, allowed)
+    return len(files)
+
+def verified_or_stale(path, data):
+    return regular(path) == len(data) and path.read_bytes() == data
+
+def classify(rel, isdir, allowed):
+    parts = rel.split("/")
+    if (not parts or any(not p or p in {".",".."} or "\\" in p or ":" in p for p in parts)):
+        raise ValueError("unsafe bundle path")
+    if key(parts[0]) == "courses":
+        if rel == "Courses" and isdir:
+            return False
+        local = "/".join(parts[1:])
+        if parts[0] != "Courses" or local not in (expected_dirs(allowed) if isdir else allowed):
+            raise ValueError("unapproved course payload")
+        return not isdir
+    for part in parts:
+        lower = key(part)
+        if (PurePosixPath(lower).suffix in AUDIO | PRIVATE or lower in {"recordings",".git","spiketests","resourcetests"}
+            or lower.endswith(("-wal","-shm","-journal"))):
+            raise ValueError("out-of-scope audio, test, or private file in app")
+    return False
+
+def verify_bundle(root, app):
+    allowed = rules(root)
+    found = set()
+    legal = False
+    for name,path,isdir in entries(app):
+        if name == LEGAL_FILE and not isdir:
+            verified(path,LEGAL_SHA256)
+            legal = True
+        if classify(name,isdir,allowed):
+            rel = name.split("/",1)[1]
+            verified(path,allowed[rel])
+            found.add(rel)
+    if not legal or found != set(allowed):
+        raise ValueError("missing notice or built course assets")
+    return len(found)
+
+def verify_ipa(root, ipa):
+    allowed = rules(root)
+    seen, found, apps = set(),set(),set()
+    legal = False
+    with zipfile.ZipFile(ipa) as z:
+        for info in z.infolist():
+            name = info.filename.removesuffix("/")
+            if key(name) in seen:
+                raise ValueError("duplicate IPA path")
+            seen.add(key(name))
+            if name == "Payload" and info.is_dir():
+                continue
+            parts = name.split("/")
+            if len(parts) < 2 or parts[0] != "Payload" or not re.fullmatch(r"[A-Za-z0-9_.-]+\.app",parts[1]):
+                raise ValueError("unexpected IPA root")
+            apps.add(parts[1])
+            if len(parts) == 2 and info.is_dir():
+                continue
+            rel = "/".join(parts[2:])
+            mode = stat.S_IFMT(info.external_attr >> 16)
+            if info.flag_bits & 1 or mode not in (0, stat.S_IFDIR if info.is_dir() else stat.S_IFREG):
+                raise ValueError("unexpected encrypted or special IPA member")
+            if rel == LEGAL_FILE and not info.is_dir():
+                if info.file_size != 1062 or hash_bytes(z.read(info)) != LEGAL_SHA256:
+                    raise ValueError("incorrect bundled notice")
+                legal = True
+            if classify(rel,info.is_dir(),allowed):
+                local = "/".join(parts[3:])
+                if info.file_size > 8 * MIB or hash_bytes(z.read(info)) != allowed[local]:
+                    raise ValueError("unexpected IPA course asset bytes")
+                found.add(local)
+    if not legal or len(apps) != 1 or found != set(allowed):
+        raise ValueError("unexpected app or missing course assets in IPA")
+    return len(found)
+
+def git_audit(root):
+    allowed = rules(root)
+    good = ["ios/Resources/Courses/"+p for p in sorted(allowed)]
+    # -z output has exact tracked spelling; even an accepted pathspec that matched
+    # a different tracked member cannot make a missing fixture pass.
+    result = subprocess.run(["git","ls-files","-z"],cwd=root,check=True,capture_output=True)
+    tracked = {p.decode("utf-8") for p in result.stdout.split(b"\0") if p}
+    if not set(good) <= tracked:
+        raise ValueError("approved course assets are not all tracked")
+    for path in tracked:
+        path_parts = [key(p) for p in path.split("/")]
+        if (path not in good and (PurePosixPath(path_parts[-1]).suffix in AUDIO or
+                "recordings" in path_parts or PurePosixPath(path_parts[-1]).suffix in {".db",".sqlite",".sqlite3"})):
+            raise ValueError("out-of-scope tracked media or private file")
+    return len(good)
+
+def ci_sentinel(root):
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise ValueError("use only on a clean CI checkout")
+    count = git_audit(root)
+    allowed = rules(root)
+    needle = "ios/SpikeApp/excluded-p1-recording.m4a"
+    if subprocess.run(["git","check-ignore","--no-index","-q","--",needle],cwd=root).returncode != 0:
+        raise ValueError("private recordings must remain ignored")
+    if subprocess.run(["git","ls-files","--",needle],cwd=root,capture_output=True,check=True).stdout:
+        raise ValueError("private sentinel must not be tracked")
+    ref = root / "ios/Resources/Courses/p1-probe/tone.m4a"
+    data = verified(ref, allowed["p1-probe/tone.m4a"])
+    safe_dir(root, "ios/SpikeApp")
+    with (root/needle).open("xb") as out:
+        out.write(data)
+    return count
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="mode",required=True)
+    sub.add_parser("stage")
+    sub.add_parser("ci-sentinel")
+    sub.add_parser("git-audit")
+    for name in ["verify-bundle","verify-ipa"]:
+        sub.add_parser(name).add_argument("path",type=Path)
+    v = parser.parse_args()
+    if v.mode in ("stage","ci-sentinel","git-audit"):
+        n = {"stage":stage,"ci-sentinel":ci_sentinel,"git-audit":git_audit}[v.mode](ROOT)
+    else:
+        n = (verify_bundle if v.mode == "verify-bundle" else verify_ipa)(ROOT,v.path)
+    print(f"P1 {v.mode}: {n} approved course fixture files verified.")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError,OSError,KeyError,TypeError,zipfile.BadZipFile):
+        sys.exit("P1 resource check failed: missing, changed, duplicate, or out-of-scope file. Check approvals and use a clean build.")

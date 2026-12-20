@@ -41,7 +41,12 @@ jobs:
 
       - name: Generate and validate the Xcode project twice
         id: generated
-        run: bash scripts/p1-generate.sh
+        run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_p1_assets.py'
+          python3 scripts/p1-assets.py ci-sentinel
+          python3 scripts/p1-assets.py stage
+          bash scripts/p1-generate.sh
+          python3 scripts/p1-member-proof.py "$RUNNER_TEMP/p1-bin/xcodegen"
 
       - name: Test GRDB using the host Swift package
         timeout-minutes: 8
@@ -62,7 +67,9 @@ jobs:
         id: device
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         timeout-minutes: 7
-        run: bash scripts/ci-p0-ios.sh device
+        run: |
+          bash scripts/ci-p0-ios.sh device
+          python3 scripts/p1-assets.py verify-bundle "$RUNNER_TEMP/p0-device/Build/Products/Release-iphoneos/EnglishStudioSpike.app"
 
       - name: Retain evidence (success or failure; never DerivedData)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}

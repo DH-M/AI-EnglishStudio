@@ -6,3 +6,8 @@
 *.yaml text eol=lf
 *.pbxproj text eol=lf
 *.xcscheme text eol=lf
+
+# P1: keep reviewed asset digests and the exact upstream notice/workspace lock portable.
+/ios/Resources/Courses/** -text
+/ios/Resources/Legal/GRDB-LICENSE.txt text eol=lf
+/ios/Package.resolved.xcode text eol=lf

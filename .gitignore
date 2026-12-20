@@ -38,3 +38,8 @@ __pycache__/
 
 # Generated on macOS; ios/project.yml is the source of truth.
 /ios/EnglishStudioSpike.xcodeproj/
+
+# P1: only reviewed course audio is eligible for tracking; never a recording or staged output.
+*.[mM]4[aA]
+!ios/Resources/Courses/p1-probe/tone.m4a
+/ios/.p1-resource-stage/

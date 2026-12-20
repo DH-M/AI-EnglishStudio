@@ -1,6 +1,6 @@
 # P1 工程候选验收、独立复审与 IPA
 
-**结论：工程/自动化已通过；iPhone 12 / iOS 27.2 的 P1 实机回归待本人反馈。暂停 P2。** 包是用于个人签名的设备包，不是可直接安装的分发签名包，也不是 App Store 发布。
+**结论：工程/自动化已通过，P1 已获用户真机验收。** 2026-12-20 13:01（UTC+8），用户明确反馈 P1 真机验证通过，授权进入 P2。未提供逐项测试记录；不推断每种权限、转写结果、签名细节或 iPhone 17 兼容性。 包是用于个人签名的设备包，不是可直接安装的分发签名包，也不是 App Store 发布。
 
 | 界线 | 可复核记录 |
 |---|---|
@@ -25,6 +25,6 @@
 
 ## 交付
 [候选制品 ZIP](https://github.com/DH-M/AI-EnglishStudio/actions/runs/50580891299/artifacts/17347717286)，14 天保留。原始 `AI-English-Studio-P1-unsigned.ipa`：**1848836 B**；SHA-256 `0dcc2f813ad25305f907cd543af0066053a50270a53dcc56dadf4a2bfb86b955`。归档中另有同名 .sha256 和 package.json 清单。版本 **0.1 (2)**、bundle `com.dhm.aienglishstudio.spike`、最低 iOS 17.0、真实 iphoneos arm64，个人安装前需签名。Windows 副本：`artifacts/ios-p1/50580891299/`（不进 Git）。
-请仅用测试机按[真机验收清单](P1-DEVICE.md)检查；不要删旧 App 测数据保留。即使这里所有 CI 已通过，也应等待用户对本候选的实机反馈，不提前进入 P2。
+请仅用测试机按[真机验收清单](P1-DEVICE.md)检查；不要删旧 App 测数据保留。打包时仅确认 CI；后续真机结论见本文首段。
 
-Windows 二次独立下载时核对 Actions 外层存档 SHA-256 `e460722cf13a973ad9c62a77faf8a425b05a03eb23212012589d94387d59038d`、两层 ZIP CRC、Mach-O 平台及签名状态、部署版本和用途说明、资源与许可哈希、manifest/source 与 sidecar。未给设备签名，不宣称 P1 已在 iPhone 安装。GitHub 该制品的到期时间为 2027-01-03 04:32:14 UTC，本地留存不受影响。
+Windows 二次独立下载时核对 Actions 外层存档 SHA-256 `e460722cf13a973ad9c62a77faf8a425b05a03eb23212012589d94387d59038d`、两层 ZIP CRC、Mach-O 平台及签名状态、部署版本和用途说明、资源与许可哈希、manifest/source 与 sidecar。本流程未代用户签名或安装；真机结论来自用户后续反馈。GitHub 该制品的到期时间为 2027-01-03 04:32:14 UTC，本地留存不受影响。

@@ -40,6 +40,7 @@ jobs:
         run: bash scripts/ci-p0-ios.sh preflight
 
       - name: Generate and validate the Xcode project twice
+        id: generated
         run: bash scripts/p1-generate.sh
 
       - name: Test GRDB using the host Swift package
@@ -48,7 +49,7 @@ jobs:
 
       - name: Build the app and run its hosted unit tests on an iPhone simulator
         id: simulator
-        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' && steps.generated.outcome == 'success' }}
         timeout-minutes: 14
         run: bash scripts/ci-p0-ios.sh simulator
 

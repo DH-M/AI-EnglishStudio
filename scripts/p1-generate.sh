@@ -23,3 +23,14 @@ for n in 1 2; do
 done
 cmp "$toolroot/generation-1.json" "$toolroot/generation-2.json"
 cp "$toolroot/generation-1.json" "$RUNNER_TEMP/p0-evidence/project-contract.json"
+
+# XcodeGen emits the PBX file/scheme, but not always the project's implicit workspace.
+# Materialize the same self-reference as P0. Xcode (not this script) owns its lock.
+work=ios/EnglishStudioSpike.xcodeproj/project.xcworkspace
+mkdir -p "$work/xcshareddata/swiftpm"
+if [[ ! -f "$work/contents.xcworkspacedata" ]]; then
+  cat > "$work/contents.xcworkspacedata" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace version="1.0"><FileRef location="self:"/></Workspace>
+XML
+fi

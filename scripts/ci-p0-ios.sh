@@ -131,7 +131,8 @@ import json, pathlib, re, sys
 # and full state against the checked-in SwiftPM lock, not a hand-made originHash.
 src = pathlib.Path("ios/EnglishStudioSpike.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
 if not src.is_file():
-    sys.exit("Xcode resolution did not produce the expected workspace Package.resolved.")
+    candidates = [str(p.relative_to("ios")) for p in pathlib.Path("ios").rglob("Package.resolved")]
+    sys.exit(f"Xcode resolution did not produce the expected workspace Package.resolved; ios candidates: {candidates}.")
 def pin(lock):
     pins = lock.get("pins", [])
     if len(pins) != 1:

@@ -1,11 +1,9 @@
 # AI English Studio
 
-个人 iPhone 英语听说应用。本分支为 **P1 工程基础候选**，不是 V1.0 正式发布。首页、七个功能入口、依赖注入、随包合成资源验证和 P0 音频/本地交互探针可用；未实现的学习或 AI 功能明确为待开发。没有账号体系、AI SDK 或新模型。
+个人 iPhone 英语听说应用。此分支为 **ENG-P2 本地数据库与领域模型候选**，不是完整课程或正式发布版。P1 已获用户真机验收。P2 首次提供分领域 Repository、逐维学习证据、可离线重启验证的数据库和按需录音副本；不接入 AI 或复习算法。
 
-- [P1 候选包、自动化测试和独立复审结果](docs/dev/P1-RESULTS.md)
-- [阶段状态及验收边界](docs/dev/ROADMAP.md) · [P1 实施记录](docs/dev/P1-ENGINEERING.md) · [P1 真机清单](docs/dev/P1-DEVICE.md)
-- [工程生成](docs/architecture/ADR-005-xcodegen.md) · [课程资源管理](docs/dev/P1-COURSE-RESOURCES.md) · [SwiftUI 骨架](docs/dev/P1-SHELL.md)
-- [P0 基线](docs/dev/P1-BASELINE.md) · [已有真机证据](docs/dev/P0-04-DEVICE-MATRIX.md) · [Windows 个人签名方法](docs/dev/P0-04-SIDELOADLY.md)
-- [开源评估](docs/OPEN_SOURCE_EVALUATION.md) · [依赖清单](docs/DEPENDENCY_INVENTORY.md) · [许可](THIRD_PARTY_NOTICES.md)
+- [P2 开发与存储说明](docs/dev/P2-ENGINEERING.md) · [测试和独立复审结果](docs/dev/P2-RESULTS.md) · [iPhone 12 测试清单](docs/dev/P2-DEVICE.md)
+- [项目阶段门槛](docs/dev/ROADMAP.md) · [P1 验收与基线](docs/dev/P1-RESULTS.md) · [P0 真机记录](docs/dev/P0-04-DEVICE-MATRIX.md)
+- [Windows 本机签名安装](docs/dev/P0-04-SIDELOADLY.md) · [生成工程](docs/architecture/ADR-005-xcodegen.md) · [资源](docs/dev/P1-COURSE-RESOURCES.md) · [开源依赖](docs/DEPENDENCY_INVENTORY.md) · [许可](THIRD_PARTY_NOTICES.md)
 
-Windows 无需安装 Xcode；CI 固定 macOS/Xcode，生成原生工程并执行模拟器和真机构建。IPA 为未个人签名的 ARM64 设备包；需要自己签名安装。仅使用 iPhone 12 / iOS 27.2 做本轮验收，现阶段无需动用主力机。P1 候选交付后暂停，等待反馈，不提前进入 P2。
+从设置进入「P2 本地数据验证」，仅在手动写入时创建独立合成样例。真实旧录音仍在原位；在录音页显式点按可为选中片段建立 P2 本地副本。IPA 是未签名的 ARM64 设备包，测试安装前不要删 P1。P2 交付后暂停，等用户实机反馈，P3 尚未开始。

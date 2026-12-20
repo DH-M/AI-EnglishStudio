@@ -104,6 +104,65 @@ final class AudioRepositoryTests: XCTestCase {
         }
     }
 
+    func testOriginalCopyLookupIsReadOnlyAndNeverFallsBack() throws {
+        try withDirectory { root in
+            let fm = FileManager.default
+            let (db,writer,media) = try fixture(root)
+            let databaseURL = root.appendingPathComponent("studio.sqlite")
+            let sourceFolder = root.appendingPathComponent("AudioProbe/clips")
+            try fm.createDirectory(at: sourceFolder, withIntermediateDirectories: true)
+            let original = sourceFolder.appendingPathComponent(cap + ".m4a")
+            let sourceBytes = wave(132)
+            try sourceBytes.write(to: original)
+            let reader = StudioAudioRepository(database: try StudioDatabase(readOnlyFileURL: databaseURL), mediaRoot: media)
+
+            XCTAssertEqual(try reader.originalCopy(captureID: cap), .unassociated)
+            XCTAssertFalse(fm.fileExists(atPath: media.path))
+            let practice = try attach(writer, .practice)
+            try db.insert(CaptureRecord(id:"other",profileID:"p",inputMode:.audio,rawText:nil,createdAt:1,updatedAt:1))
+            let other = try writer.attach(bytes: wave(138), to: "other", kind: .original,
+                                         format: .wav, durationMillis: 10, now: 100)
+            XCTAssertEqual(try reader.originalCopy(captureID: cap), .unassociated)
+
+            // Simulate a process ending after valid bytes are linked, but before
+            // claiming that association was committed. A reader must not recover it.
+            let id = try XCTUnwrap(UUID(uuidString: fixedID))
+            let interrupted = StudioAudioRepository(database: db, mediaRoot: media, makeID: { id }, step: {
+                if $0 == .afterLink { throw AudioStoreError.unavailable }
+            })
+            XCTAssertThrowsError(try attach(interrupted))
+            let staged = media.appendingPathComponent("Audio/Staging/" + fixedID + ".part")
+            let copy = media.appendingPathComponent("Audio/original/" + fixedID + ".wav")
+            XCTAssertEqual(try Data(contentsOf: staged), wave())
+            XCTAssertEqual(try Data(contentsOf: copy), wave())
+            let pendingDB = try Data(contentsOf: databaseURL)
+            XCTAssertEqual(try reader.originalCopy(captureID: cap), .pending)
+            XCTAssertEqual(try Data(contentsOf: databaseURL), pendingDB)
+            XCTAssertEqual(try Data(contentsOf: staged), wave())
+            XCTAssertEqual(try Data(contentsOf: copy), wave())
+
+            let asset = try attach(writer)
+            XCTAssertEqual(asset.id, fixedID)
+            let hiddenSource = sourceFolder.appendingPathComponent("temporarily-hidden")
+            try fm.moveItem(at: original, to: hiddenSource)
+            XCTAssertEqual(try reader.originalCopy(captureID: cap), .verified(asset, wave()))
+            try fm.moveItem(at: hiddenSource, to: original)
+            let readyDB = try Data(contentsOf: databaseURL)
+
+            try fm.removeItem(at: copy)
+            XCTAssertEqual(try reader.originalCopy(captureID: cap), .missing)
+            XCTAssertFalse(fm.fileExists(atPath: copy.path))
+            let sameSizeCorruption = wave(140)
+            try sameSizeCorruption.write(to: copy)
+            XCTAssertEqual(try reader.originalCopy(captureID: cap), .damaged)
+            XCTAssertEqual(try Data(contentsOf: copy), sameSizeCorruption)
+            XCTAssertEqual(try Data(contentsOf: databaseURL), readyDB)
+            XCTAssertEqual(try Data(contentsOf: original), sourceBytes)
+            XCTAssertEqual(try reader.verifiedBytes(id: practice.id), wave())
+            XCTAssertEqual(try reader.originalCopy(captureID: "other"), .verified(other, wave(138)))
+        }
+    }
+
     func testFailureBeforeReservationLeavesNoFilesAndCollisionNeverOverwrites() throws {
         try withDirectory { root in
             let (db,_,media) = try fixture(root)

@@ -14,6 +14,8 @@ struct EnglishStudioSpikeApp: App {
             if let probe = PersistenceProbe(arguments: Array(ProcessInfo.processInfo.arguments.dropFirst())) {
                 Text("P0 simulator persistence probe")
                     .task { await PersistenceProbeRunner.shared.run(probe) }
+            } else if let scenario = P2CopyUITestScenario(arguments: Array(ProcessInfo.processInfo.arguments.dropFirst())) {
+                P2CopyUITestHost(scenario: scenario)
             } else {
                 homeView
             }

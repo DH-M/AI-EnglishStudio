@@ -30,14 +30,13 @@ struct AppContainer {
         self.audio = audio
     }
 
-    static func live() -> Self {
+    static func live(workspace: StudioWorkspace = StudioWorkspace(), audioSupport: URL? = nil) -> Self {
         #if targetEnvironment(simulator)
         let context = RuntimeContext.simulator
         #else
         let context = RuntimeContext.localDevice
         #endif
-        let workspace = StudioWorkspace()
         return Self(context: context, repository: LocalDeviceCheckRepository(),
-                    ai: EmptyAIProviderRegistry(), audio: .indexed(by: workspace), workspace: workspace)
+                    ai: EmptyAIProviderRegistry(), audio: .indexed(by: workspace, audioSupport: audioSupport), workspace: workspace)
     }
 }

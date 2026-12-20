@@ -5,6 +5,7 @@
   "AudioRepositoryTests/testInterruptedStagingLinkAndFinalCommitReconcileAfterReopen",
   "AudioRepositoryTests/testLinksOutsideMediaNeverReadOrRemoved",
   "AudioRepositoryTests/testMissingAndCorruptedFilesRemainDistinguishable",
+  "AudioRepositoryTests/testOriginalCopyLookupIsReadOnlyAndNeverFallsBack",
   "AudioRepositoryTests/testOriginalRetryIsIdempotentAndConflictPreservesFirstCopy",
   "AudioRepositoryTests/testRelativeIndexReopensAfterWholeWorkspaceMoves",
   "ProbeRepositoryTests/testCRUDRoundTripsTextAndDoesNotReuseDeletedID",

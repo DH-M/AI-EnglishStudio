@@ -50,6 +50,48 @@ final class StudioWorkspaceTests: XCTestCase {
         XCTAssertGreaterThan(try AVAudioFile(forReading: file).length, 0, "Original must still decode")
         XCTAssertFalse(FileManager.default.fileExists(atPath: r.appendingPathComponent("EnglishStudioP2Validation").path))
     }
+    func testP2LookupNeverCreatesOrReturnsAnUnverifiedCopy() async throws {
+        let root = try fresh()
+        let id = UUID().uuidString.lowercased()
+        let ws = StudioWorkspace(support: { root })
+        guard case .unassociated = try await ws.originalCopy(for: id) else { return XCTFail("Expected no association") }
+        let production = root.appendingPathComponent("EnglishStudio")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: production.path))
+
+        let dir = root.appendingPathComponent("AudioProbe/clips")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let original = dir.appendingPathComponent(id + ".m4a")
+        let data = try Self.fixture(self)
+        try data.write(to: original)
+        _ = try await ws.indexRecording(id)
+        let reopen = StudioWorkspace(support: { root })
+        guard case let .verified(asset, bytes) = try await reopen.originalCopy(for: id) else {
+            return XCTFail("Expected verified replica")
+        }
+        XCTAssertEqual(bytes, data)
+        let copy = production.appendingPathComponent("P2Media").appendingPathComponent(asset.relativePath)
+        let originalHidden = dir.appendingPathComponent("hidden.m4a")
+        try FileManager.default.moveItem(at: original, to: originalHidden)
+        guard case .verified = try await reopen.originalCopy(for: id) else {
+            return XCTFail("Lookup must not need the original")
+        }
+        try FileManager.default.moveItem(at: originalHidden, to: original)
+
+        let store = production.appendingPathComponent("studio.sqlite")
+        let catalog = try Data(contentsOf: store)
+        var invalid = bytes
+        invalid[invalid.startIndex] ^= 1     // same size, wrong SHA-256
+        try invalid.write(to: copy)
+        guard case .damaged = try await reopen.originalCopy(for: id) else { return XCTFail("Expected digest failure") }
+        XCTAssertEqual(try Data(contentsOf: copy), invalid)
+        try FileManager.default.removeItem(at: copy)
+        guard case .missing = try await reopen.originalCopy(for: id) else { return XCTFail("Expected missing file") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertEqual(try Data(contentsOf: store), catalog)
+        XCTAssertEqual(try Data(contentsOf: original), data)
+        XCTAssertGreaterThan(try AVAudioFile(forReading: original).length, 0)
+    }
+
     func testRejectsNonUUIDBeforeCreatingProductionStore() async throws {
         let r = try fresh()
         do { _ = try await StudioWorkspace(support: { r }).indexRecording("../not-a-clip"); XCTFail("Unexpected import") }

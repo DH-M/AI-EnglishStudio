@@ -41,6 +41,17 @@ public struct AudioRecoveryReport: Sendable, Equatable {
     public init() {}
 }
 
+/// Read-only result for the selected capture's managed original copy, not
+/// the P0 recorder file. Only verified carries bytes that can be played.
+/// Missing/damaged retain the distinction from no associated copy.
+public enum StudioOriginalCopy: Sendable, Equatable {
+    case unassociated
+    case pending
+    case missing
+    case damaged
+    case verified(AudioAsset, Data)
+}
+
 /// Asset metadata in SQLite; originals never encoded as BLOBs or absolute paths.
 /// Calls are synchronous: invoke off the main actor. No folder scanning or automatic import.
 public protocol AudioRepository: Sendable {
@@ -48,6 +59,7 @@ public protocol AudioRepository: Sendable {
                 durationMillis: Int64, now: Int64) throws -> AudioAsset
     func assets(for captureID: String) throws -> [AudioAsset]
     func verifiedBytes(id: String) throws -> Data
+    func originalCopy(captureID: String) throws -> StudioOriginalCopy
     func remove(id: String) throws
     func reconcile() throws -> AudioRecoveryReport
 }

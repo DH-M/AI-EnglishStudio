@@ -18,5 +18,7 @@
   "StudioWorkspaceTests/testSyntheticWorkspaceDoesNotCreateProductionStoreAndReopens",
   "StudioWorkspaceTests/testExplicitCopyOfSelectedClipIsIdempotentAndPreservesOriginal",
   "StudioWorkspaceTests/testRejectsNonUUIDBeforeCreatingProductionStore",
-  "StudioDataProcessUITests/testP2FixtureSurvivesApplicationRelaunch"
+  "StudioDataProcessUITests/testP2FixtureSurvivesApplicationRelaunch",
+  "StudioWorkspaceTests/testP2LookupNeverCreatesOrReturnsAnUnverifiedCopy",
+  "P2CopyCloseoutUITests/testP2CopyPlaysAfterProcessRelaunchAndNeverFallsBack"
 ]

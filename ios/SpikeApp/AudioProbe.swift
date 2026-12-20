@@ -2,17 +2,27 @@ import AVFoundation
 import Combine
 import Foundation
 import SwiftUI
+import StudioDomain
 import UIKit
 
-/// P0-04 only. This screen is installed behind an explicit navigation entry, not the launch screen.
+/// P0 recording and P2 explicit copy validation; never initiated at launch.
 @MainActor
 struct AudioProbeView: View {
     let indexRecording: ((String) async throws -> Bool)?
-    init(indexRecording: ((String) async throws -> Bool)? = nil) { self.indexRecording = indexRecording }
+    let originalCopy: ((String) async throws -> StudioOriginalCopy)?
+    init(indexRecording: ((String) async throws -> Bool)? = nil,
+         originalCopy: ((String) async throws -> StudioOriginalCopy)? = nil, support: URL? = nil) {
+        self.indexRecording = indexRecording
+        self.originalCopy = originalCopy
+        _audio = StateObject(wrappedValue: AudioProbeController(support: support))
+    }
     @State private var indexing = false
     @State private var indexStatus = ""
+    @State private var copyStatus = "请选择录音后手动验证。"
+    @State private var copyRequest: UUID?
+    @State private var copyTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var audio = AudioProbeController()
+    @StateObject private var audio: AudioProbeController
     @StateObject private var speech = OfflineSpeechProbe()
 
     var body: some View {
@@ -27,7 +37,7 @@ struct AudioProbeView: View {
                     Button("停止并保存") { audio.stopRecording() }
                 } else {
                     Button("开始录音") { audio.recordTapped() }
-                        .disabled(!audio.canStart || speech.isBusy)
+                        .disabled(!audio.canStart || speech.isBusy || copyRequest != nil)
                 }
             }
             Section("已保存录音") {
@@ -45,7 +55,8 @@ struct AudioProbeView: View {
                         Button("停止播放") { audio.stopPlayback() }
                     } else {
                         Button("播放选中片段") { audio.play() }
-                            .disabled(!audio.canStart || audio.selected == nil || speech.isBusy)
+                            .accessibilityIdentifier("p0.playOriginal")
+                            .disabled(!audio.canStart || audio.selected == nil || speech.isBusy || copyRequest != nil)
                     }
                 }
             }
@@ -58,21 +69,36 @@ struct AudioProbeView: View {
                             defer { indexing = false }
                             do {
                                 let added = try await indexRecording(id)
+                                guard audio.selectedID == id else { return }
                                 indexStatus = added ? "已关联，原录音保留在原位置。" : "已有相同的完整副本，未重复写入。"
+                                copyStatus = "关联操作已完成，可独立验证副本。"
                             } catch {
-                                indexStatus = StudioWorkspace.publicMessage(error)
+                                if audio.selectedID == id { indexStatus = StudioWorkspace.publicMessage(error) }
                             }
                         }
                     }
-                    .disabled(!audio.canStart || audio.selectedID == nil || speech.isBusy || indexing)
+                    .disabled(!audio.canStart || audio.selectedID == nil || speech.isBusy || indexing || copyRequest != nil)
+                    .accessibilityIdentifier("p2.linkRecording")
                     Text(indexStatus.isEmpty ? "仅在你点按后复制当前录音，不扫描其他录音，不转写、不上传。" : indexStatus)
+                }
+            }
+            if let originalCopy {
+                Section("P2 副本校验与回放") {
+                    Button("验证关联副本") { checkCopy(play: false, lookup: originalCopy) }
+                        .accessibilityIdentifier("p2.verifyRecording")
+                        .disabled(!canCheckCopy)
+                    Button("播放 P2 副本") { checkCopy(play: true, lookup: originalCopy) }
+                        .accessibilityIdentifier("p2.playRecordingCopy")
+                        .disabled(!canCheckCopy)
+                    Text(copyStatus).accessibilityIdentifier("p2.recordingCopyStatus")
+                    Text("这里不会播放原录音。验证时不重新关联；播放前会再校验一次。").foregroundStyle(.secondary)
                 }
             }
             Section("离线英文识别") {
                 Button("试一下离线英文识别") {
                     if let clip = audio.selected { speech.start(fileURL: clip.url) }
                 }
-                .disabled(!audio.canStart || audio.selected == nil || speech.isBusy)
+                .disabled(!audio.canStart || audio.selected == nil || speech.isBusy || copyRequest != nil)
                 if speech.isBusy {
                     Button("取消识别") { speech.cancel() }
                 }
@@ -84,24 +110,82 @@ struct AudioProbeView: View {
             audio.enter(foreground: scenePhase == .active)
         }
         .onDisappear {
+            cancelCopyCheck()
             audio.leave()
             speech.reset()
         }
-        .onChange(of: audio.selectedID) { _, _ in speech.reset() }
+        .onChange(of: audio.selectedID) { _, _ in
+            cancelCopyCheck(resetStatus: true)
+            indexStatus = ""
+            speech.reset()
+        }
         .onChange(of: scenePhase) { _, phase in
             audio.setForeground(phase == .active)
+            if phase != .active { cancelCopyCheck() }
             if phase == .background { speech.cancel() }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { event in
             if let raw = (event.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue,
                AVAudioSession.InterruptionType(rawValue: raw) == .began {
+                cancelCopyCheck()
                 audio.systemInterruption()
                 speech.cancel()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)) { _ in
+            cancelCopyCheck()
             audio.systemInterruption()
             speech.cancel()
+        }
+    }
+
+    private var canCheckCopy: Bool {
+        audio.canStart && audio.selectedID != nil && !speech.isBusy && !indexing && copyRequest == nil
+    }
+
+    private func cancelCopyCheck(resetStatus: Bool = false) {
+        let pending = copyRequest != nil
+        copyTask?.cancel()
+        copyTask = nil
+        copyRequest = nil
+        if resetStatus || pending { copyStatus = "请选择录音后手动验证。" }
+    }
+
+    private func checkCopy(play: Bool, lookup: @escaping (String) async throws -> StudioOriginalCopy) {
+        guard canCheckCopy, scenePhase == .active, let id = audio.selectedID else { return }
+        let request = UUID()
+        copyRequest = request
+        copyStatus = "正在核对关联和副本。"
+        copyTask = Task {
+            defer {
+                if copyRequest == request { copyRequest = nil; copyTask = nil }
+            }
+            do {
+                let copy = try await lookup(id)
+                guard !Task.isCancelled, copyRequest == request, audio.selectedID == id,
+                      audio.canStart, scenePhase == .active, UIApplication.shared.applicationState == .active,
+                      !speech.isBusy else { return }
+                switch copy {
+                case .unassociated:
+                    copyStatus = "未找到这段录音的 P2 副本关联。未播放原录音。"
+                case .pending:
+                    copyStatus = "已有关联，副本尚未就绪。未播放原录音。"
+                case .missing:
+                    copyStatus = "已有关联，P2 副本文件缺失。未播放原录音。"
+                case .damaged:
+                    copyStatus = "已有关联，P2 副本校验失败。未播放原录音。"
+                case let .verified(asset, bytes):
+                    let verified = "已有关联：P2 副本完整（\(asset.byteCount) 字节）。"
+                    if play, !audio.playVerifiedCopy(bytes, for: id) {
+                        copyStatus = verified + " 无法播放副本，未播放原录音。"
+                    } else {
+                        copyStatus = verified + (play ? " 已从副本开始播放。" : "")
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled, copyRequest == request, audio.selectedID == id, audio.canStart else { return }
+                copyStatus = "无法校验 P2 关联或副本。未播放原录音。"
+            }
         }
     }
 
@@ -136,6 +220,8 @@ private struct AudioProbePaths: Sendable {
 private actor AudioProbeStore {
     static let shared = AudioProbeStore()
     private let files = FileManager.default
+    private let support: URL?
+    init(support: URL? = nil) { self.support = support }
     private var activeStages: Set<String> = []
 
     func clips() throws -> [AudioProbeClip] {
@@ -216,8 +302,8 @@ private actor AudioProbeStore {
     }
 
     private func folders() throws -> (URL, URL) {
-        let support = try files.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                    appropriateFor: nil, create: true)
+        let support = try self.support ?? files.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                               appropriateFor: nil, create: true)
         let root = support.appendingPathComponent("AudioProbe", isDirectory: true)
         let staging = root.appendingPathComponent("staging", isDirectory: true)
         let clips = root.appendingPathComponent("clips", isDirectory: true)
@@ -262,12 +348,17 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
     @Published private(set) var status = "准备录音时，请点击「开始录音」。"
     @Published private var foreground = false
 
-    private let io = AudioProbeStore.shared
+    private let io: AudioProbeStore
+    init(support: URL? = nil) {
+        io = if let support { AudioProbeStore(support: support) } else { .shared }
+        super.init()
+    }
     private var visible = false
     private var permissionRequested = false
     private var preparationGeneration = 0
     private var current: (AVAudioRecorder, AudioProbePaths)?
     private var player: AVAudioPlayer?
+    private var playerIsCopy = false
 
     var canStart: Bool { visible && foreground && mode == .idle }
     var selected: AudioProbeClip? { clips.first { $0.id == selectedID } }
@@ -412,25 +503,38 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
 
     func play() {
         guard canStart, UIApplication.shared.applicationState == .active, let clip = selected else { return }
+        _ = playSource(isCopy: false) { try AVAudioPlayer(contentsOf: clip.url) }
+    }
+
+    func playVerifiedCopy(_ bytes: Data, for id: String) -> Bool {
+        guard canStart, UIApplication.shared.applicationState == .active, selectedID == id else { return false }
+        return playSource(isCopy: true) { try AVAudioPlayer(data: bytes) }
+    }
+
+    private func playSource(isCopy: Bool, makePlayer: () throws -> AVAudioPlayer) -> Bool {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
-            let candidate = try AVAudioPlayer(contentsOf: clip.url)
+            let candidate = try makePlayer()
             candidate.delegate = self
             guard candidate.prepareToPlay(), candidate.play() else { throw AudioProbeStore.StoreError.unavailable }
             player = candidate
+            playerIsCopy = isCopy
             mode = .playing
-            status = "正在回放。"
+            status = isCopy ? "正在回放 P2 副本。" : "正在回放。"
+            return true
         } catch {
             deactivateSession()
-            status = "无法播放此片段。录音文件未改动。"
+            status = isCopy ? "P2 副本无法回放。未播放原录音。" : "无法播放此片段。录音文件未改动。"
+            return false
         }
     }
 
     func stopPlayback() {
         guard let player else { return }
         self.player = nil
+        playerIsCopy = false
         player.delegate = nil
         player.stop()
         deactivateSession()
@@ -458,8 +562,10 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
         let token = ObjectIdentifier(player)
         Task { @MainActor [weak self] in
             guard let self, let player = self.player, ObjectIdentifier(player) == token else { return }
+            let wasCopy = playerIsCopy
             stopPlayback()
-            status = flag ? "回放完成。" : "回放未完成。录音文件未改动。"
+            if wasCopy { status = flag ? "P2 副本回放完成。" : "P2 副本回放未完成。未播放原录音。" }
+            else { status = flag ? "回放完成。" : "回放未完成。录音文件未改动。" }
         }
     }
 

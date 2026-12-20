@@ -165,13 +165,50 @@ public final class StudioAudioRepository: AudioRepository, Sendable {
         }
     }
 
+    private func readVerified(_ row: AudioRow) throws -> Data? {
+        let p = try files.paths(row,create:false)
+        return try files.read(p.final,peer:p.stage,row:row)
+    }
+
     public func verifiedBytes(id: String) throws -> Data {
         try safe {
             try database.queue.read { db in
                 guard let row = try Self.row(db,id), row.state == "ready" else { throw AudioStoreError.notFound }
-                let p = try self.files.paths(row,create:false)
-                guard let bytes = try self.files.read(p.final,peer:p.stage,row:row) else { throw AudioStoreError.missingFile }
+                guard let bytes = try self.readVerified(row) else { throw AudioStoreError.missingFile }
                 return bytes
+            }
+        }
+    }
+
+    /// Classify only the selected capture without migrating, reconciling or
+    /// creating directories. A pending row is never playable, even if bytes
+    /// already exist. Read and validate the same byte snapshot sent to playback.
+    public func originalCopy(captureID: String) throws -> StudioOriginalCopy {
+        guard !captureID.isEmpty else { throw AudioStoreError.invalidInput }
+        return try safe {
+            try database.queue.read { db in
+                let hits = try Row.fetchAll(db, sql: """
+                    SELECT a.*, c.id AS verifiedOwner FROM audioAssets a
+                    LEFT JOIN captures c ON c.id=a.captureID
+                    WHERE a.captureID=? AND a.kind='original'
+                    LIMIT 2
+                    """, arguments: [captureID])
+                guard let first = hits.first else { return .unassociated }
+                let verifiedOwner: String? = first["verifiedOwner"]
+                guard hits.count == 1, verifiedOwner == captureID else { return .damaged }
+                do {
+                    let row = try AudioRow(first)
+                    guard row.kind == .original, row.owner == captureID else { return .damaged }
+                    switch row.state {
+                    case "pending": return .pending
+                    case "ready":
+                        guard let bytes = try self.readVerified(row) else { return .missing }
+                        return .verified(try row.metadata(), bytes)
+                    default: return .damaged
+                    }
+                } catch let error as AudioStoreError where error == .damagedFile || error == .unsafePath {
+                    return .damaged
+                }
             }
         }
     }

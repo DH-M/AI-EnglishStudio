@@ -149,6 +149,23 @@ actor StudioWorkspace {
         return items.isEmpty
     }
 
+    /// An explicit check never creates or migrates a database, nor opens the
+    /// P0 recording. Only a database row and the P2 file can satisfy playback.
+    func originalCopy(for id: String) throws -> StudioOriginalCopy {
+        guard let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id else { throw Issue.invalidClip }
+        guard let root = try folder(fixture: false, create: false) else { return .unassociated }
+        let path = root.appendingPathComponent("studio.sqlite")
+        guard let a = try Self.attributes(path) else { return .unassociated }
+        guard a[.type] as? FileAttributeType == .typeRegular else { throw Issue.unsafeLocation }
+        let db = try StudioDatabase(readOnlyFileURL: path)
+        let captureID = "p0-audio:" + id
+        guard let capture = try db.captureRecord(id: captureID) else { return .unassociated }
+        guard capture.profileID == "local-owner", capture.inputMode == .audio, capture.rawText == nil
+        else { throw Issue.conflictingCopy }
+        let media = StudioAudioRepository(database: db, mediaRoot: root.appendingPathComponent("P2Media"))
+        return try media.originalCopy(captureID: captureID)
+    }
+
     nonisolated static func publicMessage(_ error: Error) -> String {
         if let e = error as? AudioStoreError {
             switch e {

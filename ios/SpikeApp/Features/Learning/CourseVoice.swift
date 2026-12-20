@@ -11,6 +11,10 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     private let synth = AVSpeechSynthesizer()
     private var utterance: AVSpeechUtterance?
     private var ownsSession = false
+    private var finished: (() -> Void)?
+
+    /// Drop the receipt before stopping. A late AVFoundation callback from a
+    /// cancelled/replaced request must never unlock a different activity.
 
     private let availableVoices: () -> [AVSpeechSynthesisVoice]
     init(availableVoices: @escaping () -> [AVSpeechSynthesisVoice] = { AVSpeechSynthesisVoice.speechVoices() }) {
@@ -20,6 +24,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         synth.usesApplicationAudioSession = true
     }
     func stop(clearMessage: Bool = true) {
+        finished = nil
         let a = audio
         audio = nil
         a?.stop()
@@ -47,13 +52,14 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             return false
         }
     }
-    func speak(_ english: String, accent: String, clip: Data?) {
+    func speak(_ english: String, accent: String, clip: Data?, onFinished: (() -> Void)? = nil) {
         stop()
         if let clip, let decoded = try? AVAudioPlayer(data: clip), decoded.duration > 0 {
             guard activateSession() else { return }
             decoded.delegate = self
             audio = decoded
             if decoded.prepareToPlay(), decoded.play() {
+                finished = onFinished
                 message = "Playing course audio."
                 return
             }
@@ -76,6 +82,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         u.voice = voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
         utterance = u
+        finished = onFinished
         synth.speak(u)
         message = "Using the local \(accent) voice."
     }
@@ -84,6 +91,9 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             guard self.audio === player else { return }
             self.audio = nil
             self.releaseSession()
+            let callback = self.finished
+            self.finished = nil
+            if flag { callback?() }
             self.message = flag ? "Course audio finished." : "Course audio stopped. Tap Listen to try again."
         }
     }
@@ -99,6 +109,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             guard self.utterance === u else { return }
             self.utterance = nil
             self.releaseSession()
+            self.finished = nil
             self.message = "Device voice stopped."
         }
     }
@@ -107,6 +118,9 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             guard self.utterance === u else { return }
             self.utterance = nil
             self.releaseSession()
+            let callback = self.finished
+            self.finished = nil
+            callback?()
             self.message = "Device voice finished."
         }
     }

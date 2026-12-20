@@ -23,5 +23,9 @@
   "P2CopyCloseoutUITests/testP2CopyPlaysAfterProcessRelaunchAndNeverFallsBack",
   "P3CourseUITests/testStudyOfflineStarterAndResumeAfterRelaunch",
   "P3CourseTests/testMissingOrUndecodableAudioWithoutMatchingLocalVoiceStaysReadable",
-  "P3CourseTests/testBundledStarterImportsThroughWorkspaceAndDecodesEnglishAudio"
+  "P3CourseTests/testBundledStarterImportsThroughWorkspaceAndDecodesEnglishAudio",
+  "P3CourseTests/testPlaybackFinishAndCancellationAreDistinct",
+  "P3CourseTests/testAttemptRetryKeepsIdentityAndSupportWithoutMastery",
+  "P3CourseUITests/testHiddenRecallSupportAndRepeatPractice",
+  "P3CourseUITests/testReviewAndTransferDoNotExposeTheModel"
 ]

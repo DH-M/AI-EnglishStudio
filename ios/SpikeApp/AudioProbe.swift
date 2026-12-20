@@ -11,10 +11,11 @@ struct AudioProbeView: View {
     let indexRecording: ((String) async throws -> Bool)?
     let originalCopy: ((String) async throws -> StudioOriginalCopy)?
     init(indexRecording: ((String) async throws -> Bool)? = nil,
-         originalCopy: ((String) async throws -> StudioOriginalCopy)? = nil, support: URL? = nil) {
+         originalCopy: ((String) async throws -> StudioOriginalCopy)? = nil, support: URL? = nil,
+         onPublished: (() -> Void)? = nil) {
         self.indexRecording = indexRecording
         self.originalCopy = originalCopy
-        _audio = StateObject(wrappedValue: AudioProbeController(support: support))
+        _audio = StateObject(wrappedValue: AudioProbeController(support: support, onPublished: onPublished))
     }
     @State private var indexing = false
     @State private var indexStatus = ""
@@ -349,7 +350,9 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
     @Published private var foreground = false
 
     private let io: AudioProbeStore
-    init(support: URL? = nil) {
+    private let onPublished: (() -> Void)?
+    init(support: URL? = nil, onPublished: (() -> Void)? = nil) {
+        self.onPublished = onPublished
         io = if let support { AudioProbeStore(support: support) } else { .shared }
         super.init()
     }
@@ -489,6 +492,9 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
         Task {
             do {
                 let clip = try await io.publish(paths)
+                // Only a newly validated, published local file counts, never a mic tap,
+                // an existing clip, its playback, or speech recognition success.
+                onPublished?()
                 clips.insert(clip, at: 0)
                 selectedID = clip.id
                 status = interrupted ? "录音被中断；已保留可播放的部分。" : "录音已保存，可本机回放。"

@@ -1,0 +1,639 @@
+{
+  "schemaVersion": 1,
+  "id": "starter-en",
+  "version": 1,
+  "title": "Everyday English: First Steps",
+  "language": "en",
+  "accent": "en-US",
+  "level": "L1-L2",
+  "sourceID": "studio-original",
+  "sources": [
+    {
+      "id": "studio-original",
+      "creator": "AI English Studio",
+      "license": "original",
+      "origin": "Original English scripts, Chinese hints and vector scene drawings authored for AI English Studio; illustrations contain no stock, remotely hosted assets or fonts."
+    },
+    {
+      "id": "piper-ljspeech",
+      "creator": "AI English Studio (original scripts and offline synthesis); Piper en_US-ljspeech-high (LJ Speech)",
+      "license": "Public-Domain-US",
+      "origin": "Original scripts; public-domain en_US-ljspeech-high voice and LJ Speech recordings (US); only synthetic output distributed. Piper 2023.11.14-2; en_US-ljspeech-high v1.0.0: https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/en/en_US/ljspeech/high/MODEL_CARD ; https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md ; https://keithito.com/LJ-Speech-Dataset/"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "room-cup",
+      "sceneID": "my-room",
+      "sceneTitle": "My Room",
+      "title": "Find the cup",
+      "goal": "Find an object, tell where it is, and follow one short direction.",
+      "items": [
+        {
+          "id": "room-cup-visual",
+          "kind": "visual",
+          "english": "cup",
+          "prompt": "Look at the desk. Which object is on top?",
+          "helpZH": "看桌面：有把手、可以喝水的是什么？",
+          "imageID": "picture-my-room",
+          "audioID": "say-cup",
+          "options": [
+            "pillow",
+            "cup",
+            "shoe"
+          ],
+          "answer": "cup"
+        },
+        {
+          "id": "room-cup-listening",
+          "kind": "listening",
+          "english": "The cup is on the desk.",
+          "prompt": "Listen without looking. Where is the cup?",
+          "helpZH": "听杯子的位置：在桌上、桌下，还是床上？",
+          "audioID": "say-the-cup-is-on-the-desk",
+          "options": [
+            "Under the desk.",
+            "On the bed.",
+            "On the desk."
+          ],
+          "answer": "On the desk."
+        },
+        {
+          "id": "room-cup-speaking",
+          "kind": "speaking",
+          "english": "I see a cup.",
+          "prompt": "Point to the picture. Say what you see.",
+          "helpZH": "指着杯子说：“我看见一个杯子。”",
+          "imageID": "picture-my-room",
+          "audioID": "say-i-see-a-cup"
+        },
+        {
+          "id": "room-cup-phonics",
+          "kind": "phonics",
+          "english": "cup",
+          "prompt": "In cup, the letter u spells the short sound /ʌ/. Say the whole word slowly.",
+          "helpZH": "cup 中的 u 是短元音 /ʌ/；把三个音连起来，不念字母名。",
+          "imageID": "picture-my-room",
+          "audioID": "say-cup"
+        },
+        {
+          "id": "room-cup-ipa",
+          "kind": "ipa",
+          "english": "cup",
+          "prompt": "In US English, cup is /kʌp/. Listen for the vowel in the middle.",
+          "helpZH": "美式 cup /kʌp/：中间是 /ʌ/。听完整单词，再试着说。",
+          "imageID": "picture-my-room",
+          "audioID": "say-cup"
+        },
+        {
+          "id": "room-cup-pattern",
+          "kind": "pattern",
+          "english": "I see a cup on the desk.",
+          "prompt": "Look around you. Start with “I see” and say what you actually see.",
+          "helpZH": "先说 I see，再说你真的看见的东西；on the desk 表示在桌面上。",
+          "imageID": "picture-my-room",
+          "audioID": "say-i-see-a-cup-on-the-desk"
+        },
+        {
+          "id": "room-cup-scene",
+          "kind": "scene",
+          "english": "Put the cup on the desk.",
+          "prompt": "Pretend you have a cup. Listen and do the action.",
+          "helpZH": "假装手里有个杯子，听到指令后把杯子放到桌面上。",
+          "imageID": "picture-my-room",
+          "audioID": "say-put-the-cup-on-the-desk"
+        }
+      ]
+    },
+    {
+      "id": "daily-wash",
+      "sceneID": "daily-life",
+      "sceneTitle": "Daily Life",
+      "title": "After breakfast",
+      "goal": "Name the sink and describe one small part of your morning.",
+      "items": [
+        {
+          "id": "daily-wash-visual",
+          "kind": "visual",
+          "english": "sink",
+          "prompt": "Which part of the kitchen is under the faucet?",
+          "helpZH": "看水龙头正下方洗东西的地方。",
+          "imageID": "picture-daily-life",
+          "audioID": "say-sink",
+          "options": [
+            "oven",
+            "shelf",
+            "sink"
+          ],
+          "answer": "sink"
+        },
+        {
+          "id": "daily-wash-listening",
+          "kind": "listening",
+          "english": "I wash my cup after breakfast.",
+          "prompt": "Listen. When do I wash my cup?",
+          "helpZH": "注意 after 后面的那一餐。",
+          "audioID": "say-i-wash-my-cup-after-breakfast",
+          "options": [
+            "After breakfast.",
+            "After lunch.",
+            "After dinner."
+          ],
+          "answer": "After breakfast."
+        },
+        {
+          "id": "daily-wash-speaking",
+          "kind": "speaking",
+          "english": "I wash my cup.",
+          "prompt": "Mime washing the cup. Say what you do.",
+          "helpZH": "一边做洗杯子的动作，一边说“我洗我的杯子”。",
+          "imageID": "picture-daily-life",
+          "audioID": "say-i-wash-my-cup"
+        },
+        {
+          "id": "daily-wash-phonics",
+          "kind": "phonics",
+          "english": "sink",
+          "prompt": "In sink, s spells /s/. Start with that soft hiss, then say the whole word.",
+          "helpZH": "sink 开头的 s 表示 /s/，像轻轻的嘶声，然后连成整个单词。",
+          "imageID": "picture-daily-life",
+          "audioID": "say-sink"
+        },
+        {
+          "id": "daily-wash-ipa",
+          "kind": "ipa",
+          "english": "sink",
+          "prompt": "Sink is /sɪŋk/. Listen for the short /ɪ/ in the middle.",
+          "helpZH": "美式 sink /sɪŋk/，中间的 /ɪ/ 短而松。",
+          "imageID": "picture-daily-life",
+          "audioID": "say-sink"
+        },
+        {
+          "id": "daily-wash-pattern",
+          "kind": "pattern",
+          "english": "I wash my cup after breakfast.",
+          "prompt": "Use “after breakfast” to talk about one thing you do in the morning.",
+          "helpZH": "用 after breakfast 说说早餐后做什么；可以说 wash my cup。",
+          "imageID": "picture-daily-life",
+          "audioID": "say-i-wash-my-cup-after-breakfast"
+        },
+        {
+          "id": "daily-wash-scene",
+          "kind": "scene",
+          "english": "My cup is in the sink.",
+          "prompt": "Your friend is looking for the cup. Tell them where it is.",
+          "helpZH": "朋友正在找杯子，用 in the sink 告诉对方它在哪里。",
+          "imageID": "picture-daily-life",
+          "audioID": "say-my-cup-is-in-the-sink"
+        }
+      ]
+    },
+    {
+      "id": "action-lift",
+      "sceneID": "actions",
+      "sceneTitle": "Actions",
+      "title": "Pick it up",
+      "goal": "Follow a movement cue and give someone a short instruction.",
+      "items": [
+        {
+          "id": "action-lift-visual",
+          "kind": "visual",
+          "english": "lift",
+          "prompt": "Follow the arrow. Which action does it show?",
+          "helpZH": "看箭头：杯子向上移动。",
+          "imageID": "picture-actions",
+          "audioID": "say-lift",
+          "options": [
+            "lift",
+            "stir",
+            "pour"
+          ],
+          "answer": "lift"
+        },
+        {
+          "id": "action-lift-listening",
+          "kind": "listening",
+          "english": "Lift the cup.",
+          "prompt": "Listen. What should you do?",
+          "helpZH": "lift 表示向上拿起。",
+          "audioID": "say-lift-the-cup",
+          "options": [
+            "Set it down.",
+            "Pick it up.",
+            "Turn it over."
+          ],
+          "answer": "Pick it up."
+        },
+        {
+          "id": "action-lift-speaking",
+          "kind": "speaking",
+          "english": "I can lift the cup.",
+          "prompt": "Show the action with your hand and tell a partner what you can do.",
+          "helpZH": "用手做动作，说“我能拿起这个杯子”。",
+          "imageID": "picture-actions",
+          "audioID": "say-i-can-lift-the-cup"
+        },
+        {
+          "id": "action-lift-phonics",
+          "kind": "phonics",
+          "english": "lift",
+          "prompt": "In lift, i spells the short vowel /ɪ/. Blend l, i, f, t into one word.",
+          "helpZH": "lift 中的 i 是短元音 /ɪ/，把四个音连起来。",
+          "imageID": "picture-actions",
+          "audioID": "say-lift"
+        },
+        {
+          "id": "action-lift-ipa",
+          "kind": "ipa",
+          "english": "lift",
+          "prompt": "Lift is /lɪft/. Keep the /f/ and /t/ together at the end.",
+          "helpZH": "美式 lift /lɪft/，最后 /f/、/t/ 之间不要加元音。",
+          "imageID": "picture-actions",
+          "audioID": "say-lift"
+        },
+        {
+          "id": "action-lift-pattern",
+          "kind": "pattern",
+          "english": "I can lift it.",
+          "prompt": "Try “I can” with an action you can do right now.",
+          "helpZH": "试着用 I can 开头，说一个现在能做的动作。",
+          "imageID": "picture-actions",
+          "audioID": "say-i-can-lift-it"
+        },
+        {
+          "id": "action-lift-scene",
+          "kind": "scene",
+          "english": "Lift the cup, then set it down.",
+          "prompt": "Imagine a cup on the desk. Listen once and do both actions in order.",
+          "helpZH": "先拿起杯子，再放下，两步按顺序做。",
+          "imageID": "picture-actions",
+          "audioID": "say-lift-the-cup-then-set-it-down"
+        }
+      ]
+    },
+    {
+      "id": "food-milk",
+      "sceneID": "food-drink",
+      "sceneTitle": "Food & Drink",
+      "title": "A drink at breakfast",
+      "goal": "Ask for a drink politely and offer one to a friend.",
+      "items": [
+        {
+          "id": "food-milk-visual",
+          "kind": "visual",
+          "english": "milk",
+          "prompt": "Look at the glass and the carton. Which drink is it?",
+          "helpZH": "乳白色饮品从纸盒倒出，通常在早餐时喝。",
+          "imageID": "picture-food-drink",
+          "audioID": "say-milk",
+          "options": [
+            "water",
+            "milk",
+            "coffee"
+          ],
+          "answer": "milk"
+        },
+        {
+          "id": "food-milk-listening",
+          "kind": "listening",
+          "english": "Milk, please.",
+          "prompt": "Listen to the order. Which drink does the guest want?",
+          "helpZH": "听客人点的是哪一种饮品。",
+          "audioID": "say-milk-please",
+          "options": [
+            "Coffee.",
+            "Water.",
+            "Milk."
+          ],
+          "answer": "Milk."
+        },
+        {
+          "id": "food-milk-speaking",
+          "kind": "speaking",
+          "english": "Milk, please.",
+          "prompt": "Imagine someone offers you a drink. Ask for milk politely.",
+          "helpZH": "别人问你想喝什么：礼貌地说 Milk, please。",
+          "imageID": "picture-food-drink",
+          "audioID": "say-milk-please"
+        },
+        {
+          "id": "food-milk-phonics",
+          "kind": "phonics",
+          "english": "milk",
+          "prompt": "In milk, m spells /m/. Close your lips to begin, then say the whole word.",
+          "helpZH": "milk 开头的 m 表示 /m/，先轻闭双唇，再说整个词。",
+          "imageID": "picture-food-drink",
+          "audioID": "say-milk"
+        },
+        {
+          "id": "food-milk-ipa",
+          "kind": "ipa",
+          "english": "milk",
+          "prompt": "Milk is /mɪlk/. Find the same short /ɪ/ you heard in lift.",
+          "helpZH": "美式 milk /mɪlk/，元音和前一课的 lift 一样。",
+          "imageID": "picture-food-drink",
+          "audioID": "say-milk"
+        },
+        {
+          "id": "food-milk-pattern",
+          "kind": "pattern",
+          "english": "Can I have some milk, please?",
+          "prompt": "Ask for a drink with “Can I have some …, please?” Try water next.",
+          "helpZH": "用 Can I have some …, please? 点饮品；也可以把 milk 换成 water。",
+          "imageID": "picture-food-drink",
+          "audioID": "say-can-i-have-some-milk-please"
+        },
+        {
+          "id": "food-milk-scene",
+          "kind": "scene",
+          "english": "Would you like some milk?",
+          "prompt": "At breakfast, offer a friend a drink. Give them time to answer.",
+          "helpZH": "早餐时问朋友想不想喝牛奶，说完等对方回答。",
+          "imageID": "picture-food-drink",
+          "audioID": "say-would-you-like-some-milk"
+        }
+      ]
+    },
+    {
+      "id": "feeling-rest",
+      "sceneID": "feelings",
+      "sceneTitle": "Feelings",
+      "title": "Time for a rest",
+      "goal": "Recognize tiredness and ask for a break in everyday English.",
+      "items": [
+        {
+          "id": "feeling-rest-visual",
+          "kind": "visual",
+          "english": "tired",
+          "prompt": "Look at the yawn and the drooping eyelids. How does the person seem to feel?",
+          "helpZH": "图中人物在打哈欠、眼皮下垂，可能有什么感受？",
+          "imageID": "picture-feelings",
+          "audioID": "say-tired",
+          "options": [
+            "excited",
+            "angry",
+            "tired"
+          ],
+          "answer": "tired"
+        },
+        {
+          "id": "feeling-rest-listening",
+          "kind": "listening",
+          "english": "I need a rest.",
+          "prompt": "Listen. What does the speaker need?",
+          "helpZH": "注意 need 后面说的是饮品还是休息。",
+          "audioID": "say-i-need-a-rest",
+          "options": [
+            "A rest.",
+            "Some milk.",
+            "A cup."
+          ],
+          "answer": "A rest."
+        },
+        {
+          "id": "feeling-rest-speaking",
+          "kind": "speaking",
+          "english": "I'm tired.",
+          "prompt": "Imagine you have had a long day. Tell a friend how you feel.",
+          "helpZH": "忙了一天，告诉朋友“我累了”。",
+          "imageID": "picture-feelings",
+          "audioID": "say-im-tired"
+        },
+        {
+          "id": "feeling-rest-phonics",
+          "kind": "phonics",
+          "english": "rest",
+          "prompt": "In rest, e spells the short vowel /ɛ/. Listen and blend the word.",
+          "helpZH": "rest 中的 e 是短元音 /ɛ/，连起来读整个单词。",
+          "imageID": "picture-feelings",
+          "audioID": "say-rest"
+        },
+        {
+          "id": "feeling-rest-ipa",
+          "kind": "ipa",
+          "english": "rest",
+          "prompt": "Rest is /rɛst/. Listen for the vowel and keep the final /st/ together.",
+          "helpZH": "美式 rest /rɛst/，最后 /s/ 和 /t/ 之间不加元音。",
+          "imageID": "picture-feelings",
+          "audioID": "say-rest"
+        },
+        {
+          "id": "feeling-rest-pattern",
+          "kind": "pattern",
+          "english": "I need a rest.",
+          "prompt": "Use “I need” to tell someone what would help right now.",
+          "helpZH": "用 I need … 表达此刻需要什么；a rest 表示休息一下。",
+          "imageID": "picture-feelings",
+          "audioID": "say-i-need-a-rest"
+        },
+        {
+          "id": "feeling-rest-scene",
+          "kind": "scene",
+          "english": "I'm tired. I need a rest.",
+          "prompt": "Someone asks how you are after a busy day. Answer in two short sentences.",
+          "helpZH": "别人问你忙了一天感觉怎么样。先说感受，再说需要休息。",
+          "imageID": "picture-feelings",
+          "audioID": "say-im-tired-i-need-a-rest"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "picture-my-room",
+      "kind": "image",
+      "sourceID": "studio-original",
+      "path": "assets/images/my-room.png",
+      "sha256": "ae89658ba8211c5921dd1337a9fe29d6b185659915b59dccdbb9aa5a2ed8d846"
+    },
+    {
+      "id": "picture-daily-life",
+      "kind": "image",
+      "sourceID": "studio-original",
+      "path": "assets/images/daily-life.png",
+      "sha256": "4ed1c3423079e945ec30e8e5b2bdca0bc3ad376ff31c3344867eb34ee4c63d7b"
+    },
+    {
+      "id": "picture-actions",
+      "kind": "image",
+      "sourceID": "studio-original",
+      "path": "assets/images/actions.png",
+      "sha256": "552d40b7b8e2efcbd93199203231dff422950a432ad02c989ea8febb1eb0b18b"
+    },
+    {
+      "id": "picture-food-drink",
+      "kind": "image",
+      "sourceID": "studio-original",
+      "path": "assets/images/food-drink.png",
+      "sha256": "eb08b4c0bb1c979616525d06758b16a82d6abca61132f9b7a078428429da1144"
+    },
+    {
+      "id": "picture-feelings",
+      "kind": "image",
+      "sourceID": "studio-original",
+      "path": "assets/images/feelings.png",
+      "sha256": "106ac62525609d1a264092d687a0a80e20a2231e0bc1272f75beb5c4223eae11"
+    },
+    {
+      "id": "say-can-i-have-some-milk-please",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/can-i-have-some-milk-please.m4a",
+      "sha256": "ba8f9d618191557b5618256d914b5b6a8c4cff607fbab3710ac17b6553070ed8"
+    },
+    {
+      "id": "say-cup",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/cup.m4a",
+      "sha256": "59a505aaa7d8dfb9d0121dca2e1a32aa7277b4d60b00c2761b9c00c5be00df1d"
+    },
+    {
+      "id": "say-i-can-lift-it",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-can-lift-it.m4a",
+      "sha256": "10d3e05e850db95b4d94da3903519fa024292c17bb3a526a04725b188aa12a1a"
+    },
+    {
+      "id": "say-i-can-lift-the-cup",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-can-lift-the-cup.m4a",
+      "sha256": "a493693c1638bd822ebb2828e871b7140771d9a6acd6df4b6b59c85ba32b1998"
+    },
+    {
+      "id": "say-i-need-a-rest",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-need-a-rest.m4a",
+      "sha256": "768b801c3aac650bf060ee53958723cde7803b69894840ddcd86a9a4475b1eff"
+    },
+    {
+      "id": "say-i-see-a-cup",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-see-a-cup.m4a",
+      "sha256": "e4f472fcb50e4b2ae9636932ce20cbb3c6cb1806c875245d52b9b340203b1620"
+    },
+    {
+      "id": "say-i-see-a-cup-on-the-desk",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-see-a-cup-on-the-desk.m4a",
+      "sha256": "8c08fb950f8a8d865cc9893eae050105dfc21d5087c8d38f4fa8ff01f00ae561"
+    },
+    {
+      "id": "say-i-wash-my-cup",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-wash-my-cup.m4a",
+      "sha256": "8a1912b1ec749215f7820e47ed944c4c7c513cbbe573ca0f9b6a78a0cd3e97a3"
+    },
+    {
+      "id": "say-i-wash-my-cup-after-breakfast",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/i-wash-my-cup-after-breakfast.m4a",
+      "sha256": "453ab98893e0aa559bda82ef7b6a1b4904ec4604ab05bf809b7ec415fb4698f5"
+    },
+    {
+      "id": "say-im-tired",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/im-tired.m4a",
+      "sha256": "7f18792feef174eaba926938f904c885bf4bf87479f288a39089e06725fa4286"
+    },
+    {
+      "id": "say-im-tired-i-need-a-rest",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/im-tired-i-need-a-rest.m4a",
+      "sha256": "21d3f2e0afcfdda3819964d0a578c9d3a9e999b47f02a0b50e50729b460b61a6"
+    },
+    {
+      "id": "say-lift",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/lift.m4a",
+      "sha256": "ea308c16b61c14c1ae20fa2707f661c77fe41c59d68d370d0379035c45b27918"
+    },
+    {
+      "id": "say-lift-the-cup",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/lift-the-cup.m4a",
+      "sha256": "dd8d257e3dc37970c465fcbeba1c4f5f3a29254b99644008dc4b2683cab35795"
+    },
+    {
+      "id": "say-lift-the-cup-then-set-it-down",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/lift-the-cup-then-set-it-down.m4a",
+      "sha256": "2519efefb55797c7858b02d5e32f2ea78992cd6cf7e927d5ba396f740af0dac9"
+    },
+    {
+      "id": "say-milk",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/milk.m4a",
+      "sha256": "b63ceacb6bc0e1911ab1c7b7f8bc8df0520ee581e7b185a1bdf933abd711c86f"
+    },
+    {
+      "id": "say-milk-please",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/milk-please.m4a",
+      "sha256": "86d2a099965c7b618e8225f066c179be655376701fefd5ef300eaeaeb0074e75"
+    },
+    {
+      "id": "say-my-cup-is-in-the-sink",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/my-cup-is-in-the-sink.m4a",
+      "sha256": "30b189bb2dd8915c3a355eedac2f51d9a7e0d479e9a581aa47a93262a055f903"
+    },
+    {
+      "id": "say-put-the-cup-on-the-desk",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/put-the-cup-on-the-desk.m4a",
+      "sha256": "0d7402ffb8bce08d6a65992677752c6617f44ef2a54f45dc62377878421ab4e0"
+    },
+    {
+      "id": "say-rest",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/rest.m4a",
+      "sha256": "e35bd6d65ec31bec28526fa6a221d764dcbb624467cccef7839c24e2f0116bb6"
+    },
+    {
+      "id": "say-sink",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/sink.m4a",
+      "sha256": "9bfc66ef6d6dd33d4d200f6217b9a6d0a0b8582d65f640da73116c869cfda10c"
+    },
+    {
+      "id": "say-the-cup-is-on-the-desk",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/the-cup-is-on-the-desk.m4a",
+      "sha256": "4ac7e6f61f62489e420b690f54ed0e6762597da85db7442e0a972dec592c7879"
+    },
+    {
+      "id": "say-tired",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/tired.m4a",
+      "sha256": "b3a90e8e1e11b6bbcf332aab1a864417980a64b1e7c92dafd6ff38b2af02f6ee"
+    },
+    {
+      "id": "say-would-you-like-some-milk",
+      "kind": "audio",
+      "sourceID": "piper-ljspeech",
+      "path": "assets/audio/would-you-like-some-milk.m4a",
+      "sha256": "88a7f0e7d9908a2056beaf3de425562ec735c52edea8159672081da5744e2de6"
+    }
+  ]
+}

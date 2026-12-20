@@ -7,14 +7,16 @@ struct PackManifest: Decodable {
     let id, title, language, accent, level, sourceID: String
     let sources: [Source], assets: [Asset], lessons: [Lesson]
     let itemAliases: [Alias]?
+    let knowledge: [Knowledge]?
+    struct Knowledge: Decodable { let id, content, meaning: String; let kind: KnowledgeKind }
     struct Source: Decodable { let id, creator, license, origin: String }
     struct Asset: Decodable { let id, path, kind, sha256, sourceID: String }
     struct Lesson: Decodable {
         let id, sceneID, sceneTitle, title: String
         let goal: String?
         let items: [OfflineCourseItem]
-        func domain(packID: String, accent: String) -> OfflineCourseLesson {
-            OfflineCourseLesson(packID: packID, id: id, sceneID: sceneID, sceneTitle: sceneTitle, title: title, accent: accent, goal: goal, items: items)
+        func domain(packID: String, accent: String, version: Int = 1) -> OfflineCourseLesson {
+            OfflineCourseLesson(packID: packID, id: id, sceneID: sceneID, sceneTitle: sceneTitle, title: title, accent: accent, goal: goal, items: items, version: version)
         }
     }
     struct Alias: Decodable { let fromLesson, fromItem, toLesson, toItem: String }
@@ -56,7 +58,7 @@ struct CheckedPack {
         func require(_ ok: Bool, _ msg: String, _ whereAt: String) throws {
             if !ok { throw CoursePackIssue(msg, whereAt) }
         }
-        try require(m.schemaVersion == 1 && m.version > 0 && m.version <= 2_147_483_647, "unsupported schema or version", "manifest")
+        try require([1, 2].contains(m.schemaVersion) && m.version > 0 && m.version <= 2_147_483_647, "unsupported schema or version", "manifest")
         try require(idOK(m.id), "invalid pack ID", "manifest.id")
         let p = m.id
         try require(words(m.title) && m.language == "en" && ["en-US","en-GB"].contains(m.accent) && words(m.level, limit: 64), "invalid course metadata", p)
@@ -76,6 +78,7 @@ struct CheckedPack {
             try require(hash(body) == a.sha256 && CoursePackFiles.signature(body, path: a.path, kind: a.kind), "media checksum or format mismatch", loc)
             budget -= body.count; data[a.id] = body; assetKinds[a.id] = a.kind
         }
+        try CourseLearningMap.validate(m)
         var lessons = Set<String>(), scenes: [String: String] = [:], keys = Set<CourseItemKey>()
         let kinds = ["visual","listening","speaking","phonics","ipa","pattern","scene"]
         for (li, l) in m.lessons.enumerated() {

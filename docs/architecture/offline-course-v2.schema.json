@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI English Studio offline course pack v2",
+  "description": "P3.1 format. Independent pack content version; v1 remains readable for historical progress. Swift verifies references, UTF-8 budgets, stable identity, imported evidence bindings, and media integrity separately.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "$ref": "offline-course-v1.schema.json#/properties/version"
+    },
+    "id": {
+      "$ref": "offline-course-v1.schema.json#/properties/id"
+    },
+    "title": {
+      "$ref": "offline-course-v1.schema.json#/properties/title"
+    },
+    "language": {
+      "$ref": "offline-course-v1.schema.json#/properties/language"
+    },
+    "accent": {
+      "$ref": "offline-course-v1.schema.json#/properties/accent"
+    },
+    "level": {
+      "$ref": "offline-course-v1.schema.json#/properties/level"
+    },
+    "sourceID": {
+      "$ref": "offline-course-v1.schema.json#/properties/sourceID"
+    },
+    "sources": {
+      "$ref": "offline-course-v1.schema.json#/properties/sources"
+    },
+    "assets": {
+      "$ref": "offline-course-v1.schema.json#/properties/assets"
+    },
+    "itemAliases": {
+      "$ref": "offline-course-v1.schema.json#/properties/itemAliases"
+    },
+    "schemaVersion": {
+      "const": 2
+    },
+    "knowledge": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/knowledge"
+      },
+      "minItems": 1,
+      "maxItems": 4096
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lesson"
+      },
+      "minItems": 1,
+      "maxItems": 256
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "version",
+    "id",
+    "title",
+    "language",
+    "accent",
+    "level",
+    "sourceID",
+    "sources",
+    "assets",
+    "lessons",
+    "knowledge"
+  ],
+  "$defs": {
+    "lesson": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "offline-course-v1.schema.json#/$defs/lesson/properties/id"
+        },
+        "sceneID": {
+          "$ref": "offline-course-v1.schema.json#/$defs/lesson/properties/sceneID"
+        },
+        "sceneTitle": {
+          "$ref": "offline-course-v1.schema.json#/$defs/lesson/properties/sceneTitle"
+        },
+        "title": {
+          "$ref": "offline-course-v1.schema.json#/$defs/lesson/properties/title"
+        },
+        "goal": {
+          "$ref": "offline-course-v1.schema.json#/$defs/lesson/properties/goal"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "id",
+        "sceneID",
+        "sceneTitle",
+        "title",
+        "items"
+      ]
+    },
+    "item": {
+      "allOf": [
+        {
+          "$ref": "offline-course-v1.schema.json#/$defs/item"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "discover",
+                "understand",
+                "imitate",
+                "recognize",
+                "recall",
+                "apply",
+                "transfer",
+                "review"
+              ]
+            },
+            "knowledgeIds": {
+              "type": "array",
+              "items": {
+                "$ref": "offline-course-v1.schema.json#/$defs/id"
+              },
+              "minItems": 1,
+              "maxItems": 32,
+              "uniqueItems": true
+            },
+            "dimensions": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "visualComprehension",
+                  "readingComprehension",
+                  "listeningComprehension",
+                  "speaking",
+                  "spelling",
+                  "sceneUse",
+                  "soundDiscrimination",
+                  "pronunciationClarity",
+                  "phonics",
+                  "ipaRecognition",
+                  "chunkComprehension",
+                  "explanationInEnglish"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true
+            },
+            "requiresPlayback": {
+              "type": "boolean",
+              "description": "True for auditory choice activities. Enable choices only after a completed play, never just on button tap."
+            }
+          },
+          "required": [
+            "mode",
+            "knowledgeIds",
+            "dimensions"
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "understand"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "prompt",
+              "options",
+              "answer"
+            ],
+            "properties": {
+              "dimensions": {
+                "contains": {
+                  "const": "listeningComprehension"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "recognize"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "prompt",
+              "options",
+              "answer"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "imitate",
+                  "recall",
+                  "apply",
+                  "transfer",
+                  "review"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "options"
+                  ]
+                },
+                {
+                  "required": [
+                    "answer"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "knowledge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "offline-course-v1.schema.json#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "word",
+            "phrase",
+            "sentencePattern",
+            "pronunciation",
+            "grammar",
+            "sceneExpression"
+          ]
+        },
+        "content": {
+          "$ref": "offline-course-v1.schema.json#/$defs/text"
+        },
+        "meaning": {
+          "$ref": "offline-course-v1.schema.json#/$defs/text"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "content",
+        "meaning"
+      ],
+      "description": "Catalog authoring input mapped to P2 KnowledgeItem; identical ID and definition across packs are reused rather than stored as separate knowledge."
+    }
+  }
+}

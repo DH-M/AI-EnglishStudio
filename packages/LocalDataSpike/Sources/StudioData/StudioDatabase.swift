@@ -78,7 +78,8 @@ public final class StudioDatabase: Sendable {
     /// records the migration ID. Extra v1 items are preserved (a collision rolls back).
     static func validateStructure(_ db: Database, version: Int) throws {
         let names = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='table'"))
-        let schema = version >= 3 ? columns.merging(OfflineCourseSchema.columns) { lhs, _ in lhs } : columns
+        var schema = version >= 3 ? columns.merging(OfflineCourseSchema.columns) { lhs, _ in lhs } : columns
+        if version >= 4 { schema.merge(CourseEvidenceSchema.columns) { lhs, _ in lhs } }
         let required: Set<String> = version == 1 ? ["profiles","captures"] : Set(schema.keys)
         guard required.isSubset(of:names) else { throw StoreError.damaged }
         for table in required {

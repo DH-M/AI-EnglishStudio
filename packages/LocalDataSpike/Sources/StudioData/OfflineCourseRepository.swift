@@ -10,13 +10,36 @@ extension StudioDatabase: OfflineCourseRepository {
         let package = try CheckedPack.read(root)
         return try translated { try queue.write { db in
             let m = package.manifest
-            let previous = try Row.fetchOne(db, sql: "SELECT version,digest FROM offlinePacks WHERE id=?", arguments: [m.id])
+            let previous = try Row.fetchOne(db, sql: "SELECT version,digest,CASE WHEN length(manifest) BETWEEN 1 AND 1048576 THEN manifest END AS manifest FROM offlinePacks WHERE id=?", arguments: [m.id])
             if let previous {
                 let version: Int = previous["version"], digest: String = previous["digest"]
                 if version > m.version { throw CoursePackIssue("downgrade", m.id) }
                 if version == m.version {
                     guard digest == package.digest else { throw CoursePackIssue("same version has different contents", m.id) }
-                    return .unchanged
+                    try CourseLearningMap.verify(m, in: db)
+                    // Replay only the exact originally installed manifest, after every source file was
+                    // checked. Restore damaged snapshots in place, never republish item identities.
+                    var repaired = false
+                    let saved: Data? = previous["manifest"]
+                    if saved != package.bytes {
+                        try db.execute(sql: "UPDATE offlinePacks SET manifest=? WHERE id=?", arguments: [package.bytes,m.id])
+                        repaired = true
+                    }
+                    for asset in m.assets {
+                        guard let bytes = package.media[asset.id] else { throw StoreError.damaged }
+                        let current = try Row.fetchOne(db, sql: "SELECT kind,digest,CASE WHEN length(payload) BETWEEN 1 AND 8388608 THEN payload END AS payload FROM offlineMedia WHERE packID=? AND id=?",
+                                                       arguments: [m.id,asset.id])
+                        if let current {
+                            let kind: String = current["kind"], storedDigest: String = current["digest"], payload: Data? = current["payload"]
+                            if kind == asset.kind && storedDigest == asset.sha256 && payload == bytes { continue }
+                        }
+                        try db.execute(sql: """
+                            INSERT INTO offlineMedia(packID,id,kind,digest,payload) VALUES(?,?,?,?,?)
+                            ON CONFLICT(packID,id) DO UPDATE SET kind=excluded.kind,digest=excluded.digest,payload=excluded.payload
+                            """, arguments: [m.id,asset.id,asset.kind,asset.sha256,bytes])
+                        repaired = true
+                    }
+                    return repaired ? .repaired : .unchanged
                 }
                 guard m.version == version + 1 else { throw CoursePackIssue("missing intermediate release", m.id) }
             }
@@ -70,28 +93,69 @@ extension StudioDatabase: OfflineCourseRepository {
                         """, arguments: [m.id,lesson.id,item.id,token])
                 }
             }
+            try CourseLearningMap.publish(m, in: db)
             return previous == nil ? .installed : .updated
         } }
     }
 
     public func courseLessons() throws -> [OfflineCourseLesson] {
+        try courseCatalog().lessons
+    }
+
+    private static func installedManifest(_ row: Row) throws -> PackManifest {
+        let digest: String = row["digest"]
+        let id: String = row["id"], version: Int = row["version"]
+        guard let bytes: Data = row["manifest"], CheckedPack.idOK(id), CheckedPack.hash(bytes) == digest else { throw StoreError.damaged }
+        let manifest = try PackManifest.decode(bytes)
+        guard manifest.id == id, manifest.version == version else { throw StoreError.damaged }
+        return manifest
+    }
+
+    public func courseCatalog() throws -> OfflineCourseCatalog {
         try translated { try queue.read { db in
-            let rows = try Row.fetchAll(db, sql: "SELECT digest,manifest FROM offlinePacks ORDER BY id")
-            return try rows.flatMap { row -> [OfflineCourseLesson] in
-                let bytes: Data = row["manifest"], digest: String = row["digest"]
-                guard CheckedPack.hash(bytes) == digest else { throw StoreError.damaged }
-                let manifest = try PackManifest.decode(bytes)
-                return manifest.lessons.map { $0.domain(packID: manifest.id, accent: manifest.accent) }
+            var lessons: [OfflineCourseLesson] = [], issues: [CoursePackIssue] = []
+            let rows = try Row.fetchCursor(db, sql: "SELECT id,version,digest,CASE WHEN length(manifest) BETWEEN 1 AND 1048576 THEN manifest END AS manifest FROM offlinePacks ORDER BY id")
+            while let row = try rows.next() {
+                let id: String = row["id"]
+                let manifest: PackManifest
+                do {
+                    manifest = try Self.installedManifest(row)
+                    try CourseLearningMap.verify(manifest, in: db)
+                } catch is CoursePackIssue {
+                    issues.append(CoursePackIssue("installed course unavailable", CheckedPack.idOK(id) ? id : "unknown course"))
+                    continue
+                } catch StoreError.damaged {
+                    issues.append(CoursePackIssue("installed course unavailable", CheckedPack.idOK(id) ? id : "unknown course"))
+                    continue
+                }
+                // Don't eagerly decode/hash every audio file on library opening. Missing or
+                // mismatched metadata gets a pack-local warning here; courseAsset checks bytes.
+                let rows = try Row.fetchAll(db, sql: "SELECT id,kind,digest,length(payload) AS size FROM offlineMedia WHERE packID=?", arguments: [id])
+                let byID = Dictionary(uniqueKeysWithValues: rows.map { row -> (String, Row) in (row["id"],row) })
+                if manifest.assets.contains(where: { asset in
+                    guard let stored = byID[asset.id] else { return true }
+                    let kind: String = stored["kind"], digest: String = stored["digest"], size: Int = stored["size"]
+                    return kind != asset.kind || digest != asset.sha256 || !(1...(8 * 1024 * 1024)).contains(size)
+                }) {
+                    issues.append(CoursePackIssue("installed course media unavailable", id))
+                }
+                lessons.append(contentsOf: manifest.lessons.map { $0.domain(packID: id, accent: manifest.accent, version: manifest.version) })
             }
+            return OfflineCourseCatalog(lessons: lessons, issues: issues)
         } }
     }
     public func courseAsset(packID: String, id: String) throws -> CourseAssetData {
         try translated { try queue.read { db in
-            guard let row = try Row.fetchOne(db, sql: "SELECT kind,digest,payload FROM offlineMedia WHERE packID=? AND id=?", arguments: [packID,id])
+            guard let pack = try Row.fetchOne(db, sql: "SELECT id,version,digest,CASE WHEN length(manifest) BETWEEN 1 AND 1048576 THEN manifest END AS manifest FROM offlinePacks WHERE id=?", arguments: [packID]),
+                  let authored = try Self.installedManifest(pack).assets.first(where: { $0.id == id }),
+                  let row = try Row.fetchOne(db, sql: "SELECT kind,digest,CASE WHEN length(payload) BETWEEN 1 AND 8388608 THEN payload END AS payload FROM offlineMedia WHERE packID=? AND id=?", arguments: [packID,id])
             else { throw StoreError.notFound }
-            let bytes: Data = row["payload"], digest: String = row["digest"]
-            guard CheckedPack.hash(bytes) == digest else { throw StoreError.damaged }
-            return CourseAssetData(kind: row["kind"], data: bytes)
+            let kind: String = row["kind"], digest: String = row["digest"]
+            guard let bytes: Data = row["payload"], digest == authored.sha256, kind == authored.kind,
+                  CheckedPack.hash(bytes) == authored.sha256,
+                  CoursePackFiles.signature(bytes, path: authored.path, kind: kind)
+            else { throw StoreError.damaged }
+            return CourseAssetData(kind: kind, data: bytes)
         } }
     }
     public func lessonProgress(packID: String, lessonID: String) throws -> Set<String> {

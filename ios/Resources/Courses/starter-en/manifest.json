@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "starter-en",
-  "version": 1,
+  "version": 2,
   "title": "Everyday English: First Steps",
   "language": "en",
   "accent": "en-US",
@@ -21,19 +21,189 @@
       "origin": "Original scripts; public-domain en_US-ljspeech-high voice and LJ Speech recordings (US); only synthetic output distributed. Piper 2023.11.14-2; en_US-ljspeech-high v1.0.0: https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/en/en_US/ljspeech/high/MODEL_CARD ; https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md ; https://keithito.com/LJ-Speech-Dataset/"
     }
   ],
+  "knowledge": [
+    {
+      "id": "word-cup",
+      "kind": "word",
+      "content": "cup",
+      "meaning": "A small container used for drinking."
+    },
+    {
+      "id": "word-sink",
+      "kind": "word",
+      "content": "sink",
+      "meaning": "A bowl with a faucet and drain for washing."
+    },
+    {
+      "id": "word-lift",
+      "kind": "word",
+      "content": "lift",
+      "meaning": "Move something upward."
+    },
+    {
+      "id": "word-milk",
+      "kind": "word",
+      "content": "milk",
+      "meaning": "A common drink that is usually white."
+    },
+    {
+      "id": "word-tired",
+      "kind": "word",
+      "content": "tired",
+      "meaning": "Needing to rest or sleep."
+    },
+    {
+      "id": "word-rest",
+      "kind": "word",
+      "content": "rest",
+      "meaning": "A pause to recover energy."
+    },
+    {
+      "id": "phrase-on-the-desk",
+      "kind": "phrase",
+      "content": "on the desk",
+      "meaning": "On the top surface of a desk."
+    },
+    {
+      "id": "phrase-after-breakfast",
+      "kind": "phrase",
+      "content": "after breakfast",
+      "meaning": "Later than the first meal of the day."
+    },
+    {
+      "id": "phrase-in-the-sink",
+      "kind": "phrase",
+      "content": "in the sink",
+      "meaning": "Inside the bowl below a faucet."
+    },
+    {
+      "id": "phrase-pick-it-up",
+      "kind": "phrase",
+      "content": "pick it up",
+      "meaning": "Take hold of an object and raise it."
+    },
+    {
+      "id": "phrase-set-it-down",
+      "kind": "phrase",
+      "content": "set it down",
+      "meaning": "Put the object down on a surface."
+    },
+    {
+      "id": "phrase-a-rest",
+      "kind": "phrase",
+      "content": "a rest",
+      "meaning": "A short break from activity."
+    },
+    {
+      "id": "pronunciation-short-u-cup",
+      "kind": "pronunciation",
+      "content": "cup /kʌp/",
+      "meaning": "The letter u represents /ʌ/ in cup."
+    },
+    {
+      "id": "pronunciation-s-sink",
+      "kind": "pronunciation",
+      "content": "sink /sɪŋk/",
+      "meaning": "The letter s represents /s/ at the start of sink."
+    },
+    {
+      "id": "pronunciation-short-i-lift",
+      "kind": "pronunciation",
+      "content": "lift /lɪft/",
+      "meaning": "The letter i represents /ɪ/ in lift. End the word with /ft/."
+    },
+    {
+      "id": "pronunciation-short-i-milk",
+      "kind": "pronunciation",
+      "content": "milk /mɪlk/",
+      "meaning": "Milk contains the same /ɪ/ vowel as lift."
+    },
+    {
+      "id": "pronunciation-short-e-rest",
+      "kind": "pronunciation",
+      "content": "rest /rɛst/",
+      "meaning": "The letter e represents /ɛ/ in rest. End the word with /st/."
+    },
+    {
+      "id": "pattern-i-see",
+      "kind": "sentencePattern",
+      "content": "I see + object",
+      "meaning": "Name something in sight."
+    },
+    {
+      "id": "pattern-i-action",
+      "kind": "sentencePattern",
+      "content": "I + action",
+      "meaning": "Describe what you do. A time expression can say when you do it."
+    },
+    {
+      "id": "pattern-i-can",
+      "kind": "sentencePattern",
+      "content": "I can + action",
+      "meaning": "Say what you are able to do."
+    },
+    {
+      "id": "pattern-can-i-have",
+      "kind": "sentencePattern",
+      "content": "Can I have some + drink, please?",
+      "meaning": "Politely request a drink."
+    },
+    {
+      "id": "pattern-would-you-like",
+      "kind": "sentencePattern",
+      "content": "Would you like some + drink?",
+      "meaning": "Offer a drink and allow the other person to decide."
+    },
+    {
+      "id": "pattern-i-need",
+      "kind": "sentencePattern",
+      "content": "I need + thing",
+      "meaning": "Tell someone what would help."
+    },
+    {
+      "id": "scene-locate-object",
+      "kind": "sceneExpression",
+      "content": "My cup is in the sink.",
+      "meaning": "Guide someone to the object they are looking for."
+    },
+    {
+      "id": "scene-order-drink",
+      "kind": "sceneExpression",
+      "content": "Milk, please.",
+      "meaning": "Politely name the drink you want."
+    },
+    {
+      "id": "scene-explain-tiredness",
+      "kind": "sceneExpression",
+      "content": "I'm tired. I need a rest.",
+      "meaning": "Share how you feel and say what you need."
+    },
+    {
+      "id": "pronunciation-short-i-sink",
+      "kind": "pronunciation",
+      "content": "sink /sɪŋk/",
+      "meaning": "The middle vowel in sink is /ɪ/."
+    },
+    {
+      "id": "pronunciation-m-milk",
+      "kind": "pronunciation",
+      "content": "milk /mɪlk/",
+      "meaning": "The letter m represents /m/ at the start of milk."
+    }
+  ],
   "lessons": [
     {
       "id": "room-cup",
       "sceneID": "my-room",
       "sceneTitle": "My Room",
-      "title": "Find the cup",
-      "goal": "Find an object, tell where it is, and follow one short direction.",
+      "title": "Around the room",
+      "goal": "Recognize an object, talk about its place, and follow a short direction.",
       "items": [
         {
           "id": "room-cup-visual",
           "kind": "visual",
           "english": "cup",
-          "prompt": "Look at the desk. Which object is on top?",
+          "prompt": "Look at the picture. What do you notice on the desk?",
           "helpZH": "看桌面：有把手、可以喝水的是什么？",
           "imageID": "picture-my-room",
           "audioID": "say-cup",
@@ -42,13 +212,20 @@
             "cup",
             "shoe"
           ],
-          "answer": "cup"
+          "answer": "cup",
+          "mode": "discover",
+          "knowledgeIds": [
+            "word-cup"
+          ],
+          "dimensions": [
+            "visualComprehension"
+          ]
         },
         {
           "id": "room-cup-listening",
           "kind": "listening",
           "english": "The cup is on the desk.",
-          "prompt": "Listen without looking. Where is the cup?",
+          "prompt": "Listen to the short recording. Where is the object?",
           "helpZH": "听杯子的位置：在桌上、桌下，还是床上？",
           "audioID": "say-the-cup-is-on-the-desk",
           "options": [
@@ -56,52 +233,126 @@
             "On the bed.",
             "On the desk."
           ],
-          "answer": "On the desk."
+          "answer": "On the desk.",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-cup",
+            "phrase-on-the-desk"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "chunkComprehension"
+          ],
+          "requiresPlayback": true
         },
         {
           "id": "room-cup-speaking",
           "kind": "speaking",
           "english": "I see a cup.",
-          "prompt": "Point to the picture. Say what you see.",
+          "prompt": "Listen to the model. Say it once with the same rhythm.",
           "helpZH": "指着杯子说：“我看见一个杯子。”",
           "imageID": "picture-my-room",
-          "audioID": "say-i-see-a-cup"
+          "audioID": "say-i-see-a-cup",
+          "mode": "imitate",
+          "knowledgeIds": [
+            "word-cup",
+            "pattern-i-see"
+          ],
+          "dimensions": [
+            "speaking",
+            "pronunciationClarity"
+          ]
         },
         {
           "id": "room-cup-phonics",
           "kind": "phonics",
           "english": "cup",
-          "prompt": "In cup, the letter u spells the short sound /ʌ/. Say the whole word slowly.",
-          "helpZH": "cup 中的 u 是短元音 /ʌ/；把三个音连起来，不念字母名。",
+          "prompt": "Listen for the middle sound in the word. Which letter spells that sound here?",
+          "helpZH": "想一想这个词写出来的样子，留意中间的元音字母。",
           "imageID": "picture-my-room",
-          "audioID": "say-cup"
+          "audioID": "say-cup",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-cup",
+            "pronunciation-short-u-cup"
+          ],
+          "dimensions": [
+            "phonics"
+          ],
+          "options": [
+            "a",
+            "i",
+            "u"
+          ],
+          "answer": "u",
+          "requiresPlayback": true
         },
         {
           "id": "room-cup-ipa",
           "kind": "ipa",
           "english": "cup",
-          "prompt": "In US English, cup is /kʌp/. Listen for the vowel in the middle.",
-          "helpZH": "美式 cup /kʌp/：中间是 /ʌ/。听完整单词，再试着说。",
+          "prompt": "Listen to the middle sound again. Which symbol matches the sound you hear?",
+          "helpZH": "先听中间的声音，再比较三个音标；不必死记符号。",
           "imageID": "picture-my-room",
-          "audioID": "say-cup"
+          "audioID": "say-cup",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-cup",
+            "pronunciation-short-u-cup"
+          ],
+          "dimensions": [
+            "ipaRecognition",
+            "soundDiscrimination"
+          ],
+          "options": [
+            "/ɪ/",
+            "/ʌ/",
+            "/æ/"
+          ],
+          "answer": "/ʌ/",
+          "requiresPlayback": true
         },
         {
           "id": "room-cup-pattern",
           "kind": "pattern",
           "english": "I see a cup on the desk.",
-          "prompt": "Look around you. Start with “I see” and say what you actually see.",
-          "helpZH": "先说 I see，再说你真的看见的东西；on the desk 表示在桌面上。",
+          "prompt": "Look at the picture. Without a model, say what you can see and where it is.",
+          "helpZH": "先说你看到了什么，再说它在哪里；不用逐字翻译。",
           "imageID": "picture-my-room",
-          "audioID": "say-i-see-a-cup-on-the-desk"
+          "audioID": "say-i-see-a-cup-on-the-desk",
+          "mode": "recall",
+          "knowledgeIds": [
+            "word-cup",
+            "phrase-on-the-desk",
+            "pattern-i-see"
+          ],
+          "dimensions": [
+            "speaking"
+          ]
         },
         {
           "id": "room-cup-scene",
           "kind": "scene",
           "english": "Put the cup on the desk.",
-          "prompt": "Pretend you have a cup. Listen and do the action.",
-          "helpZH": "假装手里有个杯子，听到指令后把杯子放到桌面上。",
-          "imageID": "picture-my-room",
-          "audioID": "say-put-the-cup-on-the-desk"
+          "prompt": "Listen to one instruction. Where should you put the object?",
+          "helpZH": "听懂动作之后，再留意句子最后说的地点。",
+          "audioID": "say-put-the-cup-on-the-desk",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-cup",
+            "phrase-on-the-desk"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "sceneUse"
+          ],
+          "options": [
+            "On the chair.",
+            "Under the bed.",
+            "On the desk."
+          ],
+          "answer": "On the desk.",
+          "requiresPlayback": true
         }
       ]
     },
@@ -109,14 +360,14 @@
       "id": "daily-wash",
       "sceneID": "daily-life",
       "sceneTitle": "Daily Life",
-      "title": "After breakfast",
-      "goal": "Name the sink and describe one small part of your morning.",
+      "title": "A morning routine",
+      "goal": "Name part of a kitchen and describe one small part of a morning routine.",
       "items": [
         {
           "id": "daily-wash-visual",
           "kind": "visual",
           "english": "sink",
-          "prompt": "Which part of the kitchen is under the faucet?",
+          "prompt": "Find the area just below the faucet. What is it?",
           "helpZH": "看水龙头正下方洗东西的地方。",
           "imageID": "picture-daily-life",
           "audioID": "say-sink",
@@ -125,13 +376,20 @@
             "shelf",
             "sink"
           ],
-          "answer": "sink"
+          "answer": "sink",
+          "mode": "discover",
+          "knowledgeIds": [
+            "word-sink"
+          ],
+          "dimensions": [
+            "visualComprehension"
+          ]
         },
         {
           "id": "daily-wash-listening",
           "kind": "listening",
           "english": "I wash my cup after breakfast.",
-          "prompt": "Listen. When do I wash my cup?",
+          "prompt": "Listen to the routine. When does this happen?",
           "helpZH": "注意 after 后面的那一餐。",
           "audioID": "say-i-wash-my-cup-after-breakfast",
           "options": [
@@ -139,52 +397,124 @@
             "After lunch.",
             "After dinner."
           ],
-          "answer": "After breakfast."
+          "answer": "After breakfast.",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-cup",
+            "phrase-after-breakfast",
+            "pattern-i-action"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "chunkComprehension"
+          ],
+          "requiresPlayback": true
         },
         {
           "id": "daily-wash-speaking",
           "kind": "speaking",
           "english": "I wash my cup.",
-          "prompt": "Mime washing the cup. Say what you do.",
+          "prompt": "Listen to the model, then say it at your own pace.",
           "helpZH": "一边做洗杯子的动作，一边说“我洗我的杯子”。",
           "imageID": "picture-daily-life",
-          "audioID": "say-i-wash-my-cup"
+          "audioID": "say-i-wash-my-cup",
+          "mode": "imitate",
+          "knowledgeIds": [
+            "word-cup",
+            "pattern-i-action"
+          ],
+          "dimensions": [
+            "speaking",
+            "pronunciationClarity"
+          ]
         },
         {
           "id": "daily-wash-phonics",
           "kind": "phonics",
           "english": "sink",
-          "prompt": "In sink, s spells /s/. Start with that soft hiss, then say the whole word.",
-          "helpZH": "sink 开头的 s 表示 /s/，像轻轻的嘶声，然后连成整个单词。",
+          "prompt": "Listen to the first sound. Which letter normally makes this sound in this word?",
+          "helpZH": "只听这个词的开头，留意像轻轻漏气一样的声音。",
           "imageID": "picture-daily-life",
-          "audioID": "say-sink"
+          "audioID": "say-sink",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-sink",
+            "pronunciation-s-sink"
+          ],
+          "dimensions": [
+            "phonics"
+          ],
+          "options": [
+            "s",
+            "t",
+            "m"
+          ],
+          "answer": "s",
+          "requiresPlayback": true
         },
         {
           "id": "daily-wash-ipa",
           "kind": "ipa",
           "english": "sink",
-          "prompt": "Sink is /sɪŋk/. Listen for the short /ɪ/ in the middle.",
-          "helpZH": "美式 sink /sɪŋk/，中间的 /ɪ/ 短而松。",
+          "prompt": "Listen for the middle sound. Which symbol represents the vowel in this word?",
+          "helpZH": "只比较中间的元音，别把前后的辅音也算进去。",
           "imageID": "picture-daily-life",
-          "audioID": "say-sink"
+          "audioID": "say-sink",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-sink",
+            "pronunciation-short-i-sink"
+          ],
+          "dimensions": [
+            "ipaRecognition",
+            "soundDiscrimination"
+          ],
+          "requiresPlayback": true,
+          "options": [
+            "/i/",
+            "/ɪ/",
+            "/ʌ/"
+          ],
+          "answer": "/ɪ/"
         },
         {
           "id": "daily-wash-pattern",
           "kind": "pattern",
           "english": "I wash my cup after breakfast.",
-          "prompt": "Use “after breakfast” to talk about one thing you do in the morning.",
-          "helpZH": "用 after breakfast 说说早餐后做什么；可以说 wash my cup。",
+          "prompt": "Think about your morning. Tell a friend one thing you do after your first meal.",
+          "helpZH": "说一件你早餐以后确实会做的事，不一定要照着示例说。",
           "imageID": "picture-daily-life",
-          "audioID": "say-i-wash-my-cup-after-breakfast"
+          "audioID": "say-i-wash-my-cup-after-breakfast",
+          "mode": "apply",
+          "knowledgeIds": [
+            "word-cup",
+            "phrase-after-breakfast",
+            "pattern-i-action"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         },
         {
           "id": "daily-wash-scene",
           "kind": "scene",
           "english": "My cup is in the sink.",
-          "prompt": "Your friend is looking for the cup. Tell them where it is.",
-          "helpZH": "朋友正在找杯子，用 in the sink 告诉对方它在哪里。",
+          "prompt": "A friend cannot find their cup in a shared kitchen. Look at the picture and tell them where it is.",
+          "helpZH": "把自己想成在给朋友指路，说清楚东西的位置。",
           "imageID": "picture-daily-life",
-          "audioID": "say-my-cup-is-in-the-sink"
+          "audioID": "say-my-cup-is-in-the-sink",
+          "mode": "transfer",
+          "knowledgeIds": [
+            "word-cup",
+            "word-sink",
+            "phrase-in-the-sink",
+            "scene-locate-object"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         }
       ]
     },
@@ -192,14 +522,14 @@
       "id": "action-lift",
       "sceneID": "actions",
       "sceneTitle": "Actions",
-      "title": "Pick it up",
-      "goal": "Follow a movement cue and give someone a short instruction.",
+      "title": "Small movements",
+      "goal": "Follow a movement cue and talk about an action.",
       "items": [
         {
           "id": "action-lift-visual",
           "kind": "visual",
           "english": "lift",
-          "prompt": "Follow the arrow. Which action does it show?",
+          "prompt": "Look at the cup and the arrow. What action does the arrow show?",
           "helpZH": "看箭头：杯子向上移动。",
           "imageID": "picture-actions",
           "audioID": "say-lift",
@@ -208,13 +538,20 @@
             "stir",
             "pour"
           ],
-          "answer": "lift"
+          "answer": "lift",
+          "mode": "discover",
+          "knowledgeIds": [
+            "word-lift"
+          ],
+          "dimensions": [
+            "visualComprehension"
+          ]
         },
         {
           "id": "action-lift-listening",
           "kind": "listening",
           "english": "Lift the cup.",
-          "prompt": "Listen. What should you do?",
+          "prompt": "Listen to the instruction. What should you do?",
           "helpZH": "lift 表示向上拿起。",
           "audioID": "say-lift-the-cup",
           "options": [
@@ -222,52 +559,130 @@
             "Pick it up.",
             "Turn it over."
           ],
-          "answer": "Pick it up."
+          "answer": "Pick it up.",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-lift",
+            "word-cup",
+            "phrase-pick-it-up"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "sceneUse"
+          ],
+          "requiresPlayback": true
         },
         {
           "id": "action-lift-speaking",
           "kind": "speaking",
           "english": "I can lift the cup.",
-          "prompt": "Show the action with your hand and tell a partner what you can do.",
+          "prompt": "Listen, then copy the model. You can move your hand as you speak.",
           "helpZH": "用手做动作，说“我能拿起这个杯子”。",
           "imageID": "picture-actions",
-          "audioID": "say-i-can-lift-the-cup"
+          "audioID": "say-i-can-lift-the-cup",
+          "mode": "imitate",
+          "knowledgeIds": [
+            "word-lift",
+            "word-cup",
+            "pattern-i-can"
+          ],
+          "dimensions": [
+            "speaking",
+            "pronunciationClarity"
+          ]
         },
         {
           "id": "action-lift-phonics",
           "kind": "phonics",
           "english": "lift",
-          "prompt": "In lift, i spells the short vowel /ɪ/. Blend l, i, f, t into one word.",
-          "helpZH": "lift 中的 i 是短元音 /ɪ/，把四个音连起来。",
+          "prompt": "Listen to the middle sound. Which letter spells it in this word?",
+          "helpZH": "关注中间的元音，而不是开头或结尾。",
           "imageID": "picture-actions",
-          "audioID": "say-lift"
+          "audioID": "say-lift",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-lift",
+            "pronunciation-short-i-lift"
+          ],
+          "dimensions": [
+            "phonics"
+          ],
+          "options": [
+            "e",
+            "i",
+            "o"
+          ],
+          "answer": "i",
+          "requiresPlayback": true
         },
         {
           "id": "action-lift-ipa",
           "kind": "ipa",
           "english": "lift",
-          "prompt": "Lift is /lɪft/. Keep the /f/ and /t/ together at the end.",
-          "helpZH": "美式 lift /lɪft/，最后 /f/、/t/ 之间不要加元音。",
+          "prompt": "Listen once more. Which symbol represents the short vowel you hear?",
+          "helpZH": "比较三个音标所代表的声音，挑出和录音匹配的一个。",
           "imageID": "picture-actions",
-          "audioID": "say-lift"
+          "audioID": "say-lift",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-lift",
+            "pronunciation-short-i-lift"
+          ],
+          "dimensions": [
+            "ipaRecognition",
+            "soundDiscrimination"
+          ],
+          "options": [
+            "/i/",
+            "/ɛ/",
+            "/ɪ/"
+          ],
+          "answer": "/ɪ/",
+          "requiresPlayback": true
         },
         {
           "id": "action-lift-pattern",
           "kind": "pattern",
           "english": "I can lift it.",
-          "prompt": "Try “I can” with an action you can do right now.",
-          "helpZH": "试着用 I can 开头，说一个现在能做的动作。",
+          "prompt": "Look at something near you. Tell somebody what action you can do with it.",
+          "helpZH": "用一句话说清你能做的动作。你可以选择手边的任意物品。",
           "imageID": "picture-actions",
-          "audioID": "say-i-can-lift-it"
+          "audioID": "say-i-can-lift-it",
+          "mode": "apply",
+          "knowledgeIds": [
+            "word-lift",
+            "pattern-i-can"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         },
         {
           "id": "action-lift-scene",
           "kind": "scene",
           "english": "Lift the cup, then set it down.",
-          "prompt": "Imagine a cup on the desk. Listen once and do both actions in order.",
-          "helpZH": "先拿起杯子，再放下，两步按顺序做。",
-          "imageID": "picture-actions",
-          "audioID": "say-lift-the-cup-then-set-it-down"
+          "prompt": "Listen to both movements. Which movement comes first?",
+          "helpZH": "先听完两步，注意哪一步在前。",
+          "audioID": "say-lift-the-cup-then-set-it-down",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-lift",
+            "word-cup",
+            "phrase-pick-it-up",
+            "phrase-set-it-down"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "sceneUse"
+          ],
+          "options": [
+            "Raise it.",
+            "Lower it.",
+            "Turn it over."
+          ],
+          "answer": "Raise it.",
+          "requiresPlayback": true
         }
       ]
     },
@@ -275,14 +690,14 @@
       "id": "food-milk",
       "sceneID": "food-drink",
       "sceneTitle": "Food & Drink",
-      "title": "A drink at breakfast",
+      "title": "Something to drink",
       "goal": "Ask for a drink politely and offer one to a friend.",
       "items": [
         {
           "id": "food-milk-visual",
           "kind": "visual",
           "english": "milk",
-          "prompt": "Look at the glass and the carton. Which drink is it?",
+          "prompt": "Look at the glass and carton. Which drink are they showing?",
           "helpZH": "乳白色饮品从纸盒倒出，通常在早餐时喝。",
           "imageID": "picture-food-drink",
           "audioID": "say-milk",
@@ -291,66 +706,134 @@
             "milk",
             "coffee"
           ],
-          "answer": "milk"
+          "answer": "milk",
+          "mode": "discover",
+          "knowledgeIds": [
+            "word-milk"
+          ],
+          "dimensions": [
+            "visualComprehension"
+          ]
         },
         {
           "id": "food-milk-listening",
           "kind": "listening",
           "english": "Milk, please.",
           "prompt": "Listen to the order. Which drink does the guest want?",
-          "helpZH": "听客人点的是哪一种饮品。",
+          "helpZH": "听顾客点的饮品。dairy 指奶制品。",
           "audioID": "say-milk-please",
           "options": [
             "Coffee.",
-            "Water.",
-            "Milk."
+            "Plain water.",
+            "A dairy drink."
           ],
-          "answer": "Milk."
+          "answer": "A dairy drink.",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-milk",
+            "scene-order-drink"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "sceneUse"
+          ],
+          "requiresPlayback": true
         },
         {
           "id": "food-milk-speaking",
           "kind": "speaking",
           "english": "Milk, please.",
-          "prompt": "Imagine someone offers you a drink. Ask for milk politely.",
+          "prompt": "Listen to this brief order and copy how politely the guest says it.",
           "helpZH": "别人问你想喝什么：礼貌地说 Milk, please。",
           "imageID": "picture-food-drink",
-          "audioID": "say-milk-please"
+          "audioID": "say-milk-please",
+          "mode": "imitate",
+          "knowledgeIds": [
+            "word-milk",
+            "scene-order-drink"
+          ],
+          "dimensions": [
+            "speaking",
+            "pronunciationClarity"
+          ]
         },
         {
           "id": "food-milk-phonics",
           "kind": "phonics",
           "english": "milk",
-          "prompt": "In milk, m spells /m/. Close your lips to begin, then say the whole word.",
-          "helpZH": "milk 开头的 m 表示 /m/，先轻闭双唇，再说整个词。",
+          "prompt": "Come back later. Look at the drink. Say the first sound of its name, then the whole word. Which letter spells that first sound? Check the model when ready.",
+          "helpZH": "先想起饮品的英语名称，说出第一个音，再说出整词。最后检查开头的字母。",
           "imageID": "picture-food-drink",
-          "audioID": "say-milk"
+          "audioID": "say-milk",
+          "mode": "review",
+          "knowledgeIds": [
+            "word-milk",
+            "pronunciation-m-milk"
+          ],
+          "dimensions": [
+            "phonics",
+            "speaking"
+          ]
         },
         {
           "id": "food-milk-ipa",
           "kind": "ipa",
           "english": "milk",
-          "prompt": "Milk is /mɪlk/. Find the same short /ɪ/ you heard in lift.",
-          "helpZH": "美式 milk /mɪlk/，元音和前一课的 lift 一样。",
+          "prompt": "Listen to the middle sound in this word. Which symbol matches it?",
+          "helpZH": "可以回想在动作主题里听过的短元音。",
           "imageID": "picture-food-drink",
-          "audioID": "say-milk"
+          "audioID": "say-milk",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-milk",
+            "pronunciation-short-i-milk"
+          ],
+          "dimensions": [
+            "ipaRecognition",
+            "soundDiscrimination"
+          ],
+          "options": [
+            "/ɪ/",
+            "/ɛ/",
+            "/ɑ/"
+          ],
+          "answer": "/ɪ/",
+          "requiresPlayback": true
         },
         {
           "id": "food-milk-pattern",
           "kind": "pattern",
           "english": "Can I have some milk, please?",
-          "prompt": "Ask for a drink with “Can I have some …, please?” Try water next.",
-          "helpZH": "用 Can I have some …, please? 点饮品；也可以把 milk 换成 water。",
+          "prompt": "You want the drink in the picture. Without a model, make a polite request.",
+          "helpZH": "你想要图里的饮品。可以用一个礼貌的问句开口。",
           "imageID": "picture-food-drink",
-          "audioID": "say-can-i-have-some-milk-please"
+          "audioID": "say-can-i-have-some-milk-please",
+          "mode": "recall",
+          "knowledgeIds": [
+            "word-milk",
+            "pattern-can-i-have"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         },
         {
           "id": "food-milk-scene",
           "kind": "scene",
           "english": "Would you like some milk?",
-          "prompt": "At breakfast, offer a friend a drink. Give them time to answer.",
-          "helpZH": "早餐时问朋友想不想喝牛奶，说完等对方回答。",
+          "prompt": "A friend visits on a hot day. Offer them a drink you really have, then wait for an answer.",
+          "helpZH": "换成你家里有的任意一种饮品，问朋友想不想喝。",
           "imageID": "picture-food-drink",
-          "audioID": "say-would-you-like-some-milk"
+          "audioID": "say-would-you-like-some-milk",
+          "mode": "transfer",
+          "knowledgeIds": [
+            "pattern-would-you-like"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         }
       ]
     },
@@ -358,14 +841,14 @@
       "id": "feeling-rest",
       "sceneID": "feelings",
       "sceneTitle": "Feelings",
-      "title": "Time for a rest",
-      "goal": "Recognize tiredness and ask for a break in everyday English.",
+      "title": "After a long day",
+      "goal": "Recognize how someone feels and say what would help.",
       "items": [
         {
           "id": "feeling-rest-visual",
           "kind": "visual",
           "english": "tired",
-          "prompt": "Look at the yawn and the drooping eyelids. How does the person seem to feel?",
+          "prompt": "Notice the yawn and the eyes. How does the person seem to feel?",
           "helpZH": "图中人物在打哈欠、眼皮下垂，可能有什么感受？",
           "imageID": "picture-feelings",
           "audioID": "say-tired",
@@ -374,66 +857,143 @@
             "angry",
             "tired"
           ],
-          "answer": "tired"
+          "answer": "tired",
+          "mode": "discover",
+          "knowledgeIds": [
+            "word-tired"
+          ],
+          "dimensions": [
+            "visualComprehension"
+          ]
         },
         {
           "id": "feeling-rest-listening",
           "kind": "listening",
           "english": "I need a rest.",
-          "prompt": "Listen. What does the speaker need?",
-          "helpZH": "注意 need 后面说的是饮品还是休息。",
+          "prompt": "Listen to the speaker. What would help them?",
+          "helpZH": "听听对方需要什么。想一想暂停一下用英语可以怎么说。",
           "audioID": "say-i-need-a-rest",
           "options": [
-            "A rest.",
-            "Some milk.",
-            "A cup."
+            "A short break.",
+            "Something to drink.",
+            "A different chair."
           ],
-          "answer": "A rest."
+          "answer": "A short break.",
+          "mode": "understand",
+          "knowledgeIds": [
+            "word-rest",
+            "phrase-a-rest",
+            "pattern-i-need"
+          ],
+          "dimensions": [
+            "listeningComprehension",
+            "chunkComprehension"
+          ],
+          "requiresPlayback": true
         },
         {
           "id": "feeling-rest-speaking",
           "kind": "speaking",
           "english": "I'm tired.",
-          "prompt": "Imagine you have had a long day. Tell a friend how you feel.",
+          "prompt": "Listen to the model, then say it like you have had a long day.",
           "helpZH": "忙了一天，告诉朋友“我累了”。",
           "imageID": "picture-feelings",
-          "audioID": "say-im-tired"
+          "audioID": "say-im-tired",
+          "mode": "imitate",
+          "knowledgeIds": [
+            "word-tired"
+          ],
+          "dimensions": [
+            "speaking",
+            "pronunciationClarity"
+          ]
         },
         {
           "id": "feeling-rest-phonics",
           "kind": "phonics",
           "english": "rest",
-          "prompt": "In rest, e spells the short vowel /ɛ/. Listen and blend the word.",
-          "helpZH": "rest 中的 e 是短元音 /ɛ/，连起来读整个单词。",
+          "prompt": "Listen to the middle sound. Which letter spells it in this word?",
+          "helpZH": "只比较中间的元音，不用拼出整个词。",
           "imageID": "picture-feelings",
-          "audioID": "say-rest"
+          "audioID": "say-rest",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-rest",
+            "pronunciation-short-e-rest"
+          ],
+          "dimensions": [
+            "phonics"
+          ],
+          "options": [
+            "a",
+            "e",
+            "i"
+          ],
+          "answer": "e",
+          "requiresPlayback": true
         },
         {
           "id": "feeling-rest-ipa",
           "kind": "ipa",
           "english": "rest",
-          "prompt": "Rest is /rɛst/. Listen for the vowel and keep the final /st/ together.",
-          "helpZH": "美式 rest /rɛst/，最后 /s/ 和 /t/ 之间不加元音。",
+          "prompt": "Listen again. Which symbol matches the middle sound?",
+          "helpZH": "比较这个元音和前面听过的短元音，不必记术语。",
           "imageID": "picture-feelings",
-          "audioID": "say-rest"
+          "audioID": "say-rest",
+          "mode": "recognize",
+          "knowledgeIds": [
+            "word-rest",
+            "pronunciation-short-e-rest"
+          ],
+          "dimensions": [
+            "ipaRecognition",
+            "soundDiscrimination"
+          ],
+          "options": [
+            "/ʌ/",
+            "/ɪ/",
+            "/ɛ/"
+          ],
+          "answer": "/ɛ/",
+          "requiresPlayback": true
         },
         {
           "id": "feeling-rest-pattern",
           "kind": "pattern",
           "english": "I need a rest.",
-          "prompt": "Use “I need” to tell someone what would help right now.",
-          "helpZH": "用 I need … 表达此刻需要什么；a rest 表示休息一下。",
+          "prompt": "Think about what would help you now. Tell a friend in a short sentence.",
+          "helpZH": "说出此刻真正能帮到你的一件事，不只限于示例。",
           "imageID": "picture-feelings",
-          "audioID": "say-i-need-a-rest"
+          "audioID": "say-i-need-a-rest",
+          "mode": "apply",
+          "knowledgeIds": [
+            "phrase-a-rest",
+            "pattern-i-need"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         },
         {
           "id": "feeling-rest-scene",
           "kind": "scene",
           "english": "I'm tired. I need a rest.",
-          "prompt": "Someone asks how you are after a busy day. Answer in two short sentences.",
-          "helpZH": "别人问你忙了一天感觉怎么样。先说感受，再说需要休息。",
+          "prompt": "You are finishing a long hike with a friend. Say how you feel and what you want to do next.",
+          "helpZH": "把熟悉的表达换到长途徒步结束时：说出感受，再提出需要。",
           "imageID": "picture-feelings",
-          "audioID": "say-im-tired-i-need-a-rest"
+          "audioID": "say-im-tired-i-need-a-rest",
+          "mode": "transfer",
+          "knowledgeIds": [
+            "word-tired",
+            "phrase-a-rest",
+            "pattern-i-need",
+            "scene-explain-tiredness"
+          ],
+          "dimensions": [
+            "speaking",
+            "sceneUse"
+          ]
         }
       ]
     }

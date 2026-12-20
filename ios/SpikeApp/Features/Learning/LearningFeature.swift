@@ -69,6 +69,7 @@ struct LearningFeature: View {
             case .installed: message = "Course installed."
             case .updated: message = "Course updated. Existing progress was kept."
             case .unchanged: message = "This version is already installed."
+            case .repaired: message = "Course files repaired. Existing progress was kept."
             }
             await refresh(message)
         } catch {

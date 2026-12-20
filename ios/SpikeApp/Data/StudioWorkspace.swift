@@ -71,7 +71,14 @@ actor StudioWorkspace {
                 }
             }
         }
-        return Catalog(lessons: try db.courseLessons(), notice: notice)
+        let catalog = try db.courseCatalog()
+        // Cap diagnostic text from imported packs; do not show filenames, paths or SQLite errors.
+        let firstIssues = catalog.issues.prefix(3).map { "\($0.location): \($0.code)." }
+        let more = catalog.issues.count > firstIssues.count ? " Other course packs also need attention." : ""
+        let packNotice = firstIssues.isEmpty ? nil :
+            firstIssues.joined(separator: " ") + more + " Reimport the exact same course release to repair local media."
+        let messages = [notice, packNotice].compactMap { $0 }
+        return Catalog(lessons: catalog.lessons, notice: messages.isEmpty ? nil : messages.joined(separator: " "))
     }
 
     func importLocalCourse(at directory: URL) throws -> CourseImportResult {
@@ -85,6 +92,9 @@ actor StudioWorkspace {
     }
     func completeCourseItem(pack: String, lesson: String, item: String) throws {
         try courseStore().markCourseItemComplete(packID: pack, lessonID: lesson, itemID: item)
+    }
+    func recordCourseFact(_ fact: CourseFact) throws {
+        try courseStore().recordCourseFact(fact)
     }
     func courseMedia(pack: String, id: String) throws -> Data {
         try courseStore().courseAsset(packID: pack, id: id).data

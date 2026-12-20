@@ -31,5 +31,13 @@
   "StudioRepositoryTests/testIndependentHandlesSerializeWrites",
   "StudioRepositoryTests/testMigrationFailureLeavesV1DataAndDDLIntact",
   "StudioRepositoryTests/testPrivateAudioCaptureClaimIsIdempotent",
-  "StudioRepositoryTests/testSyntheticFixturePersistsAndDoesNotMixWithUserData"
+  "StudioRepositoryTests/testSyntheticFixturePersistsAndDoesNotMixWithUserData",
+  "CourseEvidenceTests/testKnowledgeReuseConflictAndAtomicReferences",
+  "CourseEvidenceTests/testAttemptFactsAreIdempotentCausalAndUnscored",
+  "CourseEvidenceTests/testVersionSnapshotsSurviveUpgradeAndRemap",
+  "CourseEvidenceTests/testV3MigrationPreservesRecordedCopyAndHistoricalCompletion",
+  "CoursePackReliabilityTests/testCorruptPackIsolationAndExactVersionRepairKeepProgress",
+  "CoursePackReliabilityTests/testMediaCorruptionFailsLocallyAndRepairLeavesHealthyBlobUntouched",
+  "CoursePackReliabilityTests/testStopOnMissingIntermediateThenAdvanceThroughVersionChain",
+  "ShippedStarterUpgradeTests/testShippedV1ToV2KeepsEveryCompletedActivityWithoutInventingEvidence"
 ]

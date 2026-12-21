@@ -18,16 +18,25 @@ struct P42LabView: View {
     @State var sheet: P42Sheet?
     @State var returnFocus = ""
     @State var chosen: RoomObject = .cup
-    @State var visibleHint = 0
+    var visibleHint: Int { taskOpen ? model.visibleHintLevel : 0 }
     @State var marked: RoomObject?
-    @State var wantsDemo = false
+    struct Scope: Equatable {
+        let practice: UUID
+        let node: P42Node
+    }
+    var scope: Scope { Scope(practice: model.session, node: model.node) }
+    @State var cardScope: Scope?
+    @State var cardPresented = false
+    @State var requestedHint: (scope: Scope, level: Int)?
+    @State var requestedDemo: (scope: Scope, token: UUID)?
+    @State var activeDemo: UUID?
     @State var demo = false
     @State var demoOffset: CGFloat = 0
     @State var sampler: Task<Void, Never>?
     @State var actionEpoch = UUID()
     @State var paused = false
     @State var showingRewards = true
-    @State var goal = P42Goal.three
+    @State var goal = P42Goal.two
     @State var part = 0
     @State var confirmingSkip = false
     var model: P42Snapshot { session.snapshot }
@@ -65,9 +74,9 @@ struct P42LabView: View {
                     })
                 if let failure = session.failure {
                     Text(failure).foregroundStyle(.red).font(.callout)
-                    button("重试保存或读取", "arrow.clockwise", "p42.retrySave") { session.retrySave() }
+                    button("重试保存或读取", "arrow.clockwise", "p42.retrySave") { retryCheckpoint() }
                     button("恢复已保存的位置", "arrow.uturn.backward", "p42.restoreSaved") {
-                        quiet(); session.reloadSaved(); clearVisuals(); restoreHelp()
+                        quiet(); session.reloadSaved(); clearVisuals()
                     }
                 }
                 if model.exploring {
@@ -90,9 +99,18 @@ struct P42LabView: View {
         .sheet(item: $sheet, onDismiss: {
             sound.silence(session); part = 0
             focus = returnFocus
-            if wantsDemo && taskOpen && phase == .active {
-                wantsDemo = false
-                startDemo()
+            if let hint = requestedHint {
+                requestedHint = nil
+                if hint.scope == scope && taskOpen && phase == .active && session.failure == nil {
+                    _ = session.recordHintPresented(hint.level)
+                }
+            }
+            guard let request = requestedDemo else { return }
+            requestedDemo = nil
+            if request.scope == scope && taskOpen && phase == .active && session.failure == nil {
+                startDemo(request.token)
+            } else {
+                session.cancelDemonstration()
             }
         }) { item in
             NavigationStack { sheetContents(item) }
@@ -103,20 +121,19 @@ struct P42LabView: View {
             Button("跳过") { quiet(); session.skip(); clearVisuals() }
             Button("继续练习", role: .cancel) {}
         } message: { Text("保留已发生的操作，不发完成奖励。") }
-        .onAppear { restoreHelp() }
         .onDisappear { quiet() }
         .onChange(of: phase) { _, next in
-            if next != .active { quiet() }
+            if next != .active { quiet(reason: .sceneInactive) }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
             if (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue == AVAudioSession.InterruptionType.began.rawValue {
-                quiet()
+                quiet(reason: .systemInterruption)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { note in
             guard let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue else { return }
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue ||
-                reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue { quiet() }
+                reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue { quiet(reason: .routeChange) }
         }
     }
 
@@ -128,7 +145,7 @@ struct P42LabView: View {
                 .frame(maxWidth: .infinity, alignment: .leading).background(P41LandingColors.mist, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityIdentifier("p42.caption")
             button("收起本题提示", "eye.slash", "p42.hideHint") {
-                session.hideHint(); if session.failure == nil { visibleHint = 0 }
+                session.hideHint()
             }
         }
         if paused {
@@ -159,8 +176,8 @@ struct P42LabView: View {
             }
         }
     }
-    var replay: some View { button("再听一次", "arrow.clockwise", "p42.replay") { playPrompt(replay: true) } }
-    var slow: some View { button("慢一点", "tortoise", "p42.slow") { playPrompt(slow: true) } }
+    var replay: some View { button("再听一次", "arrow.clockwise", "p42.replay") { playPrompt(trigger: .userReplay) } }
+    var slow: some View { button("慢一点", "tortoise", "p42.slow") { playPrompt(slow: true, trigger: .slowControl) } }
     var audioLabel: String {
         switch sound.status {
         case "playing": "正在播放"
@@ -190,36 +207,40 @@ struct P42LabView: View {
         .accessibilityIdentifier(id).accessibilityFocused($focus, equals: id)
     }
 
-    func restoreHelp() {
-        // Restore only an explicitly displayed help panel for this very task/run.
-        // A target word visited during exploration is not a request for subtitles.
-        guard taskOpen else { visibleHint = 0; return }
-        visibleHint = model.events.reversed().compactMap { e -> Int? in
-            guard e.session == model.session, e.node == model.node else { return nil }
-            if case .hideHint = e.operation { return 0 }
-            if case .hint(let h) = e.operation { return h == 7 ? 0 : h }
-            return nil
-        }.first ?? 0
+    func clearVisuals() {
+        marked = nil; paused = false; demo = false; demoOffset = 0; part = 0; cardScope = nil; cardPresented = false
     }
-    func clearVisuals() { visibleHint = 0; marked = nil; paused = false; demo = false; demoOffset = 0 }
-    func quiet() {
-        actionEpoch = UUID(); wantsDemo = false; sampler?.cancel(); sampler = nil; demo = false; demoOffset = 0; marked = nil
-        sound.silence(session)
+    func retryCheckpoint() {
+        let previous = scope
+        quiet()
+        session.retrySave()
+        // A retried write can advance the question. Presentation is always
+        // derived from the saved scope, never reused from the failed view.
+        if previous != scope { clearVisuals() }
     }
-    func playPrompt(slow: Bool = false, replay: Bool = false) {
+    func quiet(reason: P42InterruptionReason = .userAction) {
+        actionEpoch = UUID()
+        if requestedDemo != nil || activeDemo != nil { session.cancelDemonstration() }
+        requestedDemo = nil; activeDemo = nil; requestedHint = nil
+        sampler?.cancel(); sampler = nil; demo = false; demoOffset = 0; marked = nil
+        sound.silence(session, reason: reason)
+    }
+    func playPrompt(slow: Bool = false, trigger: P42PlaybackTrigger = .primary) {
         guard taskOpen, !paused, session.failure == nil else { return }
-        quiet(); sound.prompt(model.node.request, in: session, slow: slow, replay: replay)
+        quiet(reason: .replacement)
+        guard session.failure == nil else { return }
+        sound.prompt(model.node.request, in: session, slow: slow, trigger: trigger)
     }
     func toggleExplore() {
         guard session.failure == nil else { return }
-        quiet(); session.setExploring(!model.exploring); clearVisuals(); restoreHelp()
+        quiet(); session.setExploring(!model.exploring); clearVisuals()
     }
     func open(_ item: P42Sheet, from: String) { quiet(); returnFocus = from; sheet = item }
     func showWord(_ o: RoomObject) {
         guard session.failure == nil else { return }
         quiet(); session.inspect(o)
         guard session.failure == nil else { return }
-        chosen = o; sheet = .card
+        chosen = o; cardScope = scope; cardPresented = false; sheet = .card
     }
     func interact(_ o: RoomObject) {
         guard session.failure == nil, !demo, !paused else { return }
@@ -236,7 +257,7 @@ struct P42LabView: View {
         feedback(prior, object: target)
     }
     func feedback(_ prior: P42Snapshot, object: RoomObject?) {
-        guard session.failure == nil else { return }
+        guard session.failure == nil else { quiet(); return }
         if model.node != prior.node {
             quiet(); clearVisuals()
             let confirmation = prior.node == .findBook ? "Yes! That's the book." : "The book is on the desk."
@@ -246,30 +267,41 @@ struct P42LabView: View {
             let spatial = prior.node == .placeBook && (prior.selection == .book || model.events.last.map { if case .dropped = $0.operation { return true }; return false } == true)
             marked = spatial ? nil : object
             let line = spatial ? "On the desk." : "That's a " + object.rawValue + "."
-            let scope = actionEpoch, node = model.node
-            sound.preview(line, in: session) {
-                guard self.actionEpoch == scope, self.model.node == node, self.taskOpen, self.phase == .active else { return }
-                self.playPrompt(replay: true)
-            }
+            let epoch = actionEpoch, context = scope
+            sound.preview(line, in: session, onStart: {
+                !spatial || self.session.recordPositionFeedbackPresented()
+            }, then: {
+                guard self.actionEpoch == epoch, self.scope == context, self.taskOpen, self.phase == .active else { return }
+                self.playPrompt(trigger: .systemFeedback)
+            })
         }
     }
     func showHint(_ level: Int) {
         quiet()
-        if level == 7 { session.demonstrate() } else { session.setHint(level) }
-        guard session.failure == nil else { return }
-        visibleHint = level; wantsDemo = level == 7; sheet = nil
+        if level == 7 {
+            guard let token = session.requestDemonstration() else { return }
+            requestedDemo = (scope, token)
+        } else {
+            session.requestHint(level)
+            guard session.failure == nil else { return }
+            requestedHint = (scope, level)
+        }
+        sheet = nil
     }
-    func startDemo() {
+    func startDemo(_ token: UUID) {
+        guard session.demonstrationPresented(token) else { return }
+        activeDemo = token
+        let context = scope
         demo = true
         let place = model.node == .placeBook
         marked = .book
         // An explicit demonstration can speak the target, but it is never a scored prompt.
-        sound.preview(place ? "The book is on the desk." : "A book.", in: session) {
-            if UIAccessibility.isVoiceOverRunning {
+        sound.preview(place ? "The book is on the desk." : "A book.", in: session, then: {
+            if self.activeDemo == token, self.scope == context, UIAccessibility.isVoiceOverRunning {
                 UIAccessibility.post(notification: .announcement, argument: place
                     ? "示范：书从椅子移到桌面，然后归位。请你自己试。" : "示范：椅子上的蓝书。现在请你自己试。")
             }
-        }
+        })
         sampler = Task { @MainActor in
             if place {
                 let frames = reduceMotion ? 1 : 15
@@ -280,7 +312,9 @@ struct P42LabView: View {
                 }
             }
             try? await Task.sleep(nanoseconds: 1_400_000_000)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, self.activeDemo == token, self.scope == context, self.phase == .active else { return }
+            session.demonstrationCompleted(token)
+            activeDemo = nil
             demoOffset = 0; marked = nil; demo = false
         }
     }

@@ -19,7 +19,17 @@ extension P42LabView {
                     ForEach(RoomObject.allCases) { object in
                         button(wordName(object), "text.bubble", "p42.choose." + object.rawValue) { showWord(object) }
                     }
-                case .card: wordCard
+                case .card:
+                    Group {
+                        if cardPresented && cardScope == scope {
+                            wordCard
+                        } else {
+                            Text(session.failure ?? "正在打开单词学习卡。").font(.callout)
+                        }
+                    }.onAppear {
+                        guard cardScope == scope, !cardPresented else { return }
+                        cardPresented = session.recordWordPresented(chosen)
+                    }
                 case .ledger: ledger
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
@@ -47,7 +57,8 @@ extension P42LabView {
             Text("默认不显示题干。精听不替代本题的完整播放，也不会自动提交答案。").font(.callout)
             if part == 0 {
                 button("打开本题精听内容", "text.quote", "p42.panel.reveal") {
-                    session.setHint(5); if session.failure == nil { part = 1; visibleHint = 5 }
+                    session.requestHint(5)
+                    if session.failure == nil, session.recordHintPresented(5) { part = 1 }
                 }
             } else {
                 let split = model.node == .placeBook
@@ -105,7 +116,7 @@ extension P42LabView {
                     .accessibilityIdentifier("p42.summary")
                 Text("练习等级 Lv.\(summary.practiceLevel) · 今日 +\(summary.dayXP) XP").font(.subheadline)
                 Picker("每日目标", selection: $goal) {
-                    Text("关闭").tag(P42Goal.off); Text("1 项").tag(P42Goal.one); Text("3 项").tag(P42Goal.three)
+                    Text("关闭").tag(P42Goal.off); Text("1 项").tag(P42Goal.one); Text("2 项").tag(P42Goal.two)
                 }.pickerStyle(.segmented)
                 if goal != .off {
                     Text(summary.goalMet ? "今天的练习目标已完成。" : "今天已完成 \(summary.dayNodeCount) / \(goal.rawValue) 项。此原型仅有两个不同任务。")
@@ -128,6 +139,7 @@ extension P42LabView {
         case .assisted: "使用帮助后完成"
         case .afterDemo: "看过示范后亲手完成"
         case .visualOnly: "通过文字或演示练习，未取得完整听音证据"
+        case .evidenceUnknown: "已完成操作；旧记录未注明过程"
         case nil: "已跳过，不计完成"
         }
     }

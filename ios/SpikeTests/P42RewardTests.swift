@@ -2,7 +2,8 @@ import Foundation
 import XCTest
 @testable import EnglishStudioSpike
 
-// Synthetic inputs, deterministic dates; no SQLite, defaults, recording or file access.
+// Synthetic inputs, deterministic dates, and a unique test-only preferences suite.
+// Never accesses the production defaults domain, SQLite, or personal recordings.
 final class P42RewardTests: XCTestCase {
     private typealias Fact = P42Rewards.Fact
     private let firstInstant = Date(timeIntervalSince1970: 1_797_872_400) // 2026-12-21 17:00 UTC
@@ -112,8 +113,15 @@ final class P42RewardTests: XCTestCase {
         let view = P42Rewards.summary(results: [s04, s05, end], day: firstDay)
         XCTAssertEqual(view.dayNodeCount, 2)
         XCTAssertEqual(view.dayXP, 10)
-        XCTAssertFalse(view.goalMet)
+        XCTAssertTrue(view.goalMet)
+        XCTAssertEqual(view.goal, .two)
         XCTAssertEqual(view.badges, [.deskSetup])
+        let restored = P42Rewards.summary(results: [s04, s05, end], day: firstDay,
+                                          sessionResultIDs: [s04.id, s05.id, end.id])
+        XCTAssertEqual(restored.sessionXP, 10)
+        XCTAssertEqual(restored.totalXP, 10)
+        XCTAssertEqual(restored.badges, [.deskSetup])
+        XCTAssertTrue(restored.sessionNewBadges.isEmpty) // legacy results have no R2 evidence
         var days = (0..<9).map { fact($0, .findBook, .userCompleted(.afterRetry), dayOffset: $0) }
         XCTAssertEqual(P42Rewards.project(days, profile: profile, day: firstDay).practiceLevel, 1)
         days.append(fact(9, .findBook, .userCompleted(.afterRetry), dayOffset: 9))
@@ -121,5 +129,190 @@ final class P42RewardTests: XCTestCase {
         XCTAssertEqual(level.practiceLevel, 2)
         XCTAssertEqual(level.totalXP, 50)
         XCTAssertFalse(level.badges.contains(.firstFind))
+    }
+
+    func testSameDayRoundsDoNotRepeatXPOrNewBadges() {
+        let one = fact(1, .findBook, .userCompleted(.independentFirst))
+        let two = fact(2, .placeBook, .userCompleted(.afterDemo))
+        let skipped = fact(3, .findBook, .skipped)
+        let three = fact(4, .findBook, .userCompleted(.assisted))
+        let demo = fact(5, .placeBook, .automaticDemo)
+        let four = fact(6, .placeBook, .userCompleted(.visualOnly))
+        let first = P42Rewards.project([one, two], profile: profile, day: firstDay,
+                                       sessionResultIDs: [one.id, two.id])
+        XCTAssertEqual(first.sessionXP, 10)
+        XCTAssertEqual(first.dayXP, 10)
+        XCTAssertEqual(first.totalXP, 10)
+        XCTAssertEqual(first.sessionNewBadges, [.firstFind, .deskSetup])
+        XCTAssertTrue(first.goalMet)
+
+        let second = P42Rewards.project([one, two, skipped, three, demo, four, four],
+                                        profile: profile, day: firstDay,
+                                        sessionResultIDs: [skipped.id, three.id, demo.id, four.id])
+        XCTAssertEqual(second.sessionXP, 0)
+        XCTAssertEqual(second.dayXP, 10)
+        XCTAssertEqual(second.totalXP, 10)
+        XCTAssertTrue(second.sessionNewBadges.isEmpty)
+        XCTAssertEqual(second.badges, first.badges)
+        XCTAssertEqual(second.validCompletions, 4)
+    }
+
+    func testRoundSpanningDaysDoesNotRewriteFrozenHistory() {
+        let prior = fact(1, .findBook, .userCompleted(.assisted))
+        let start = fact(2, .findBook, .userCompleted(.independentFirst), dayOffset: 1)
+        let finish = fact(3, .placeBook, .userCompleted(.afterDemo), dayOffset: 6)
+        let inputs = [prior, start, finish, finish] // retry after the last commit
+        let summary = P42Rewards.project(inputs, profile: profile, day: finish.learningDay,
+                                         sessionResultIDs: [start.id, finish.id])
+        XCTAssertEqual(summary.sessionXP, 10)
+        XCTAssertEqual(summary.dayXP, 5)
+        XCTAssertEqual(summary.totalXP, 15)
+        XCTAssertEqual(summary.sessionNewBadges, [.firstFind, .deskSetup, .threeDays])
+        XCTAssertEqual(summary.validCompletions, 3)
+        XCTAssertFalse(summary.goalMet)
+
+        let westDay = P42Rewards.localDay(at: finish.occurredAt, timeZone: la)
+        XCTAssertNotEqual(westDay, finish.learningDay)
+        let restored = P42Rewards.project(inputs, profile: profile, day: westDay,
+                                          sessionResultIDs: [start.id, finish.id])
+        XCTAssertEqual(restored.sessionXP, summary.sessionXP)
+        XCTAssertEqual(restored.totalXP, summary.totalXP)
+        XCTAssertEqual(restored.sessionNewBadges, summary.sessionNewBadges)
+        XCTAssertEqual(restored.dayXP, 0)
+    }
+
+    func testLaterIndependentRoundCanUnlockBadgeWithoutRepeatXP() {
+        let assisted = fact(1, .findBook, .userCompleted(.assisted))
+        let independent = fact(2, .findBook, .userCompleted(.independentFirst))
+        let later = P42Rewards.project([assisted, independent], profile: profile, day: firstDay,
+                                       sessionResultIDs: [independent.id])
+        XCTAssertEqual(later.sessionXP, 0)
+        XCTAssertEqual(later.dayXP, 5)
+        XCTAssertEqual(later.totalXP, 5)
+        XCTAssertEqual(later.sessionNewBadges, [.firstFind])
+
+        var historic = independent
+        historic.canReportNewBadge = false
+        let historical = P42Rewards.project([assisted, historic], profile: profile, day: firstDay,
+                                             sessionResultIDs: [historic.id])
+        XCTAssertEqual(historical.badges, [.firstFind])
+        XCTAssertTrue(historical.sessionNewBadges.isEmpty)
+    }
+
+    func testUnknownLegacyRoundCountsPersonalCompletionWithoutUnlockingBadges() {
+        let first = fact(1, .findBook, .userCompleted(.assisted))
+        let second = fact(2, .findBook, .userCompleted(.afterRetry), dayOffset: 1)
+        let unknown = fact(3, .placeBook, .userCompleted(.evidenceUnknown), dayOffset: 3)
+        let prior = [first, second, unknown]
+        let restored = P42Rewards.project(prior, profile: profile, day: unknown.learningDay,
+                                          sessionResultIDs: [unknown.id])
+        XCTAssertEqual(restored.sessionXP, 5)
+        XCTAssertEqual(restored.totalXP, 15)
+        XCTAssertTrue(restored.badges.isEmpty)
+        XCTAssertTrue(restored.sessionNewBadges.isEmpty)
+
+        let known = fact(4, .placeBook, .userCompleted(.assisted), dayOffset: 3)
+        let later = P42Rewards.project(prior + [known], profile: profile, day: unknown.learningDay,
+                                       sessionResultIDs: [known.id])
+        XCTAssertEqual(later.sessionXP, 0)
+        XCTAssertEqual(later.totalXP, 15)
+        XCTAssertEqual(later.sessionNewBadges, [.deskSetup, .threeDays])
+    }
+
+    @MainActor
+    func testCommittedRewardsSurviveFailedSaveRetryAndReopenWithoutRepeating() throws {
+        enum InjectedWriteFailure: Error { case once }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("p42-rewards-fixture.json")
+        let date = firstInstant
+        let zone = shanghai
+        var failNext = false
+        let fixture = P42Sandbox(file: file, beforeWrite: {
+            if failNext {
+                failNext = false
+                throw InjectedWriteFailure.once
+            }
+        })
+        let session = P42Session(store: fixture, now: { date }, zone: { zone })
+
+        @MainActor func hear(_ target: P42Session) throws {
+            let token = try XCTUnwrap(target.playbackBegan())
+            XCTAssertTrue(target.playbackStarted(token, source: "bundled", rate: 1))
+            target.playbackFinished(token)
+        }
+        @MainActor func rewards(_ target: P42Session) -> P42Rewards.Summary {
+            let snapshot = target.snapshot
+            let ids = Set(snapshot.events.lazy.filter { $0.session == snapshot.session }.map(\.id))
+            return P42Rewards.summary(results: snapshot.results, day: firstDay, sessionResultIDs: ids)
+        }
+
+        try hear(session)
+        session.tap(.book)
+        try hear(session)
+        failNext = true
+        session.drop(.book, on: .desk)
+        XCTAssertNotNil(session.failure)
+        XCTAssertEqual(rewards(session).totalXP, 5)
+        XCTAssertEqual(rewards(session).sessionNewBadges, [.firstFind])
+
+        session.retrySave()
+        XCTAssertNil(session.failure)
+        let committed = rewards(session)
+        XCTAssertEqual(committed.sessionXP, 10)
+        XCTAssertEqual(committed.dayXP, 10)
+        XCTAssertEqual(committed.totalXP, 10)
+        XCTAssertEqual(committed.sessionNewBadges, [.firstFind, .deskSetup])
+        XCTAssertTrue(committed.goalMet)
+        session.retrySave()
+        XCTAssertEqual(rewards(session), committed)
+
+        let reopened = P42Session(store: P42Sandbox(file: file), now: { date }, zone: { zone })
+        XCTAssertEqual(rewards(reopened), committed)
+        reopened.restartPractice()
+        try hear(reopened)
+        reopened.tap(.book)
+        try hear(reopened)
+        reopened.drop(.book, on: .desk)
+        XCTAssertNil(reopened.failure)
+        let repeated = rewards(reopened)
+        XCTAssertEqual(repeated.validCompletions, 4)
+        XCTAssertEqual(repeated.sessionXP, 0)
+        XCTAssertEqual(repeated.dayXP, 10)
+        XCTAssertEqual(repeated.totalXP, 10)
+        XCTAssertTrue(repeated.sessionNewBadges.isEmpty)
+    }
+
+    func testPrototypePreferencesPersistIndependentlyWithReachableDefaults() throws {
+        let name = "P42RewardTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = P42RewardPreferencesStore(defaults: defaults)
+        XCTAssertEqual(P42Goal.allCases, [.off, .one, .two])
+        XCTAssertEqual(store.load(), P42RewardPreferences(goal: .two, showsRewards: true))
+
+        store.save(P42RewardPreferences(goal: .off, showsRewards: true))
+        let reopened = P42RewardPreferencesStore(defaults: try XCTUnwrap(UserDefaults(suiteName: name)))
+        XCTAssertEqual(reopened.load(), P42RewardPreferences(goal: .off, showsRewards: true))
+
+        var prefs = reopened.load()
+        prefs.showsRewards = false
+        reopened.save(prefs)
+        XCTAssertEqual(store.load(), P42RewardPreferences(goal: .off, showsRewards: false))
+
+        prefs.goal = .one
+        reopened.save(prefs)
+        XCTAssertEqual(store.load(), P42RewardPreferences(goal: .one, showsRewards: false))
+    }
+
+    func testUnrecognizedPrototypePreferenceFallsBackWithoutRewritingOnLoad() throws {
+        let name = "P42RewardTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let old = Data(#"{"goal":3,"showsRewards":false}"#.utf8)
+        defaults.set(old, forKey: P42RewardPreferencesStore.storageKey)
+        XCTAssertEqual(P42RewardPreferencesStore(defaults: defaults).load(), P42RewardPreferences())
+        XCTAssertEqual(defaults.data(forKey: P42RewardPreferencesStore.storageKey), old)
     }
 }

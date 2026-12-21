@@ -12,43 +12,62 @@ final class P42LabVoice: ObservableObject {
     @Published private(set) var status = "idle"
     @Published private(set) var looping = false
 
-    func silence(_ session: P42Session) {
+    func silence(_ session: P42Session, reason: P42InterruptionReason = .userAction) {
         epoch = UUID()
         wait?.cancel(); wait = nil
         looping = false; output.stop()
-        if session.snapshot.pendingAudio != nil { session.interrupt() }
+        if session.snapshot.pendingAudio != nil { session.interrupt(reason: reason) }
         status = "idle"
     }
 
-    func prompt(_ text: String, in session: P42Session, slow: Bool = false, replay: Bool = false) {
+    func prompt(_ text: String, in session: P42Session, slow: Bool = false, trigger: P42PlaybackTrigger = .primary) {
         silence(session)
-        guard let token = session.playbackBegan(slow: slow, replay: replay) else { return }
+        guard let token = session.playbackBegan(slow: slow, trigger: trigger) else { return }
         let live = epoch
         status = "playing"
-        var provenSource = "bundled"
+        var reportedSource: String?
         let source = output.playLine(text, accent: "en-US", clip: P42AudioClips.data(for: text), rate: slow ? CourseVoice.prototypeSlowRate : 1,
-            onFinished: { [weak self, weak session] in
+            onStarted: { [weak self, weak session] source, rate in
                 guard let self, let session, self.epoch == live, session.snapshot.pendingAudio == token else { return }
-                session.playbackFinished(token, source: provenSource)
+                let name = source == .bundled ? "bundled" : "installedVoice"
+                guard session.playbackStarted(token, source: name, rate: Double(rate)) else {
+                    self.silence(session); self.status = "failed"; return
+                }
+                reportedSource = name
+            }, onFinished: { [weak self, weak session] in
+                guard let self, let session, self.epoch == live, session.snapshot.pendingAudio == token else { return }
+                guard let reportedSource else {
+                    session.playbackFailed(token); self.status = "failed"; return
+                }
+                session.playbackFinished(token, source: reportedSource)
                 self.status = session.failure == nil ? "finished" : "failed"
             }, onFailure: { [weak self, weak session] in
-                guard let self, let session, self.epoch == live else { return }
+                guard let self, let session, self.epoch == live, session.snapshot.pendingAudio == token else { return }
                 session.playbackFailed(token); self.status = "failed"
             })
         if source == nil { session.playbackFailed(token); status = "failed" }
-        else if source == .installedVoice { provenSource = "installedVoice" }
     }
 
-    func preview(_ text: String, in session: P42Session, repeating: Bool = false, then: (() -> Void)? = nil) {
+    func preview(_ text: String, in session: P42Session, repeating: Bool = false,
+                 onStart: (() -> Bool)? = nil, then: (() -> Void)? = nil) {
         silence(session)
+        guard session.failure == nil else { return }
         looping = repeating
-        playPreview(text, epoch: epoch, repeating: repeating, then: then)
+        playPreview(text, epoch: epoch, repeating: repeating, onStarted: { [weak self, weak session] in
+            guard let self, let session, let onStart, !onStart() else { return }
+            self.silence(session)
+        }, then: then)
     }
 
-    private func playPreview(_ text: String, epoch live: UUID, repeating: Bool, then: (() -> Void)?) {
+    private func playPreview(_ text: String, epoch live: UUID, repeating: Bool,
+                             onStarted: (() -> Void)? = nil, then: (() -> Void)?) {
         guard live == epoch else { return }
         status = "playing"
-        let source = output.playLine(text, accent: "en-US", clip: P42AudioClips.data(for: text), onFinished: { [weak self] in
+        let source = output.playLine(text, accent: "en-US", clip: P42AudioClips.data(for: text),
+            onStarted: { [weak self] _, _ in
+                guard let self, live == self.epoch else { return }
+                onStarted?()
+            }, onFinished: { [weak self] in
             guard let self, live == self.epoch else { return }
             self.status = "idle"
             if repeating {

@@ -12,6 +12,7 @@ final class P42Session: ObservableObject {
     private let now: () -> Date
     private let zone: () -> TimeZone
     private var liveAudio: UUID?
+    private var liveDemo: UUID?
     private var pending: (P42Snapshot, P42Snapshot, P42Receipt, String)?
     private var readBlocked = false
 
@@ -29,66 +30,152 @@ final class P42Session: ObservableObject {
             failure = "无法读取原型记录；未覆盖原文件。可重新读取。"
         }
         // A cold process cannot finish its predecessor's playback.
-        if let interrupted = snapshot.pendingAudio { submit(.interrupted(interrupted)) }
+        if let interrupted = snapshot.pendingAudio { submit(.audioInterrupted(interrupted, reason: .restoreOrphan)) }
     }
 
-    func playbackBegan(slow: Bool = false, replay: Bool = false) -> UUID? {
+    func playbackBegan(slow: Bool = false, replay: Bool = false,
+                       trigger: P42PlaybackTrigger = .primary) -> UUID? {
         guard !snapshot.exploring, snapshot.node != .finished, failure == nil else { return nil }
-        interrupt()
+        interrupt(reason: .replacement)
         let token = UUID()
-        let previouslyHeard = snapshot.events.contains {
-            $0.session == snapshot.session && $0.node == snapshot.node && $0.outcome == "heard"
-        }
-        guard submit(.play(token, slow: slow, replay: replay || previouslyHeard)) else { return nil }
+        // Compatibility with the old replay button's intent, not its old H1 decision.
+        let origin: P42PlaybackTrigger = replay && trigger == .primary ? .userReplay : trigger
+        guard submit(.playRequested(token, slow: slow, trigger: origin)) else { return nil }
         liveAudio = token
         return token
     }
+
+    @discardableResult
+    func playbackStarted(_ token: UUID, source: String, rate: Double) -> Bool {
+        guard token == liveAudio, snapshot.pendingAudio == token, rate.isFinite,
+              rate > 0, ["bundled", "installedVoice"].contains(source),
+              snapshot.playbackState == .requested else { return false }
+        return submit(.audioStarted(token, source: source, rate: rate))
+    }
+
     func playbackFinished(_ token: UUID, source: String = "bundled") {
-        guard token == liveAudio, snapshot.pendingAudio == token else { return }
+        guard token == liveAudio, snapshot.pendingAudio == token,
+              snapshot.currentEvents.contains(where: {
+                  if case let .audioStarted(started, actualSource, _) = $0.operation {
+                      return started == token && actualSource == source
+                  }
+                  return false
+              }) else { return }
         liveAudio = nil
         submit(.finishedAudio(token, source: source))
     }
+
     func playbackFailed(_ token: UUID) {
         guard token == liveAudio, snapshot.pendingAudio == token else { return }
         liveAudio = nil
         submit(.failedAudio(token))
     }
-    func interrupt() {
+    func interrupt(reason: P42InterruptionReason = .userAction) {
         guard let token = liveAudio else { return }
         liveAudio = nil
-        submit(.interrupted(token))
+        submit(.audioInterrupted(token, reason: reason))
     }
 
-    func tap(_ object: RoomObject) { submit(.tapped(object)) }
-    func drop(_ object: RoomObject, on target: RoomObject?) { submit(.dropped(object, target)) }
+    func tap(_ object: RoomObject) {
+        if (snapshot.node == .findBook && object == .book) ||
+            (snapshot.node == .placeBook && snapshot.selection == .book && object == .desk) {
+            closePlaybackBeforeCorrectAction()
+        }
+        submit(.tapped(object))
+    }
+    func drop(_ object: RoomObject, on target: RoomObject?) {
+        if snapshot.node == .placeBook && object == .book && target == .desk {
+            closePlaybackBeforeCorrectAction()
+        }
+        submit(.dropped(object, target))
+    }
+
+    private func closePlaybackBeforeCorrectAction() {
+        // A previously eligible answer may arrive while a subsequent prompt is
+        // playing; close that instance in this node before saving the result.
+        guard !snapshot.exploring, snapshot.currentEvidence.permitsAnswer else { return }
+        interrupt(reason: .replacement)
+    }
     func backgroundTap() { submit(.blank) }
-    func setHint(_ level: Int) { if (3...7).contains(level) { submit(.hint(level)) } }
-    func demonstrate() { setHint(7) }
+    @discardableResult
+    func requestHint(_ level: Int) -> Bool { submit(.hintRequested(level)) }
+
+    @discardableResult
+    func recordHintPresented(_ level: Int) -> Bool { submit(.hintPresented(level)) }
+
+    // Synchronous callers can save the request and its authorized inline render together.
+    func setHint(_ level: Int) {
+        if requestHint(level) { recordHintPresented(level) }
+    }
+
+    func requestDemonstration() -> UUID? {
+        guard liveDemo == nil else { return nil }
+        let token = UUID()
+        guard submit(.demoRequested(token)) else { return nil }
+        liveDemo = token
+        return token
+    }
+
+    @discardableResult
+    func demonstrationPresented(_ token: UUID) -> Bool {
+        guard token == liveDemo else { return false }
+        if snapshot.currentEvents.contains(where: { $0.operation == .demoPresented(token) }) {
+            return true
+        }
+        return submit(.demoPresented(token))
+    }
+
+    func demonstrationCompleted(_ token: UUID) {
+        guard token == liveDemo else { return }
+        liveDemo = nil
+        submit(.demoCompleted(token))
+    }
+
+    // A cancelled request never marks H7. A cancelled presentation never erases H7.
+    func cancelDemonstration() { liveDemo = nil }
+
     func hideHint() { submit(.hideHint) }
     func setExploring(_ value: Bool) {
         guard snapshot.node != .finished, snapshot.exploring != value else { return }
         interrupt()
+        cancelDemonstration()
         submit(.explore(value))
     }
-    func inspect(_ object: RoomObject) { submit(.inspect(object)) }
-    func skip() { interrupt(); submit(.skip) }
+    func inspect(_ object: RoomObject) { submit(.wordRequested(object)) }
+
+    @discardableResult
+    func recordWordPresented(_ object: RoomObject) -> Bool { submit(.wordPresented(object)) }
+
+    @discardableResult
+    func recordPositionFeedbackPresented() -> Bool { submit(.positionFeedbackPresented) }
+    func skip() { interrupt(); cancelDemonstration(); submit(.skip) }
     func restartPractice() { guard snapshot.node == .finished else { return }; submit(.restart) }
     func correctMistap() {
-        let relevant = snapshot.events.filter { $0.session == snapshot.session && $0.node == snapshot.node }
+        let relevant = snapshot.currentEvents
         guard let event = relevant.last(where: { ["wrongObject", "wrongPosition"].contains($0.outcome) }),
               !relevant.contains(where: { $0.operation == .correction(event.id) }) else { return }
         submit(.correction(event.id))
     }
     func retrySave() {
         guard let (old, next, event, feedback) = pending else { reloadSaved(); return }
+        // A render denied by failed storage never happened. Do not manufacture an
+        // exposure on a later retry: discard the rejected render and let the UI
+        // reopen it explicitly. A saved presentation is never removed.
+        switch event.operation {
+        case .hintPresented, .wordPresented, .demoPresented, .positionFeedbackPresented:
+            reloadSaved()
+            return
+        default: break
+        }
         save(old: old, next: next, event: event, feedback: feedback)
         // Retrying a failed "start" must not impersonate physical playback.
         if failure == nil, snapshot.pendingAudio != nil, liveAudio == nil,
-           let orphan = snapshot.pendingAudio { submit(.interrupted(orphan)) }
+           let orphan = snapshot.pendingAudio { submit(.audioInterrupted(orphan, reason: .restoreOrphan)) }
     }
 
     /// Explicit recovery of a concurrently saved checkpoint, never an implicit reset.
     func reloadSaved() {
+        cancelDemonstration()
         do {
             guard let disk = try store.load() else {
                 if readBlocked || snapshot.revision != 0 { throw P42Sandbox.Failure.stale }
@@ -105,7 +192,7 @@ final class P42Session: ObservableObject {
             snapshot = disk
             failure = nil
             message = "已恢复最后保存的位置。"
-            if let orphan = disk.pendingAudio { submit(.interrupted(orphan)) }
+            if let orphan = disk.pendingAudio { submit(.audioInterrupted(orphan, reason: .restoreOrphan)) }
         } catch { failure = "暂时无法读取已保存的位置；没有覆盖原型记录。" }
     }
 
@@ -120,7 +207,8 @@ final class P42Session: ObservableObject {
         guard let outcome = reduce(action, state: &next, context: context, feedback: &feedback) else { return false }
         let event = P42Receipt(id: id, session: old.session, node: old.node,
                                operation: action, occurredAt: date, timeZoneIdentifier: timezone.identifier,
-                               beforeDesk: old.bookOnDesk, afterDesk: next.bookOnDesk, outcome: outcome)
+                               beforeDesk: old.bookOnDesk, afterDesk: next.bookOnDesk, outcome: outcome, factsVersion: 2)
+        next.schema = 2
         next.revision += 1
         next.events.append(event)
         save(old: old, next: next, event: event, feedback: feedback)
@@ -130,6 +218,7 @@ final class P42Session: ObservableObject {
     private func save(old: P42Snapshot, next: P42Snapshot, event: P42Receipt, feedback: String) {
         do {
             snapshot = try store.commit(next, from: old, event: event)
+            if snapshot.session != old.session || snapshot.node != old.node { liveDemo = nil }
             pending = nil
             failure = nil
             message = feedback
@@ -161,30 +250,25 @@ final class P42Session: ObservableObject {
                         state s: inout P42Snapshot, context: EventContext, feedback: inout String) -> String {
         // Text/demo provide a deliberate non-listening route if audio is unusable.
         // Opening the help menu or peeking at an unrelated word is not one.
-        guard s.promptHeard || s.hint >= 5 else {
+        let evidence = s.currentEvidence
+        guard evidence.permitsAnswer else {
             feedback = "先听完提示，再操作。也可以查看文字或跳过。"
             return "beforeAudio"
         }
         if !correct {
             s.mistakes += 1
             if misplaced {
-                s.hint = max(s.hint, 3)
                 s.selection = nil
-                feedback = "On the desk."
+                feedback = "没有放到目标位置。书已回原处，可以再试。"
                 return "wrongPosition"
             }
             feedback = "That’s a " + object.rawValue + "."
             return "wrongObject"
         }
-        let assessment: P42Assessment
-        if s.hint == 7 { assessment = .afterDemo }
-        else if !s.promptHeard { assessment = .visualOnly }
-        else if s.hint > 0 { assessment = .assisted }
-        else if s.mistakes > 0 { assessment = .afterRetry }
-        else { assessment = .independentFirst }
         let (id, date, timezone) = context
-        let result = P42Result(id: id, node: s.node, assessment: assessment, occurredAt: date,
-                               learningDay: s.learningDay(at: date, zone: timezone), timeZoneIdentifier: timezone.identifier)
+        let result = P42Result(id: id, node: s.node, assessment: evidence.assessmentForCorrectAction, occurredAt: date,
+                               learningDay: s.learningDay(at: date, zone: timezone), timeZoneIdentifier: timezone.identifier,
+                               evidence: evidence)
         s.results.append(result)
         if s.node == .placeBook { s.bookOnDesk = true }
         feedback = s.node == .findBook ? "Yes! That’s the book." : "The book is on the desk."
@@ -196,26 +280,33 @@ final class P42Session: ObservableObject {
     private func reduce(_ action: P42Operation, state s: inout P42Snapshot, context: EventContext,
                         feedback: inout String) -> String? {
         switch action {
-        case .play(let token, _, _):
-            guard !s.exploring, s.node != .finished else { return nil }
+        case .play, .inspect, .hint, .interrupted:
+            return nil // v1 decode only
+        case .playRequested(let token, _, _):
+            guard !s.exploring, s.node != .finished, s.pendingAudio == nil else { return nil }
             s.pendingAudio = token
-            s.promptHeard = false
             return "requested"
+        case .audioStarted(let token, _, _):
+            guard s.pendingAudio == token, !s.exploring, s.playbackState == .requested else { return nil }
+            return "started"
         case .finishedAudio(let token, _):
-            guard s.pendingAudio == token, !s.exploring,
-                  let request = s.events.last(where: {
-                      if case .play(let id, _, _) = $0.operation { return id == token }
+            guard s.pendingAudio == token, !s.exploring, s.playbackState == .started,
+                  let request = s.currentEvents.last(where: {
+                      if case let .playRequested(id, _, _) = $0.operation { return id == token }
                       return false
                   }),
-                  case let .play(_, slow, replay) = request.operation else { return nil }
+                  case let .playRequested(_, slow, trigger) = request.operation else { return nil }
+            let earlierCompleted = s.currentEvidence.fullPromptCount > 0
             s.pendingAudio = nil
             s.promptHeard = true
-            if slow || replay { s.hint = max(s.hint, slow ? 2 : 1) }
+            if slow { s.hint = max(s.hint, 2) }
+            else if earlierCompleted && trigger != .systemFeedback { s.hint = max(s.hint, 1) }
             return "heard"
-        case .failedAudio(let token), .interrupted(let token):
+        case .failedAudio(let token), .audioInterrupted(let token, _):
             guard s.pendingAudio == token else { return nil }
             s.pendingAudio = nil
-            s.promptHeard = false
+            // The latest attempt failed or ended early; earlier natural completions remain.
+            s.promptHeard = s.currentEvidence.fullPromptCount > 0
             if case .failedAudio = action {
                 feedback = "声音暂不可用。可以重听、查看文字或跳过。"
                 return "audioFailed"
@@ -226,28 +317,54 @@ final class P42Session: ObservableObject {
             s.exploring = flag
             s.selection = nil
             return "modeChanged"
-        case .inspect(let object):
+        case .wordRequested:
             guard s.node != .finished else { return nil }
+            return "wordRequested"
+        case .wordPresented(let object):
+            guard s.node != .finished, let last = s.currentEvents.last(where: {
+                switch $0.operation {
+                case .wordRequested, .wordPresented: return true
+                default: return false
+                }
+            }), last.operation == .wordRequested(object) else { return nil }
             if object == .book || (s.node == .placeBook && object == .desk) {
                 s.hint = max(s.hint, 4)
                 return "relatedWord"
             }
             return "unrelatedWord"
-        case .hint(let level):
-            guard !s.exploring, s.node != .finished, (3...7).contains(level) else { return nil }
-            s.hint = max(s.hint, level)
-            if level == 7 { s.selection = nil }
-            return level == 7 ? "demonstration" : "helpShown"
-        case .hideHint:
-            guard !s.exploring, s.node != .finished,
-                  let visibility = s.events.last(where: { event in
-                      guard event.session == s.session, event.node == s.node else { return false }
-                      switch event.operation {
-                      case .hint, .hideHint: return true
+        case .hintRequested(let level):
+            guard !s.exploring, s.node != .finished, (3...6).contains(level) else { return nil }
+            return "helpRequested"
+        case .hintPresented(let level):
+            guard !s.exploring, s.node != .finished, (3...6).contains(level),
+                  let last = s.currentEvents.last(where: {
+                      switch $0.operation {
+                      case .hintRequested, .hintPresented: return true
                       default: return false
                       }
-                  }), case .hint(let level) = visibility.operation, level < 7 else { return nil }
-            // Visibility is reversible; what the learner already saw is not.
+                  }), last.operation == .hintRequested(level) else { return nil }
+            s.hint = max(s.hint, level)
+            return "helpShown"
+        case .demoRequested:
+            guard !s.exploring, s.node != .finished else { return nil }
+            return "demonstrationRequested"
+        case .demoPresented(let token):
+            guard !s.exploring, s.node != .finished,
+                  s.currentEvents.contains(where: { $0.operation == .demoRequested(token) }) else { return nil }
+            s.hint = max(s.hint, 7)
+            s.selection = nil
+            return "demonstrationShown"
+        case .demoCompleted(let token):
+            guard !s.exploring, s.node != .finished,
+                  s.currentEvents.contains(where: { $0.operation == .demoPresented(token) }) else { return nil }
+            return "demonstrationCompleted"
+        case .positionFeedbackPresented:
+            guard !s.exploring, s.node == .placeBook,
+                  s.currentEvents.last(where: { $0.outcome == "wrongPosition" || $0.operation == .positionFeedbackPresented })?.outcome
+                    == "wrongPosition" else { return nil }
+            return "positionFeedbackShown"
+        case .hideHint:
+            guard !s.exploring, s.node != .finished, s.visibleHintLevel > 0 else { return nil }
             return "helpHidden"
         case .correction(let corrected):
             guard !s.exploring, s.events.contains(where: { $0.id == corrected && $0.session == s.session && $0.node == s.node }),
@@ -286,7 +403,8 @@ final class P42Session: ObservableObject {
                               state: &s, context: context, feedback: &feedback)
             }
             if object == .book {
-                guard s.promptHeard || s.hint >= 5 else {
+                let evidence = s.currentEvidence
+                guard evidence.permitsAnswer else {
                     feedback = "先听完提示，再操作。也可以查看文字或跳过。"
                     return "beforeAudio"
                 }

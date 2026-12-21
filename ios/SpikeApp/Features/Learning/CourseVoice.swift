@@ -16,6 +16,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     private let synth = AVSpeechSynthesizer()
     private var utterance: AVSpeechUtterance?
     private var ownsSession = false
+    private var started: ((CourseVoiceSource, Float) -> Void)?
     private var finished: (() -> Void)?
     private var failed: (() -> Void)?
 
@@ -28,6 +29,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     }
     /// Invalidate the receipt before stopping; stale delegates cannot unlock another activity.
     func stop(clearMessage: Bool = true) {
+        started = nil
         finished = nil
         failed = nil
         let a = audio
@@ -64,6 +66,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     /// Same local media pipeline as P3.1, with an explicit source and negative receipt
     /// for a caller that sequences actual, successfully finished lines.
     func playLine(_ english: String, accent: String, clip: Data?, rate: Float = 1.0,
+                  onStarted: ((CourseVoiceSource, Float) -> Void)? = nil,
                   onFinished: (() -> Void)?, onFailure: (() -> Void)?) -> CourseVoiceSource? {
         stop()
         // Only the two reviewed rates; existing callers retain unmodified normal playback.
@@ -80,6 +83,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
                 finished = onFinished
                 failed = onFailure
                 message = "Playing course audio."
+                onStarted?(.bundled, decoded.rate)
                 return .bundled
             }
             audio = nil
@@ -101,6 +105,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         u.voice = voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9 * rateScale
         utterance = u
+        started = onStarted
         finished = onFinished
         failed = onFailure
         synth.speak(u)
@@ -128,12 +133,21 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             callback?()
         }
     }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart u: AVSpeechUtterance) {
+        Task { @MainActor in
+            guard self.utterance === u else { return }
+            let callback = self.started
+            self.started = nil
+            callback?(.installedVoice, u.rate)
+        }
+    }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
         Task { @MainActor in
             guard self.utterance === u else { return }
             self.utterance = nil
             self.releaseSession()
             let callback = self.failed
+            self.started = nil
             self.finished = nil
             self.failed = nil
             self.message = "Device voice stopped."
@@ -146,6 +160,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             self.utterance = nil
             self.releaseSession()
             let callback = self.finished
+            self.started = nil
             self.finished = nil
             self.failed = nil
             self.message = "Device voice finished."

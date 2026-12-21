@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 /// Exercises the ordinary app and AVFoundation delegate. The only simulator override
-/// is a fresh local fixture filename; launching again reuses that file, not a seed.
+/// is a fresh local fixture filename, with one authorized test-only save failure.
 final class P42PrototypeUITests: XCTestCase {
     @MainActor private func makeApp() -> XCUIApplication {
         continueAfterFailure = false
@@ -151,6 +151,175 @@ final class P42PrototypeUITests: XCTestCase {
         value(app, "p42.object.book", "on-desk")
         value(app, "p42.result.S04a", "assisted")
         value(app, "p42.summary", "XP 10 · 2")
+    }
+
+    // The fault is specific to a valid per-test fixture and the first S04a completion
+    // write in this app process. Navigation, captions, retry and reload are real UI.
+    @MainActor private func launchWithSaveFailure() -> XCUIApplication {
+        let app = makeApp()
+        app.launchEnvironment["P42_UI_FAIL_NEXT_S04_ADVANCE"] = "1"
+        app.launch()
+        return app
+    }
+
+    @MainActor private func wordsInAccessibility(_ app: XCUIApplication, _ words: String) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS[cd] %@ OR value CONTAINS[cd] %@", words, words))
+    }
+
+    @MainActor private func exposeHint(_ app: XCUIApplication, _ level: Int, containing words: String) {
+        tap(app, "p42.help")
+        tap(app, "p42.hint.\(level)")
+        let caption = element(app, "p42.caption")
+        XCTAssertTrue(caption.waitForExistence(timeout: 5), "The old hint must actually be presented.")
+        XCTAssertTrue(caption.label.localizedCaseInsensitiveContains(words), caption.label)
+        XCTAssertGreaterThan(wordsInAccessibility(app, words).count, 0,
+                             "Prove this test checks rendered/accessibility-visible caption content.")
+    }
+
+    @MainActor private func assertFailedAtFindBook(_ app: XCUIApplication) {
+        tap(app, "p42.object.book")
+        XCTAssertTrue(element(app, "p42.retrySave").waitForExistence(timeout: 5),
+                      "The injected completion write must visibly fail, not silently navigate.")
+        value(app, "p42.lesson", "S04a")
+        XCTAssertFalse(element(app, "p42.result.S04a").exists)
+    }
+
+    @MainActor private func assertUnrevealedPlacement(_ app: XCUIApplication) {
+        value(app, "p42.lesson", "S05")
+        XCTAssertFalse(element(app, "p42.caption").exists)
+        for phrase in ["Put the book", "On the desk", "放到书桌上", "把书", "关键词", "示范："] {
+            XCTAssertEqual(wordsInAccessibility(app, phrase).count, 0,
+                           "No answer may enter the SwiftUI accessibility tree: \(phrase).")
+        }
+        XCTAssertFalse(element(app, "p42.object.book").isSelected)
+        XCTAssertFalse(element(app, "p42.object.desk").isSelected)
+        value(app, "p42.object.book", "on-chair")
+        XCTAssertFalse(element(app, "p42.retrySave").exists)
+    }
+
+    @MainActor private func dragBookToEmptyRoomEdge(_ app: XCUIApplication) {
+        let book = element(app, "p42.object.book"), desk = element(app, "p42.object.desk")
+        XCTAssertTrue(book.isHittable)
+        XCTAssertTrue(desk.exists)
+        // Same screen row as the book, halfway between the desk and chair hit regions.
+        // Relative to actual AX frames, so safe when the exercise scroll position changes.
+        XCTAssertLessThan(desk.frame.maxX, book.frame.minX)
+        let origin = book.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        let gap = (desk.frame.maxX + book.frame.minX) / 2
+        let empty = origin.withOffset(.init(dx: gap - book.frame.midX, dy: 0))
+        for id in ["book", "cup", "desk"] {
+            XCTAssertFalse(element(app, "p42.object." + id).frame.contains(empty.screenPoint))
+        }
+        origin.press(forDuration: 0.40, thenDragTo: empty)
+        XCTAssertTrue(wordsInAccessibility(app, "已回到原位").firstMatch.waitForExistence(timeout: 5),
+                      "Assert a real cancellation, not a missed end gesture.")
+    }
+
+    @MainActor func testEnglishHintSaveRetryDoesNotExposeNextAnswer() {
+        let app = launchWithSaveFailure()
+        enter(app)
+        exposeHint(app, 5, containing: "Find the book")
+        assertFailedAtFindBook(app)
+        tap(app, "p42.retrySave")
+        assertUnrevealedPlacement(app)
+        attach(app.screenshot(), name: "P42-R2-English-Retry")
+
+        // A real early two-tap attempt must not receive completion from the failed old hint.
+        tap(app, "p42.object.book")
+        tap(app, "p42.object.desk")
+        assertUnrevealedPlacement(app)
+        playAndFinish(app)
+        dragBookToEmptyRoomEdge(app)
+        assertUnrevealedPlacement(app)
+        tap(app, "p42.object.book")
+        tap(app, "p42.object.desk")
+        value(app, "p42.lesson", "finished")
+        value(app, "p42.result.S04a", "visualOnly")
+        value(app, "p42.result.S05", "independentFirst")
+        value(app, "p42.summary", "XP 10 · 2")
+    }
+
+    @MainActor func testChineseHintSaveRetryPreservesGuidedBookmark() {
+        let app = launchWithSaveFailure()
+        // Live P4.1 path using the same isolated test identity, not the learner's records.
+        tap(app, "p41.today.guided")
+        tap(app, "p41.room.explore-first")
+        value(app, "p41.room.step", "explore")
+        tap(app, "p41.object.cup")
+        value(app, "p41.room.selection", "cup")
+        value(app, "p41.room.audio-state", "finished")
+        tap(app, "p41.room.exit")
+
+        enter(app)
+        exposeHint(app, 6, containing: "找到书")
+        assertFailedAtFindBook(app)
+        tap(app, "p42.retrySave")
+        assertUnrevealedPlacement(app)
+        attach(app.screenshot(), name: "P42-R2-Chinese-Retry")
+
+        app.terminate()
+        app.launchEnvironment["P42_UI_FAIL_NEXT_S04_ADVANCE"] = nil
+        app.launch()
+        tap(app, "p41.today.guided")
+        value(app, "p41.room.step", "explore")
+        value(app, "p41.room.selection", "cup")
+        tap(app, "p41.room.exit")
+        enter(app)
+        assertUnrevealedPlacement(app)
+        value(app, "p42.audioState", "idle")
+    }
+
+    @MainActor func testKeywordSaveFailureReloadAndRelaunchRestoreOnlyCurrentHint() {
+        let app = launchWithSaveFailure()
+        enter(app)
+        playAndFinish(app)
+        exposeHint(app, 4, containing: "关键词")
+        assertFailedAtFindBook(app)
+        tap(app, "p42.restoreSaved")
+        value(app, "p42.lesson", "S04a")
+        XCTAssertTrue(element(app, "p42.caption").waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(wordsInAccessibility(app, "关键词").count, 0)
+        XCTAssertFalse(element(app, "p42.retrySave").exists)
+
+        app.terminate()
+        app.launchEnvironment["P42_UI_FAIL_NEXT_S04_ADVANCE"] = nil
+        app.launch()
+        enter(app)
+        value(app, "p42.lesson", "S04a")
+        XCTAssertTrue(element(app, "p42.caption").waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(wordsInAccessibility(app, "关键词").count, 0)
+        tap(app, "p42.object.book") // recover the actual earlier full play, not a new one
+        assertUnrevealedPlacement(app)
+    }
+
+    @MainActor func testDemoSaveRetryAndRepeatNeverCarryHelpIntoAnotherQuestion() {
+        let app = launchWithSaveFailure()
+        enter(app)
+        tap(app, "p42.help")
+        tap(app, "p42.hint.7")
+        // Await the real demo view's exit rather than delaying or injecting a demo receipt.
+        let activeDemo = wordsInAccessibility(app, "示范：Sam").firstMatch
+        let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: activeDemo)
+        XCTAssertEqual(XCTWaiter.wait(for: [ended], timeout: 6), .completed)
+        assertFailedAtFindBook(app)
+        tap(app, "p42.retrySave")
+        assertUnrevealedPlacement(app)
+        playAndFinish(app)
+        tap(app, "p42.object.book")
+        tap(app, "p42.object.desk")
+        value(app, "p42.lesson", "finished")
+        value(app, "p42.result.S04a", "afterDemo")
+        value(app, "p42.result.S05", "independentFirst")
+
+        tap(app, "p42.restart")
+        value(app, "p42.lesson", "S04a")
+        quietQuestion(app)
+        XCTAssertEqual(wordsInAccessibility(app, "示范：Sam").count, 0)
+        value(app, "p42.audioState", "idle")
+        tap(app, "p42.object.book")
+        value(app, "p42.lesson", "S04a")
+        XCTAssertFalse(element(app, "p42.result.S04a").exists)
     }
 
     /// In the reference art only the book cover is slate blue. Sample the actual

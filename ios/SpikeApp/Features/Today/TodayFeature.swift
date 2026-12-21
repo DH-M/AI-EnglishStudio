@@ -54,6 +54,9 @@ struct TodayFeature: View {
                     }.buttonStyle(.plain)
                         .accessibilityIdentifier("p41.explore.free")
                     Divider().padding(.vertical, 1)
+                    NavigationLink(value: StudioRoute.listeningLab) {
+                        actionLabel("听音工作室 · 原型体验", icon: "headphones", primary: false)
+                    }.buttonStyle(.plain).accessibilityIdentifier("p42.entry")
                     legacyDestinations
                 } else if step == nil {
                     Text("先听再看，不必急着开口。")

@@ -52,6 +52,9 @@ APPROVALS_P3 = "config/p3-course-assets.json"
 APPROVALS_P41 = "config/p41-room-assets.json"
 P41_LINES = {"p41-room/"+name+".m4a" for name in ("welcome","room","help","look","desk","book","cup")}
 
+APPROVALS_P420 = "config/p420-listening-assets.json"
+P420_LINES = {"p420-listening/"+name+".m4a" for name in ('find-book','yes-book','thats-a-book','thats-a-cup','thats-a-desk','put-book','book-is-on-desk','on-desk','word-book','word-cup','word-desk')}
+
 def rules(root):
     baseline = approvals(root/"config/p1-course-assets.json")
     # The CLI always requires the P3 inventory. Keeping the pure rule helpers
@@ -72,7 +75,14 @@ def rules(root):
     room = approvals(p41_path)
     if set(room) != P41_LINES:
         raise ValueError("incorrect P4.1 approved resource set")
-    return baseline | starter | room
+    prior = baseline | starter | room
+    p420_path = root/APPROVALS_P420
+    if not p420_path.exists():
+        return prior  # isolated tests of earlier releases
+    listening = approvals(p420_path)
+    if set(listening) != P420_LINES:
+        raise ValueError("incorrect P4.2.0 approved resource set")
+    return prior | listening
 
 def verify_starter_index(allowed, data):
     if STARTER_MANIFEST not in allowed:
@@ -302,8 +312,8 @@ def main():
     for name in ["verify-bundle","verify-ipa"]:
         sub.add_parser(name).add_argument("path",type=Path)
     v = parser.parse_args()
-    if not all((ROOT/path).is_file() for path in (APPROVALS_P3, APPROVALS_P41)):
-        raise ValueError("reviewed P3 and P4.1 asset approvals are required")
+    if not all((ROOT/path).is_file() for path in (APPROVALS_P3, APPROVALS_P41, APPROVALS_P420)):
+        raise ValueError("reviewed P3, P4.1 and P4.2.0 asset approvals are required")
     if v.mode in ("stage","ci-sentinel","git-audit"):
         n = {"stage":stage,"ci-sentinel":ci_sentinel,"git-audit":git_audit}[v.mode](ROOT)
     else:

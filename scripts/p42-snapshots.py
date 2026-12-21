@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Extract only named synthetic P4.2.0 UI screenshots."""
+import json, os, re, struct, subprocess, tempfile
+from pathlib import Path
+
+NAMES = {"Listen", "PlaceA", "PlaceA1"}
+PNG = bytes.fromhex("89504e470d0a1a0a")
+
+def entries(node):
+    if isinstance(node, list):
+        for item in node:
+            yield from entries(item)
+    if isinstance(node, dict):
+        if "exportedFileName" in node:
+            yield node
+        for item in node.values():
+            if isinstance(item, (list, dict)):
+                yield from entries(item)
+
+def main():
+    out = Path(os.environ["RUNNER_TEMP"]) / "p0-evidence"
+    model = (out / "simulator-model.txt").read_text().strip()
+    if model not in {"iPhone 12", "iPhone 16"}:
+        raise SystemExit("Unexpected simulator model for visual evidence.")
+    with tempfile.TemporaryDirectory(prefix="p42-xct-attachments-", dir=out.parent) as tmp:
+        temporary = Path(tmp)
+        subprocess.run(["xcrun","xcresulttool","export","attachments","--path",str(out / "AppTests.xcresult"),
+                        "--output-path",str(temporary)], check=True)
+        manifest = json.loads((temporary / "manifest.json").read_bytes())
+        validated = {}
+        for attachment in entries(manifest):
+            label = str(attachment.get("suggestedHumanReadableName", ""))
+            match = re.match(r"P42-(Listen|PlaceA1|PlaceA)(?:[^A-Za-z]|$)", label)
+            if match is None:
+                continue
+            name = match[1]
+            filename = attachment["exportedFileName"]
+            if not isinstance(filename, str) or Path(filename).name != filename or name in validated:
+                raise ValueError("Ambiguous or invalid P41 screenshot attachment.")
+            file = temporary / filename
+            if file.is_symlink() or not file.is_file() or file.stat().st_size > 12_000_000:
+                raise ValueError("Unexpected P41 screenshot file.")
+            data = file.read_bytes()
+            if len(data) < 24 or data[:8] != PNG or data[12:16] != b"IHDR":
+                raise ValueError("Invalid P41 PNG screenshot.")
+            w,h = struct.unpack(">II", data[16:24])
+            if not (300 <= w <= 2000 and h > w and h <= 4000):
+                raise ValueError("Unexpected P41 screenshot dimensions.")
+            validated[name] = (data,w,h)
+        if set(validated) != NAMES:
+            raise RuntimeError("Missing P41 screenshot names: " + ", ".join(sorted(NAMES - set(validated))))
+        screenshot_dir = out / "p42-screenshots"
+        screenshot_dir.mkdir()
+        dimensions = {}
+        for name, (data,w,h) in sorted(validated.items()):
+            filename = f"P42-{name}.png"
+            (screenshot_dir / filename).write_bytes(data)
+            dimensions[filename] = [w,h]
+        (screenshot_dir / "metadata.json").write_text(json.dumps({
+            "deviceType": model, "system": "iOS 18.5 Simulator",
+            "source": os.environ["GITHUB_SHA"], "pixels": dimensions, "isPhysicalDevice": False
+        }, indent=2) + "\n")
+        print("Verified three approved UI screenshots:", model, dimensions)
+
+if __name__ == "__main__":
+    main()

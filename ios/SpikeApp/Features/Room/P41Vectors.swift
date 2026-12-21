@@ -58,7 +58,9 @@ enum P41Vectors {
         return [Layer(dark, fill: 0x745d46, opacity: 0.11), Layer(light, fill: 0xffffff, opacity: 0.19)]
     }
 
-    static let room: [Layer] = {
+    // Source-order boundaries are captured while constructing the original drawing:
+    // background/chair/desk, six book paths (including its contact shadow), cup/foreground/grain.
+    static let roomLayers: (back: [Layer], book: [Layer], front: [Layer]) = {
         var result: [Layer] = []
         result.append(Layer(Path(CGRect(x: -15, y: -210, width: 420, height: 530)), wall: true))
         result.append(Layer(Path(CGRect(x: -15, y: 320, width: 420, height: 330)), fill: 0xa27c62))
@@ -284,6 +286,7 @@ enum P41Vectors {
             q.move(to: .init(x: 176.65, y: 270))
             q.addLine(to: .init(x: 192.65, y: 270))
         }, fill: 0x000000, stroke: 0x795a43, width: 2, rounded: true))
+        let bookStart = result.count
         result.append(Layer(Path(ellipseIn: CGRect(x: 277, y: 282, width: 64, height: 8)), fill: 0x473927, opacity: 0.18))
         result.append(Layer(Path { q in
             q.move(to: .init(x: 284, y: 273))
@@ -324,6 +327,7 @@ enum P41Vectors {
             q.addLine(to: .init(x: 323, y: 288))
             q.closeSubpath()
         }, fill: 0xa85d47))
+        let bookEnd = result.count
         result.append(Layer(Path(ellipseIn: CGRect(x: 83, y: 245.2, width: 44, height: 7.6)), fill: 0x473927, opacity: 0.19))
         result.append(Layer(Path { q in
             q.move(to: .init(x: 114, y: 224))
@@ -381,8 +385,10 @@ enum P41Vectors {
             q.addLine(to: .init(x: 30, y: 374))
         }, stroke: 0xdaceb5, width: 2))
         result.append(contentsOf: grain())
-        return result
+        return (Array(result[..<bookStart]), Array(result[bookStart..<bookEnd]), Array(result[bookEnd...]))
     }()
+
+    static let room = roomLayers.back + roomLayers.book + roomLayers.front
 
     static let avatar: [Layer] = {
         var result: [Layer] = []

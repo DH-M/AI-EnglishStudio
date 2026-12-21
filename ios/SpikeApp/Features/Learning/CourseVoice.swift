@@ -9,7 +9,10 @@ enum CourseVoiceSource: Equatable { case bundled, installedVoice }
 @MainActor
 final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
     @Published private(set) var message: String?
+    static let prototypeSlowRate: Float = 0.8
     private var audio: AVAudioPlayer?
+    /// Read the active player, not the requested hint, for audio diagnostics and tests.
+    var currentBundledRate: Float? { audio.map { $0.rate } }
     private let synth = AVSpeechSynthesizer()
     private var utterance: AVSpeechUtterance?
     private var ownsSession = false
@@ -60,11 +63,17 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
 
     /// Same local media pipeline as P3.1, with an explicit source and negative receipt
     /// for a caller that sequences actual, successfully finished lines.
-    func playLine(_ english: String, accent: String, clip: Data?,
+    func playLine(_ english: String, accent: String, clip: Data?, rate: Float = 1.0,
                   onFinished: (() -> Void)?, onFailure: (() -> Void)?) -> CourseVoiceSource? {
         stop()
+        // Only the two reviewed rates; existing callers retain unmodified normal playback.
+        let rateScale: Float = rate == Self.prototypeSlowRate ? Self.prototypeSlowRate : 1.0
         if let clip, let decoded = try? AVAudioPlayer(data: clip), decoded.duration > 0 {
             guard activateSession() else { return nil }
+            if rateScale != 1.0 {
+                decoded.enableRate = true
+                decoded.rate = rateScale
+            }
             decoded.delegate = self
             audio = decoded
             if decoded.prepareToPlay(), decoded.play() {
@@ -90,7 +99,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         guard activateSession() else { return nil }
         let u = AVSpeechUtterance(string: english)
         u.voice = voice
-        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
+        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9 * rateScale
         utterance = u
         finished = onFinished
         failed = onFailure

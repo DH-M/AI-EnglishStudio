@@ -1,0 +1,120 @@
+# Private P4.2.0 native room candidate; earlier stage branches are untouched.
+name: P4.2.0 native My Room
+on:
+  push:
+    branches: ['feat/p4-2-0-listening-prototype']
+    paths-ignore: ['**/*.md', 'docs/**']
+  pull_request:
+    branches: ['feat/p4-2-0-listening-prototype']
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      unsigned_ipa:
+        description: Package the verified iPhoneOS build for local signing
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p42-ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    if: >-
+      github.repository == 'DH-M/AI-EnglishStudio' &&
+      github.event.repository.private == true &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      P41_PREFER_IPHONE12: "1"
+    steps:
+      - name: Check out the triggering commit
+        id: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Record and check the build environment
+        id: preflight
+        run: bash scripts/ci-p0-ios.sh preflight
+
+      - name: Generate and validate the Xcode project twice
+        id: generated
+        run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+          python3 scripts/p1-assets.py ci-sentinel
+          python3 scripts/p1-assets.py stage
+          bash scripts/p1-generate.sh
+          python3 scripts/p1-member-proof.py "$RUNNER_TEMP/p1-bin/xcodegen"
+
+      - name: Test GRDB using the host Swift package
+        timeout-minutes: 8
+        run: bash scripts/ci-p0-ios.sh data
+
+      - name: Build the app and run its hosted unit tests on an iPhone simulator
+        id: simulator
+        if: ${{ success() && steps.generated.outcome == 'success' }}
+        timeout-minutes: 24
+        run: bash scripts/ci-p0-ios.sh simulator
+
+      - name: Verify and retain the three native interaction screenshots
+        id: visuals
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 4
+        run: python3 scripts/p42-snapshots.py
+
+      - name: Retain P4.2.0 native visual review images
+        if: ${{ success() && steps.visuals.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p42-visual-review
+          path: ${{ runner.temp }}/p0-evidence/p42-screenshots/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Verify local database survives app termination and relaunch
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 4
+        run: python3 scripts/ci-p0-restart.py
+
+      - name: Compile the unsigned physical-device target and verify permission descriptions
+        id: device
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 7
+        run: |
+          bash scripts/ci-p0-ios.sh device
+          python3 scripts/p1-assets.py verify-bundle "$RUNNER_TEMP/$(python3 scripts/p1_ci_context.py deviceDerived)/Build/Products/Release-iphoneos/$(python3 scripts/p1_ci_context.py product).app"
+
+      - name: Package verified iPhoneOS candidate for local signing
+        id: unsigned_ipa
+        if: >-
+          success() && github.ref == 'refs/heads/feat/p4-2-0-listening-prototype' &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p42-ipa]')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
+        timeout-minutes: 4
+        run: python3 scripts/ci-p0-ipa.py
+
+      - name: Retain the verified P4.2.0 IPA
+        if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p42-iphone12-unsigned-ipa
+          path: ${{ runner.temp }}/p42-unsigned-ipa/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Retain evidence (success or failure; never DerivedData)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: p42-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p0-evidence/
+          if-no-files-found: error
+          retention-days: 14

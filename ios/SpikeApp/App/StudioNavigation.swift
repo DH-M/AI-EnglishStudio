@@ -30,7 +30,7 @@ enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
 
 enum StudioRoute: Hashable {
     case feature(StudioFeature), interactionProbe, audioProbe, resources, dataValidation
-    case roomGuided, roomFree, recordingDiagnostics
+    case roomGuided, roomFree, recordingDiagnostics, listeningLab
 }
 
 @MainActor
@@ -57,6 +57,8 @@ struct StudioShell: View {
     @ViewBuilder
     func destination(_ route: StudioRoute) -> some View {
         switch route {
+        case .listeningLab:
+            P42LabView().toolbar(.hidden, for: .tabBar)
         case .roomGuided:
             RoomExperienceView(mode: .guided).toolbar(.hidden, for: .tabBar)
         case .roomFree:

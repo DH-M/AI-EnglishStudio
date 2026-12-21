@@ -36,5 +36,20 @@
   "RoomSessionTests/testFutureOrCorruptCheckpointIsPreserved",
   "RoomSessionTests/testNaturalObservationProgressionAndDeliberateRestart",
   "RoomSessionTests/testSevenApprovedBundleClipsDecode",
-  "RoomSessionTests/testCompletedGuideArchiveSurvivesReloadAndWriteFailure"
+  "RoomSessionTests/testCompletedGuideArchiveSurvivesReloadAndWriteFailure",
+  "P42PrototypeUITests/testListeningAssistanceAndTapPlacementPersistAcrossRelaunch",
+  "P42PrototypeUITests/testRealDragMovesSingleBookAndKeepsHotspotsAligned",
+  "P42RewardTests/testWorkedExampleAndSameDayReplay",
+  "P42RewardTests/testNonconsecutiveDaysAndFrozenLocalDay",
+  "P42RewardTests/testRetryConflictAndProfiles",
+  "P42RewardTests/testExcludedEventsAndGoalOptions",
+  "P42RewardTests/testNativeResultMappingAndPracticeLevel",
+  "P42AudioClipsTests/testApprovedP42LinesDecodeInHostBundleWithoutPrivateFallback",
+  "P42AudioClipsTests/testBundledPromptFinishesNormallyAndSlowlyWithoutTTS",
+  "P42SessionTests/testOnlyCurrentFinishedPromptSupportsIndependentChoice",
+  "P42SessionTests/testHintsExploreAndCorrectionPreserveAttemptHistory",
+  "P42SessionTests/testDragAndTapUseSameSettlementAndRestore",
+  "P42SessionTests/testFailedSaveRetriesAtomicallyAndConflictsNeverOverwrite",
+  "P42SessionTests/testColdInterruptedAudioAndExplicitVisualOrSkippedRoute",
+  "P42SessionTests/testCorruptArchiveAndIndependentBaselineStayUntouched"
 ]

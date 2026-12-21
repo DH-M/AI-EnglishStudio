@@ -97,16 +97,37 @@ extension P42LabView {
     var prototypeSettings: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("这些偏好只用于两步听音原型。").font(.callout)
-            Picker("每日目标", selection: $preferences.goal) {
-                Text("关闭").tag(P42Goal.off)
-                Text("1 项").tag(P42Goal.one)
-                Text("2 项").tag(P42Goal.two)
-            }.pickerStyle(.inline).accessibilityIdentifier("p42.goal")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("每日目标").font(.headline).accessibilityAddTraits(.isHeader)
+                goalChoice(.off, title: "关闭")
+                goalChoice(.one, title: "1 项")
+                goalChoice(.two, title: "2 项")
+            }.accessibilityElement(children: .contain).accessibilityIdentifier("p42.goal")
             Toggle("显示练习奖励", isOn: $preferences.showsRewards)
                 .accessibilityIdentifier("p42.rewardVisibility")
             Text("关闭目标不会隐藏奖励；隐藏奖励也不会停止记录练习或关闭目标。")
                 .font(.footnote).foregroundStyle(P41LandingColors.quiet)
         }
+    }
+
+    private func goalChoice(_ goal: P42Goal, title: String) -> some View {
+        let selected = preferences.goal == goal
+        return Button {
+            preferences.goal = goal
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(P41Ink.green).accessibilityHidden(true)
+                Text(title)
+                Spacer()
+            }
+            .padding(.horizontal, 9).frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("p42.goal." + String(goal.rawValue))
     }
 
     func wordName(_ o: RoomObject) -> String {

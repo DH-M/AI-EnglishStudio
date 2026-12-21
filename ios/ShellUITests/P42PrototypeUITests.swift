@@ -215,10 +215,9 @@ final class P42PrototypeUITests: XCTestCase {
 
         // These settings are independent from each other and from the saved exercise.
         more(app, "p42.settings")
-        let oneGoal = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "1 项")).firstMatch
-        XCTAssertTrue(oneGoal.waitForExistence(timeout: 5))
-        XCTAssertTrue(oneGoal.isHittable)
-        oneGoal.tap()
+        label(app, "p42.goal.1", "1 项")
+        tap(app, "p42.goal.1")
+        XCTAssertTrue(element(app, "p42.goal.1").isSelected, "The one-item goal must report selection to accessibility.")
         tap(app, "p42.rewardVisibility")
         tap(app, "p42.closeSheet")
         XCTAssertFalse(element(app, "p42.growth").exists)

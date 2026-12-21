@@ -1,0 +1,234 @@
+[
+  {
+    "id": "welcome",
+    "text": "Hi! Come in.",
+    "nodes": "S01"
+  },
+  {
+    "id": "room",
+    "text": "This is my room.",
+    "nodes": "S01"
+  },
+  {
+    "id": "help",
+    "text": "Can you help me?",
+    "nodes": "S01"
+  },
+  {
+    "id": "look",
+    "text": "Look!",
+    "nodes": "S02"
+  },
+  {
+    "id": "desk",
+    "text": "A desk.",
+    "nodes": "S02/S03/S04"
+  },
+  {
+    "id": "book",
+    "text": "A book.",
+    "nodes": "S02/S03/S04/S10"
+  },
+  {
+    "id": "cup",
+    "text": "A cup.",
+    "nodes": "S02/S03/S04/S09"
+  },
+  {
+    "id": "my-cup",
+    "text": "My cup.",
+    "nodes": "S03"
+  },
+  {
+    "id": "my-book",
+    "text": "My book.",
+    "nodes": "S03"
+  },
+  {
+    "id": "my-desk",
+    "text": "My desk.",
+    "nodes": "S03"
+  },
+  {
+    "id": "see-cup",
+    "text": "I see a cup.",
+    "nodes": "S03/S06/S10",
+    "reuse": "assets/audio/i-see-a-cup.m4a"
+  },
+  {
+    "id": "see-book",
+    "text": "I see a book.",
+    "nodes": "S03/S06/S10"
+  },
+  {
+    "id": "see-desk",
+    "text": "I see a desk.",
+    "nodes": "S03"
+  },
+  {
+    "id": "find-book",
+    "text": "Find the book.",
+    "nodes": "S04a"
+  },
+  {
+    "id": "yes-book",
+    "text": "Yes! That’s the book.",
+    "nodes": "S04a"
+  },
+  {
+    "id": "find-cup",
+    "text": "Find the cup.",
+    "nodes": "S04b"
+  },
+  {
+    "id": "yes-cup",
+    "text": "Yes! That’s the cup.",
+    "nodes": "S04b"
+  },
+  {
+    "id": "show-desk",
+    "text": "Show me the desk.",
+    "nodes": "S04c"
+  },
+  {
+    "id": "thats-the-desk",
+    "text": "That’s the desk.",
+    "nodes": "S04c"
+  },
+  {
+    "id": "thats-a-book",
+    "text": "That’s a book.",
+    "nodes": "S04/S07/S09"
+  },
+  {
+    "id": "thats-a-cup",
+    "text": "That’s a cup.",
+    "nodes": "S04/S05/S07/S08"
+  },
+  {
+    "id": "thats-a-desk",
+    "text": "That’s a desk.",
+    "nodes": "S04/S07"
+  },
+  {
+    "id": "put-book",
+    "text": "Put the book on the desk.",
+    "nodes": "S05"
+  },
+  {
+    "id": "book-is-on-desk",
+    "text": "The book is on the desk.",
+    "nodes": "S05"
+  },
+  {
+    "id": "on-desk",
+    "text": "On the desk.",
+    "nodes": "S05/S07e"
+  },
+  {
+    "id": "wheres-cup",
+    "text": "Where’s my cup?",
+    "nodes": "S07a"
+  },
+  {
+    "id": "can-you-show",
+    "text": "Can you show me?",
+    "nodes": "S07b"
+  },
+  {
+    "id": "oh-there",
+    "text": "Oh, there it is!",
+    "nodes": "S07c"
+  },
+  {
+    "id": "where-is-it",
+    "text": "Where is it?",
+    "nodes": "S07d"
+  },
+  {
+    "id": "its-on-desk",
+    "text": "It’s on the desk.",
+    "nodes": "S07e/S08"
+  },
+  {
+    "id": "thank-you",
+    "text": "Thank you!",
+    "nodes": "S07f/S08"
+  },
+  {
+    "id": "welcome-reply",
+    "text": "You’re welcome.",
+    "nodes": "S07f/S08"
+  },
+  {
+    "id": "switch",
+    "text": "Let’s switch.",
+    "nodes": "S08"
+  },
+  {
+    "id": "wheres-book",
+    "text": "Where’s my book?",
+    "nodes": "S08"
+  },
+  {
+    "id": "desk-find-book",
+    "text": "That’s the desk. Can you find the book?",
+    "nodes": "S08"
+  },
+  {
+    "id": "can-find-book",
+    "text": "Can you find the book?",
+    "nodes": "S08"
+  },
+  {
+    "id": "there-it-is",
+    "text": "There it is!",
+    "nodes": "S08"
+  },
+  {
+    "id": "can-find-cup",
+    "text": "Can you find the cup?",
+    "nodes": "S09"
+  },
+  {
+    "id": "found-it",
+    "text": "You found it!",
+    "nodes": "S09"
+  },
+  {
+    "id": "thats-a-lamp",
+    "text": "That’s a lamp.",
+    "nodes": "S09"
+  },
+  {
+    "id": "look-around",
+    "text": "Look around you. What can you see?",
+    "nodes": "S10"
+  },
+  {
+    "id": "look-around-single",
+    "text": "Look around you.",
+    "nodes": "S10"
+  },
+  {
+    "id": "what-see",
+    "text": "What can you see?",
+    "nodes": "S10"
+  },
+  {
+    "id": "word-cup",
+    "text": "cup",
+    "nodes": "S03",
+    "reuse": "assets/audio/cup.m4a"
+  },
+  {
+    "id": "word-book",
+    "text": "book",
+    "nodes": "S03"
+  },
+  {
+    "id": "word-desk",
+    "text": "desk",
+    "nodes": "S03"
+  }
+]

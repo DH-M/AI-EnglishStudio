@@ -42,7 +42,7 @@ extension P42LabView {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("关闭") { sheet = nil }.accessibilityIdentifier("p42.closeSheet")
+                Button("关闭") { sound.silence(session); sheet = nil }.accessibilityIdentifier("p42.closeSheet")
             }
         }
     }
@@ -297,7 +297,7 @@ extension P42LabView {
         if evidence.presentedHintLevels.contains(6) { details.append("看过中文帮助") }
         if evidence.demonstrationCompleted { details.append("看完示范后自行完成") }
         else if evidence.demonstrationPresented { details.append("看过部分示范后自行完成") }
-        if evidence.positionFeedbackShown { details.append("听过位置提示") }
+        if evidence.positionFeedbackShown { details.append("位置提示已开始播放") }
         if evidence.validMistakes > 0 { details.append("再试后完成") }
         if evidence.correctedMistakes > 0 { details.append("更正误触后完成") }
         if evidence.legacyDetailsUnknown { details.append("部分旧过程未知") }

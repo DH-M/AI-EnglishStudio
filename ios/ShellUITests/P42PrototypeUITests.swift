@@ -196,7 +196,9 @@ final class P42PrototypeUITests: XCTestCase {
         value(app, "p42.object.book", "在书桌上")
         labelContains(app, "p42.result.S04a", "找到了书")
         labelContains(app, "p42.result.S05", "把书放到书桌上")
-        labelContains(app, "p42.method.S04a", "慢速播放后完成")
+        // This route completed both normal and slow playback. Assert both facts,
+        // not the copy for a route that used only the slow player.
+        labelContains(app, "p42.method.S04a", "原速、慢速都完整播放过")
         labelContains(app, "p42.method.S04a", "重听后完成")
         labelContains(app, "p42.method.S04a", "看过英文提示")
         label(app, "p42.method.S05", "原速播完后完成。")

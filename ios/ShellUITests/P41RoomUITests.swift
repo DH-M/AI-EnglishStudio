@@ -18,9 +18,20 @@ final class P41RoomUITests: XCTestCase {
                                 file: StaticString = #filePath, line: UInt = #line) {
         let view = element(app, id)
         if !view.waitForExistence(timeout: 3) || !view.isHittable {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
-            for _ in 0..<5 where !view.isHittable { start.press(forDuration: 0.1, thenDragTo: end) }
+            // At accessibility sizes both the scene and its controls scroll. After an
+            // S01 button low in the tray, the S03 book may be ABOVE it. A learner may
+            // scroll in either direction; leave the actual hit and state assertions intact.
+            let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.48))
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.84))
+            let frame = view.exists ? view.frame : .null
+            let above = !frame.isNull && frame.midY < app.frame.midY
+            for towardTop in [above, !above] {
+                for _ in 0..<5 where !view.isHittable {
+                    let (start, end) = towardTop ? (high, low) : (low, high)
+                    start.press(forDuration: 0.1, thenDragTo: end)
+                }
+                if view.isHittable { break }
+            }
         }
         XCTAssertTrue(view.waitForExistence(timeout: 8), id, file: file, line: line)
         XCTAssertTrue(view.isHittable, id, file: file, line: line)

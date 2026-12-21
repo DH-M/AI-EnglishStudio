@@ -65,10 +65,21 @@ struct RoomExperienceView: View {
                 // scroll instead of truncating a prompt or covering the next action.
                 VStack(spacing: 0) {
                     header
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            room.frame(height: min(305, max(185, proxy.size.width * 0.67)))
-                            tray
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                room.frame(height: min(305, max(185, proxy.size.width * 0.67)))
+                                    .id("p41.compact.scene")
+                                tray
+                            }
+                        }
+                        .onChange(of: session.step) { _, step in
+                            // At accessibility sizes the learner may have scrolled down to
+                            // the invitation. Bring the interactive scene back for finding
+                            // objects, without animation or forcing accessibility focus.
+                            if step == .explore {
+                                scroll.scrollTo("p41.compact.scene", anchor: .top)
+                            }
                         }
                     }
                 }

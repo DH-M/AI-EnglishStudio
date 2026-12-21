@@ -76,6 +76,7 @@ final class P42PrototypeUITests: XCTestCase {
             let item = element(app, "p42.object." + id)
             XCTAssertTrue(item.waitForExistence(timeout: 4), id)
             XCTAssertFalse(item.isSelected, id)
+            XCTAssertEqual(item.value as? String, "available", "No target-only initial accessibility clue: " + id)
             XCTAssertFalse(item.label.isEmpty, id)
         }
         let leaked = app.descendants(matching: .any).matching(
@@ -103,6 +104,8 @@ final class P42PrototypeUITests: XCTestCase {
         tap(app, "p42.help")
         tap(app, "p42.hint.5")
         XCTAssertTrue(element(app, "p42.caption").waitForExistence(timeout: 5))
+        tap(app, "p42.hideHint")
+        XCTAssertFalse(element(app, "p42.caption").exists)
         tap(app, "p42.panel")
         tap(app, "p42.panel.reveal")
         tap(app, "p42.panel.loop")

@@ -64,6 +64,7 @@ final class P42Session: ObservableObject {
     func backgroundTap() { submit(.blank) }
     func setHint(_ level: Int) { if (3...7).contains(level) { submit(.hint(level)) } }
     func demonstrate() { setHint(7) }
+    func hideHint() { submit(.hideHint) }
     func setExploring(_ value: Bool) {
         guard snapshot.node != .finished, snapshot.exploring != value else { return }
         interrupt()
@@ -91,6 +92,10 @@ final class P42Session: ObservableObject {
         do {
             guard let disk = try store.load() else {
                 if readBlocked || snapshot.revision != 0 { throw P42Sandbox.Failure.stale }
+                // The user chose the saved checkpoint; for an unwritten fixture that is A.
+                liveAudio = nil
+                pending = nil
+                message = ""
                 failure = nil
                 return
             }
@@ -233,6 +238,17 @@ final class P42Session: ObservableObject {
             s.hint = max(s.hint, level)
             if level == 7 { s.selection = nil }
             return level == 7 ? "demonstration" : "helpShown"
+        case .hideHint:
+            guard !s.exploring, s.node != .finished,
+                  let visibility = s.events.last(where: { event in
+                      guard event.session == s.session, event.node == s.node else { return false }
+                      switch event.operation {
+                      case .hint, .hideHint: return true
+                      default: return false
+                      }
+                  }), case .hint(let level) = visibility.operation, level < 7 else { return nil }
+            // Visibility is reversible; what the learner already saw is not.
+            return "helpHidden"
         case .correction(let corrected):
             guard !s.exploring, s.events.contains(where: { $0.id == corrected && $0.session == s.session && $0.node == s.node }),
                   !s.events.contains(where: { $0.operation == .correction(corrected) }) else { return nil }

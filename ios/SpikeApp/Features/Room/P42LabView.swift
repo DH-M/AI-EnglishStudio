@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 enum P42Sheet: String, Identifiable { case help, panel, words, card, ledger; var id: String { rawValue } }
 extension P42Node {
@@ -19,6 +20,7 @@ struct P42LabView: View {
     @State var chosen: RoomObject = .cup
     @State var visibleHint = 0
     @State var marked: RoomObject?
+    @State var wantsDemo = false
     @State var demo = false
     @State var demoOffset: CGFloat = 0
     @State var sampler: Task<Void, Never>?
@@ -43,7 +45,7 @@ struct P42LabView: View {
                         .font(.subheadline.weight(.medium))
                         .accessibilityValue(model.node.code).accessibilityIdentifier("p42.lesson")
                 }
-                P42RoomScene(finding: model.node == .findBook, placed: model.bookOnDesk, demoOffset: demoOffset,
+                P42RoomScene(focus: $focus, finding: model.node == .findBook, placed: model.bookOnDesk, demoOffset: demoOffset,
                     selected: marked ?? model.selection, broad: visibleHint == 3 && taskOpen,
                     draggable: model.node == .placeBook && !model.exploring && !paused && !demo && session.failure == nil,
                     tap: interact, drop: place, background: {
@@ -76,6 +78,10 @@ struct P42LabView: View {
         .sheet(item: $sheet, onDismiss: {
             sound.silence(session); part = 0
             focus = returnFocus
+            if wantsDemo && taskOpen && phase == .active {
+                wantsDemo = false
+                startDemo()
+            }
         }) { item in
             NavigationStack { sheetContents(item) }
                 .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
@@ -103,12 +109,15 @@ struct P42LabView: View {
     }
 
     @ViewBuilder var challenge: some View {
-        sam("Sam", paused ? "练习已暂停。准备好后继续。" :
+        sam("Sam", demo ? (model.node == .findBook ? "示范：Sam 指向椅子上的书。接下来请你自己试。" : "示范：Sam 把书从椅子移到桌上，再放回原处。接下来请你自己试。") : paused ? "练习已暂停。准备好后继续。" :
             (model.node == .findBook ? "先听一听，再点房间里的物品。" : "听 Sam 说。可以拖动物品，也可以先点物品、再点位置。"))
         if visibleHint >= 3 && visibleHint <= 6 {
             Text(hintText(visibleHint)).font(.body.weight(.medium)).padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading).background(P41LandingColors.mist, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityIdentifier("p42.caption")
+            button("收起本题提示", "eye.slash", "p42.hideHint") {
+                session.hideHint(); if session.failure == nil { visibleHint = 0 }
+            }
         }
         if paused {
             button("继续练习", "play", "p42.resume") { paused = false }
@@ -119,7 +128,7 @@ struct P42LabView: View {
                 VStack { replay; slow }
             }
             Text(audioLabel).font(.footnote).accessibilityValue(sound.status).accessibilityIdentifier("p42.audioState")
-            Text(session.message).font(.callout).accessibilityIdentifier("p42.status")
+            Text(model.events.last?.node == model.node ? session.message : "").font(.callout).accessibilityIdentifier("p42.status")
             Text("本题有效错答：\(model.mistakes)").font(.footnote)
                 .accessibilityValue(String(model.mistakes)).accessibilityIdentifier("p42.attempts")
             if model.mistakes >= 2 {
@@ -175,13 +184,14 @@ struct P42LabView: View {
         guard taskOpen else { visibleHint = 0; return }
         visibleHint = model.events.reversed().compactMap { e -> Int? in
             guard e.session == model.session, e.node == model.node else { return nil }
+            if case .hideHint = e.operation { return 0 }
             if case .hint(let h) = e.operation { return h == 7 ? 0 : h }
             return nil
         }.first ?? 0
     }
     func clearVisuals() { visibleHint = 0; marked = nil; paused = false; demo = false; demoOffset = 0 }
     func quiet() {
-        actionEpoch = UUID(); sampler?.cancel(); sampler = nil; demo = false; demoOffset = 0; marked = nil
+        actionEpoch = UUID(); wantsDemo = false; sampler?.cancel(); sampler = nil; demo = false; demoOffset = 0; marked = nil
         sound.silence(session)
     }
     func playPrompt(slow: Bool = false, replay: Bool = false) {
@@ -201,7 +211,7 @@ struct P42LabView: View {
     }
     func interact(_ o: RoomObject) {
         guard session.failure == nil, !demo, !paused else { return }
-        if model.exploring { returnFocus = "p42.explore"; showWord(o); return }
+        if model.exploring { returnFocus = "p42.object." + o.rawValue; showWord(o); return }
         guard taskOpen else { return }
         let prior = model
         session.tap(o)
@@ -235,13 +245,19 @@ struct P42LabView: View {
         quiet()
         if level == 7 { session.demonstrate() } else { session.setHint(level) }
         guard session.failure == nil else { return }
-        visibleHint = level; sheet = nil
-        if level == 7 { startDemo() }
+        visibleHint = level; wantsDemo = level == 7; sheet = nil
     }
     func startDemo() {
         demo = true
         let place = model.node == .placeBook
         marked = .book
+        // An explicit demonstration can speak the target, but it is never a scored prompt.
+        sound.preview(place ? "The book is on the desk." : "A book.", in: session) {
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: place
+                    ? "示范：书从椅子移到桌面，然后归位。请你自己试。" : "示范：椅子上的蓝书。现在请你自己试。")
+            }
+        }
         sampler = Task { @MainActor in
             if place {
                 let frames = reduceMotion ? 1 : 15

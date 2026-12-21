@@ -102,6 +102,15 @@ final class P42SessionTests: XCTestCase {
         restored.tap(.book)
         XCTAssertEqual(restored.snapshot.results.last?.assessment, .afterRetry)
         XCTAssertEqual(restored.snapshot.results.count, 3)
+
+        restored.setHint(5)
+        restored.hideHint()
+        let hidden = P42Session(store: db)
+        XCTAssertEqual(hidden.snapshot.events.last?.operation, .hideHint)
+        XCTAssertEqual(hidden.snapshot.hint, 5)
+        try heard(hidden)
+        hidden.drop(.book, on: .desk)
+        XCTAssertEqual(hidden.snapshot.results.last?.assessment, .assisted)
     }
 
     @MainActor
@@ -144,7 +153,15 @@ final class P42SessionTests: XCTestCase {
         var reject = false
         let db = try sandbox { if reject { throw P42Sandbox.Failure.unavailable } }
         let s = P42Session(store: db)
+        reject = true
+        XCTAssertNil(s.playbackBegan())
+        XCTAssertNotNil(s.failure)
+        XCTAssertNil(try db.load())
+        s.reloadSaved()
+        XCTAssertNil(s.failure)
+        reject = false
         s.skip()
+        XCTAssertEqual(s.snapshot.node, .placeBook)
         try heard(s)
         let old = s.snapshot
         reject = true

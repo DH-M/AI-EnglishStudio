@@ -27,6 +27,7 @@ struct P42Map {
 }
 
 struct P42RoomScene: View {
+    let focus: AccessibilityFocusState<String?>.Binding
     let finding: Bool
     let placed: Bool
     let demoOffset: CGFloat
@@ -106,6 +107,7 @@ struct P42RoomScene: View {
         }
         .accessibilityLabel(label).accessibilityValue(value)
         .accessibilityIdentifier("p42.object." + o.rawValue)
+        .accessibilityFocused(focus, equals: "p42.object." + o.rawValue)
         .position(x: r.midX, y: r.midY)
     }
 }

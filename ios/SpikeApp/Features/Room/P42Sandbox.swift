@@ -23,6 +23,7 @@ enum P42Operation: Codable, Equatable {
     case dropped(RoomObject, RoomObject?)
     case blank
     case hint(Int)
+    case hideHint
     case explore(Bool)
     case inspect(RoomObject)
     case skip

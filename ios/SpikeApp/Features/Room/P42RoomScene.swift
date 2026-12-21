@@ -2,10 +2,16 @@ import SwiftUI
 
 /// The drawing, focus frame, drop hit-test and the native drag use the same room coordinates.
 struct P42Map {
+    enum Framing: Equatable {
+        case lesson, summary
+        var height: CGFloat { self == .lesson ? 402 : 162 }
+        var originY: CGFloat { self == .lesson ? 5 : 200 }
+    }
     var size: CGSize
-    var scale: CGFloat { max(0.001, min(size.width / 390, size.height / 330)) }
+    var framing: Framing = .lesson
+    var scale: CGFloat { max(0.001, min(size.width / 390, size.height / framing.height)) }
     var x: CGFloat { (size.width - 390 * scale) / 2 }
-    var y: CGFloat { (size.height - 330 * scale) / 2 - 62 * scale }
+    var y: CGFloat { (size.height - framing.height * scale) / 2 - framing.originY * scale }
     static let deskOffset = CGSize(width: -106, height: -35)
     func region(_ object: RoomObject, moved: CGSize = .zero) -> CGRect {
         var r: CGRect
@@ -28,11 +34,12 @@ struct P42Map {
 
 struct P42RoomScene: View {
     let focus: AccessibilityFocusState<String?>.Binding
-    let finding: Bool
+    let framing: P42Map.Framing
     let placed: Bool
     let demoOffset: CGFloat
     let selected: RoomObject?
     let broad: Bool
+    let acceptingInput: Bool
     let draggable: Bool
     let tap: (RoomObject) -> Void
     let drop: (RoomObject?) -> Void
@@ -41,7 +48,7 @@ struct P42RoomScene: View {
 
     var body: some View {
         GeometryReader { geo in
-            let map = P42Map(size: geo.size)
+            let map = P42Map(size: geo.size, framing: framing)
             let factor = placed ? CGFloat(1) : demoOffset
             let progress = CGSize(width: P42Map.deskOffset.width * factor, height: P42Map.deskOffset.height * factor)
             let moved = CGSize(width: progress.width + translation.width / map.scale,
@@ -62,7 +69,7 @@ struct P42RoomScene: View {
                         }
                     }
                 }
-                .contentShape(Rectangle()).onTapGesture(perform: background).accessibilityHidden(true)
+                .contentShape(Rectangle()).onTapGesture { if acceptingInput { background() } }.accessibilityHidden(true)
                 target(.desk, map: map, moved: moved)
                 target(.cup, map: map, moved: moved)
                 target(.book, map: map, moved: moved)
@@ -78,16 +85,17 @@ struct P42RoomScene: View {
             .clipped()
             .accessibilityElement(children: .contain).accessibilityIdentifier("p42.room")
         }
-        .aspectRatio(390.0/330.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .aspectRatio(390 / framing.height, contentMode: .fit)
     }
 
     @ViewBuilder private func target(_ o: RoomObject, map: P42Map, moved: CGSize) -> some View {
         let r = map.region(o, moved: moved)
         let label: String = switch o { case .book: "书"; case .cup: "杯子"; case .desk: "书桌" }
-        let value = !finding && o == .book ? (placed ? "on-desk" : "on-chair") : "available"
         Group {
-            if o == .book, draggable {
+            if !acceptingInput {
+                Color.clear.frame(width: r.width, height: r.height)
+                    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isImage)
+            } else if o == .book, draggable {
                 Rectangle().fill(.clear).frame(width: r.width, height: r.height).contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("p42.scene"))
                         .updating($translation) { e, t, _ in
@@ -105,7 +113,9 @@ struct P42RoomScene: View {
                 }.buttonStyle(.plain)
             }
         }
-        .accessibilityLabel(label).accessibilityValue(value)
+        .accessibilityLabel(label)
+        .accessibilityValue(placed && o == .book ? "在书桌上" : "")
+        .accessibilityAddTraits(selected == o ? .isSelected : [])
         .accessibilityIdentifier("p42.object." + o.rawValue)
         .accessibilityFocused(focus, equals: "p42.object." + o.rawValue)
         .position(x: r.midX, y: r.midY)

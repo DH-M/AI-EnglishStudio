@@ -13,9 +13,11 @@ enum P42AudioClips {
         "put the book on the desk": "put-book",
         "the book is on the desk": "book-is-on-desk",
         "on the desk": "on-desk",
-        "cup": "word-cup",
-        "book": "word-book",
-        "desk": "word-desk",
+        // R2: distinct versioned voice only for whole-word cards. Sentence and
+        // article phrases keep the original Sam voice.
+        "cup": "word-cup-kristin-r2-v1",
+        "book": "word-book-kristin-r2-v1",
+        "desk": "word-desk-kristin-r2-v1",
     ]
     private static let p41Words: [String: RoomLine] = ["a book": .book, "a desk": .desk, "a cup": .cup]
 

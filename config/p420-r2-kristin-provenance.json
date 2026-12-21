@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "scope": "P4.2.0-R2 isolated whole-word cards only",
+  "selectedSource": "B",
+  "source": {
+    "model": "en_US-kristin-medium",
+    "locale": "en-US",
+    "revision": "bae641dcb5a608cff81ccaf7ff018baaca1a33e1",
+    "modelSha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+    "configSha256": "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c",
+    "rights": "Public domain (US), LibriVox, train from scratch; synthetic output, no upstream weights or training files",
+    "modelCard": "https://huggingface.co/rhasspy/piper-voices/blob/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/kristin/medium/MODEL_CARD",
+    "training": "https://brycebeattie.com/files/tts/",
+    "upstreamPolicy": "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-trained-from-scratch"
+  },
+  "previewZipSha256": "22f3220ee1ff6312f2e4484f7993e00f363bef71f1d756e2ad5de49af632e2c9",
+  "previewManifestSha256": "5e226c46092b9e9d19e7fbfad5681117c92b8b3145b902b5f7008cfbd294cbcd",
+  "production": {
+    "toolchain": {
+      "ffmpeg": "9.1",
+      "piper": "2023.11.14-2",
+      "lengthScale": 1.1,
+      "sentenceSilence": 0.18
+    },
+    "piperDistributionSha256": "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",
+    "noiseScale": 0.667,
+    "noiseW": 0.8,
+    "phonemizer": "en (upstream model config)",
+    "codec": "AAC-LC",
+    "sampleRateHz": 22050,
+    "channels": 1,
+    "targetKbps": 96,
+    "comparisonGain": "Active RMS target -23 dBFS (20 ms windows, -40 dBFS gate); sample peak ceiling -4 dBFS before encoding; gain only, no trim; fast-start M4A",
+    "binding": "Approved output copies exact volume-matched audition bytes. No synthesis, respeed or re-encode for integration."
+  },
+  "clips": [
+    {
+      "word": "book",
+      "renderedText": "Book.",
+      "approvedPath": "p420-listening/word-book-kristin-r2-v1.m4a",
+      "previewPath": "audition-matched/b-book.m4a",
+      "masterWavPath": "candidate-kristin/master/book.wav",
+      "masterWavSha256": "c0828aebaab72e292edcf0e165238a0db8970925a8444d2ff826aefb287a80b7",
+      "approvedSha256": "2c73cc6776ad3819aeb7430e616ab6afecfd2d89bd21ba531fae6250c535b2ee",
+      "previousSamSha256": "27ec26bd718b88463d26c15a7abbb85a55db4039e68bd5eec90c35e24b41dc70",
+      "bytes": 9098,
+      "gainDb": -9.0347,
+      "durationMs": 818.55,
+      "peakDbfs": -9.0273
+    },
+    {
+      "word": "cup",
+      "renderedText": "Cup.",
+      "approvedPath": "p420-listening/word-cup-kristin-r2-v1.m4a",
+      "previewPath": "audition-matched/b-cup.m4a",
+      "masterWavPath": "candidate-kristin/master/cup.wav",
+      "masterWavSha256": "bee521b267177c67ea238d637115205d081333b33c232fce1f91681882df3aae",
+      "approvedSha256": "448471dbbd23325d614d8d4c477f32b213c95b7859909773ebfa41334405f8a4",
+      "previousSamSha256": "59a505aaa7d8dfb9d0121dca2e1a32aa7277b4d60b00c2761b9c00c5be00df1d",
+      "bytes": 6900,
+      "gainDb": -6.0449,
+      "durationMs": 725.67,
+      "peakDbfs": -6.1422
+    },
+    {
+      "word": "desk",
+      "renderedText": "Desk.",
+      "approvedPath": "p420-listening/word-desk-kristin-r2-v1.m4a",
+      "previewPath": "audition-matched/b-desk.m4a",
+      "masterWavPath": "candidate-kristin/master/desk.wav",
+      "masterWavSha256": "eb5e7ac4b03e3a0fe517c6c7f6834daee763753ac6c5df9c66f01a32d5957855",
+      "approvedSha256": "b449a717b8d5949510eec14eae5f15573b95669612b89feb63aef1ba28d10ade",
+      "previousSamSha256": "87093c6ef33932478d71bcff287d5b76a9a1dc67446539067718e900c57e1905",
+      "bytes": 10450,
+      "gainDb": -8.1143,
+      "durationMs": 934.65,
+      "peakDbfs": -8.1416
+    }
+  ]
+}

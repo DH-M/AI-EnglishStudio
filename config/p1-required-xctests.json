@@ -71,5 +71,6 @@
   "P42SessionTests/testLegacyV1LiteralKeepsAssessmentAndDoesNotAwardNewIndependentCredit",
   "P42SessionTests/testPauseReplacementAndFailedStartWriteCannotForgeCompletion",
   "P42SessionTests/testS05FirstPrimaryLegacyReplayEntryAndSlowThenCancelledDrag",
-  "P42SessionTests/testS05SystemReplayInterruptedAfterPriorCompleteAndActualInstalledVoiceRate"
+  "P42SessionTests/testS05SystemReplayInterruptedAfterPriorCompleteAndActualInstalledVoiceRate",
+  "P42AudioClipsTests/testApprovedR2WordsAreExactKristinAudioAndPlayOffline"
 ]

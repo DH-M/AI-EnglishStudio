@@ -49,6 +49,49 @@ final class P42PrototypeUITests: XCTestCase {
                        "\(id): expected \(expected), got \(String(describing: e.value))", file: file, line: line)
     }
 
+    @MainActor private func label(_ app: XCUIApplication, _ id: String, _ expected: String,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        let e = element(app, id)
+        XCTAssertTrue(e.waitForExistence(timeout: 8), id, file: file, line: line)
+        let check = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", expected), object: e)
+        XCTAssertEqual(XCTWaiter.wait(for: [check], timeout: 8), .completed,
+                       "\(id): expected \(expected), got \(e.label)", file: file, line: line)
+    }
+
+    @MainActor private func labelContains(_ app: XCUIApplication, _ id: String, _ fragment: String,
+                                         file: StaticString = #filePath, line: UInt = #line) {
+        let e = element(app, id)
+        XCTAssertTrue(e.waitForExistence(timeout: 8), id, file: file, line: line)
+        XCTAssertTrue(e.label.localizedCaseInsensitiveContains(fragment),
+                      "\(id): expected \(fragment) in \(e.label)", file: file, line: line)
+    }
+
+    @MainActor private func more(_ app: XCUIApplication, _ action: String) {
+        tap(app, "p42.more")
+        let item = element(app, action)
+        if item.waitForExistence(timeout: 2), item.isHittable {
+            item.tap()
+            return
+        }
+        // Native menu rows may expose just their displayed name rather than a SwiftUI ID.
+        let displayed = action == "p42.explore" ? "去自由探索" : "听音原型设置"
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", displayed)).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 5), displayed)
+        XCTAssertTrue(named.isHittable, displayed)
+        named.tap()
+    }
+
+    private enum Step: String {
+        case find = "第 1 步，共 2 步"
+        case place = "第 2 步，共 2 步"
+        case finished = "本轮小结"
+    }
+
+    @MainActor private func step(_ app: XCUIApplication, _ current: Step,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        label(app, "p42.lesson", current.rawValue, file: file, line: line)
+    }
+
     @MainActor private func enter(_ app: XCUIApplication) {
         let explore = app.tabBars.buttons["探索"]
         XCTAssertTrue(explore.waitForExistence(timeout: 15))
@@ -59,7 +102,7 @@ final class P42PrototypeUITests: XCTestCase {
     @MainActor private func playAndFinish(_ app: XCUIApplication, _ id: String = "p42.listen") {
         tap(app, id)
         // This is the real player result, not a fixed-duration sleep or a fake completion.
-        value(app, "p42.audioState", "finished")
+        label(app, "p42.audioState", "已播放完，可以试着操作。")
     }
 
     @MainActor private func attach(_ image: XCUIScreenshot, name: String) {
@@ -72,13 +115,15 @@ final class P42PrototypeUITests: XCTestCase {
     @MainActor private func quietQuestion(_ app: XCUIApplication) {
         XCTAssertFalse(element(app, "p42.caption").exists, "The initial challenge must not render a caption.")
         // All real objects remain accessible. None may single itself out as the answer.
+        var initialValues = Set<String>()
         for id in ["book", "cup", "desk"] {
             let item = element(app, "p42.object." + id)
             XCTAssertTrue(item.waitForExistence(timeout: 4), id)
             XCTAssertFalse(item.isSelected, id)
-            XCTAssertEqual(item.value as? String, "available", "No target-only initial accessibility clue: " + id)
+            initialValues.insert(item.value as? String ?? "")
             XCTAssertFalse(item.label.isEmpty, id)
         }
+        XCTAssertEqual(initialValues.count, 1, "No target-only accessibility value before the user hears or asks.")
         let leaked = app.descendants(matching: .any).matching(
             NSPredicate(format: "label CONTAINS[cd] %@ OR value CONTAINS[cd] %@", "Find the book", "Find the book"))
         XCTAssertEqual(leaked.count, 0, "A hidden target cue must not survive in the accessibility tree.")
@@ -88,69 +133,104 @@ final class P42PrototypeUITests: XCTestCase {
         let app = makeApp()
         app.launch()
         enter(app)
-        value(app, "p42.lesson", "S04a")
+        step(app, .find)
         quietQuestion(app)
-        value(app, "p42.audioState", "idle")
+        label(app, "p42.audioState", "准备好时再开始。")
+        label(app, "p42.listen", "听 Sam 说")
+        XCTAssertFalse(element(app, "p42.replay").exists, "There is one primary playback control.")
+        XCTAssertFalse(element(app, "p42.ledger").exists, "Technical logs do not belong in the learning flow.")
+        XCTAssertEqual(wordsInAccessibility(app, "S04a").count, 0)
         attach(app.screenshot(), name: "P42-Listen")
         tap(app, "p42.object.book") // early correct touch is not evidence of hearing
-        value(app, "p42.lesson", "S04a")
-        value(app, "p42.attempts", "0")
+        step(app, .find)
+        XCTAssertFalse(element(app, "p42.correct").exists)
 
         playAndFinish(app)
         tap(app, "p42.object.cup") // a real, wrong object
-        value(app, "p42.attempts", "1")
+        XCTAssertTrue(element(app, "p42.correct").waitForExistence(timeout: 5))
         tap(app, "p42.correct")
-        value(app, "p42.attempts", "0")
-        value(app, "p42.lesson", "S04a")
+        XCTAssertFalse(element(app, "p42.correct").exists)
+        step(app, .find)
         playAndFinish(app, "p42.slow")
         tap(app, "p42.help")
+        XCTAssertTrue(element(app, "p42.hint.5").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, "p42.caption").exists, "Opening help alone cannot expose the answer.")
+        attach(app.screenshot(), name: "P42-Help")
         tap(app, "p42.hint.5")
         XCTAssertTrue(element(app, "p42.caption").waitForExistence(timeout: 5))
         tap(app, "p42.hideHint")
         XCTAssertFalse(element(app, "p42.caption").exists)
+        tap(app, "p42.help")
         tap(app, "p42.panel")
         tap(app, "p42.panel.reveal")
+        XCTAssertTrue(element(app, "p42.part.0").waitForExistence(timeout: 5))
         tap(app, "p42.panel.loop")
         tap(app, "p42.closeSheet") // loop must not advance the lesson
-        value(app, "p42.lesson", "S04a")
-        tap(app, "p42.explore")
+        step(app, .find)
+        more(app, "p42.explore")
         tap(app, "p42.object.book")
         let word = element(app, "p42.card.word")
         XCTAssertTrue(word.waitForExistence(timeout: 6))
         XCTAssertEqual(word.label, "book")
+        attach(app.screenshot(), name: "P42-WordCard")
         tap(app, "p42.card.play")
         tap(app, "p42.closeSheet")
         tap(app, "p42.explore")
-        value(app, "p42.lesson", "S04a")
-        value(app, "p42.attempts", "0")
-        playAndFinish(app, "p42.replay")
+        step(app, .find)
+        XCTAssertFalse(element(app, "p42.correct").exists)
+        label(app, "p42.listen", "再听一次")
+        playAndFinish(app)
         tap(app, "p42.object.book")
-        value(app, "p42.lesson", "S05")
-        value(app, "p42.object.book", "on-chair")
+        step(app, .place)
 
         // The learner can leave between nodes and come back without auto-play.
         app.terminate()
         app.launch()
         enter(app)
-        value(app, "p42.lesson", "S05")
-        value(app, "p42.audioState", "idle")
+        step(app, .place)
+        label(app, "p42.audioState", "准备好时再开始。")
         playAndFinish(app)
         tap(app, "p42.object.book")
         tap(app, "p42.object.desk")
-        value(app, "p42.lesson", "finished")
-        value(app, "p42.object.book", "on-desk")
-        value(app, "p42.result.S04a", "assisted")
-        value(app, "p42.result.S05", "independentFirst")
-        value(app, "p42.summary", "XP 10 · 2")
+        step(app, .finished)
+        value(app, "p42.object.book", "在书桌上")
+        labelContains(app, "p42.result.S04a", "找到了书")
+        labelContains(app, "p42.result.S05", "把书放到书桌上")
+        labelContains(app, "p42.method.S04a", "慢速播放后完成")
+        labelContains(app, "p42.method.S04a", "重听后完成")
+        labelContains(app, "p42.method.S04a", "看过英文提示")
+        label(app, "p42.method.S05", "原速播完后完成。")
+        label(app, "p42.summary", "今日完成 2 / 2 项")
+        for detail in ["S04a", "S05", "independentFirst", "requested", "cancelledDrop"] {
+            XCTAssertEqual(wordsInAccessibility(app, detail).count, 0,
+                           "Keep raw diagnostics out of the learner's spoken labels: \(detail).")
+        }
+        attach(app.screenshot(), name: "P42-Summary")
+        tap(app, "p42.growth")
+        labelContains(app, "p42.xp.round", "10")
+        labelContains(app, "p42.xp.day", "10")
+        labelContains(app, "p42.xp.total", "10")
+
+        // These settings are independent from each other and from the saved exercise.
+        more(app, "p42.settings")
+        let oneGoal = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "1 项")).firstMatch
+        XCTAssertTrue(oneGoal.waitForExistence(timeout: 5))
+        XCTAssertTrue(oneGoal.isHittable)
+        oneGoal.tap()
+        tap(app, "p42.rewardVisibility")
+        tap(app, "p42.closeSheet")
+        XCTAssertFalse(element(app, "p42.growth").exists)
+        labelContains(app, "p42.summary", "/ 1 项")
 
         // Relaunch after the committing tap: never award/animate S05 a second time.
         app.terminate()
         app.launch()
         enter(app)
-        value(app, "p42.lesson", "finished")
-        value(app, "p42.object.book", "on-desk")
-        value(app, "p42.result.S04a", "assisted")
-        value(app, "p42.summary", "XP 10 · 2")
+        step(app, .finished)
+        value(app, "p42.object.book", "在书桌上")
+        labelContains(app, "p42.result.S04a", "找到了书")
+        labelContains(app, "p42.summary", "/ 1 项")
+        XCTAssertFalse(element(app, "p42.growth").exists)
     }
 
     // The fault is specific to a valid per-test fixture and the first S04a completion
@@ -181,12 +261,12 @@ final class P42PrototypeUITests: XCTestCase {
         tap(app, "p42.object.book")
         XCTAssertTrue(element(app, "p42.retrySave").waitForExistence(timeout: 5),
                       "The injected completion write must visibly fail, not silently navigate.")
-        value(app, "p42.lesson", "S04a")
+        step(app, .find)
         XCTAssertFalse(element(app, "p42.result.S04a").exists)
     }
 
     @MainActor private func assertUnrevealedPlacement(_ app: XCUIApplication) {
-        value(app, "p42.lesson", "S05")
+        step(app, .place)
         XCTAssertFalse(element(app, "p42.caption").exists)
         for phrase in ["Put the book", "On the desk", "放到书桌上", "把书", "关键词", "示范："] {
             XCTAssertEqual(wordsInAccessibility(app, phrase).count, 0,
@@ -194,7 +274,6 @@ final class P42PrototypeUITests: XCTestCase {
         }
         XCTAssertFalse(element(app, "p42.object.book").isSelected)
         XCTAssertFalse(element(app, "p42.object.desk").isSelected)
-        value(app, "p42.object.book", "on-chair")
         XCTAssertFalse(element(app, "p42.retrySave").exists)
     }
 
@@ -234,10 +313,11 @@ final class P42PrototypeUITests: XCTestCase {
         assertUnrevealedPlacement(app)
         tap(app, "p42.object.book")
         tap(app, "p42.object.desk")
-        value(app, "p42.lesson", "finished")
-        value(app, "p42.result.S04a", "visualOnly")
-        value(app, "p42.result.S05", "independentFirst")
-        value(app, "p42.summary", "XP 10 · 2")
+        step(app, .finished)
+        labelContains(app, "p42.method.S04a", "未有完整题干播放")
+        labelContains(app, "p42.method.S04a", "看过英文提示")
+        label(app, "p42.method.S05", "原速播完后完成。")
+        label(app, "p42.summary", "今日完成 2 / 2 项")
     }
 
     @MainActor func testChineseHintSaveRetryPreservesGuidedBookmark() {
@@ -267,7 +347,7 @@ final class P42PrototypeUITests: XCTestCase {
         tap(app, "p41.room.exit")
         enter(app)
         assertUnrevealedPlacement(app)
-        value(app, "p42.audioState", "idle")
+        label(app, "p42.audioState", "准备好时再开始。")
     }
 
     @MainActor func testKeywordSaveFailureReloadAndRelaunchRestoreOnlyCurrentHint() {
@@ -277,7 +357,7 @@ final class P42PrototypeUITests: XCTestCase {
         exposeHint(app, 4, containing: "关键词")
         assertFailedAtFindBook(app)
         tap(app, "p42.restoreSaved")
-        value(app, "p42.lesson", "S04a")
+        step(app, .find)
         XCTAssertTrue(element(app, "p42.caption").waitForExistence(timeout: 5))
         XCTAssertGreaterThan(wordsInAccessibility(app, "关键词").count, 0)
         XCTAssertFalse(element(app, "p42.retrySave").exists)
@@ -286,7 +366,7 @@ final class P42PrototypeUITests: XCTestCase {
         app.launchEnvironment["P42_UI_FAIL_NEXT_S04_ADVANCE"] = nil
         app.launch()
         enter(app)
-        value(app, "p42.lesson", "S04a")
+        step(app, .find)
         XCTAssertTrue(element(app, "p42.caption").waitForExistence(timeout: 5))
         XCTAssertGreaterThan(wordsInAccessibility(app, "关键词").count, 0)
         tap(app, "p42.object.book") // recover the actual earlier full play, not a new one
@@ -308,17 +388,17 @@ final class P42PrototypeUITests: XCTestCase {
         playAndFinish(app)
         tap(app, "p42.object.book")
         tap(app, "p42.object.desk")
-        value(app, "p42.lesson", "finished")
-        value(app, "p42.result.S04a", "afterDemo")
-        value(app, "p42.result.S05", "independentFirst")
+        step(app, .finished)
+        labelContains(app, "p42.method.S04a", "看完示范后自行完成")
+        label(app, "p42.method.S05", "原速播完后完成。")
 
         tap(app, "p42.restart")
-        value(app, "p42.lesson", "S04a")
+        step(app, .find)
         quietQuestion(app)
         XCTAssertEqual(wordsInAccessibility(app, "示范：Sam").count, 0)
-        value(app, "p42.audioState", "idle")
+        label(app, "p42.audioState", "准备好时再开始。")
         tap(app, "p42.object.book")
-        value(app, "p42.lesson", "S04a")
+        step(app, .find)
         XCTAssertFalse(element(app, "p42.result.S04a").exists)
     }
 
@@ -353,7 +433,14 @@ final class P42PrototypeUITests: XCTestCase {
         enter(app)
         playAndFinish(app)
         tap(app, "p42.object.book")
-        value(app, "p42.lesson", "S05")
+        step(app, .place)
+        tap(app, "p42.help")
+        tap(app, "p42.panel")
+        tap(app, "p42.panel.reveal")
+        labelContains(app, "p42.part.1", "Put the book")
+        labelContains(app, "p42.part.2", "On the desk")
+        attach(app.screenshot(), name: "P42-CloseListening")
+        tap(app, "p42.closeSheet")
         playAndFinish(app)
         let book = element(app, "p42.object.book"), desk = element(app, "p42.object.desk")
         let cup = element(app, "p42.object.cup")
@@ -369,8 +456,8 @@ final class P42PrototypeUITests: XCTestCase {
         let origin = book.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
         let target = desk.coordinate(withNormalizedOffset: .init(dx: 0.68, dy: 0.47))
         origin.press(forDuration: 0.40, thenDragTo: target)
-        value(app, "p42.lesson", "finished")
-        value(app, "p42.object.book", "on-desk")
+        step(app, .finished)
+        value(app, "p42.object.book", "在书桌上")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "p42.object.book").count, 1)
         let moved = book.frame, currentCup = cup.frame
         // Anchor the old chair region to the still-visible cup, not to a screen row:
@@ -386,7 +473,7 @@ final class P42PrototypeUITests: XCTestCase {
         let ghost = try blueCoverFraction(a1, in: chair, screen: app.frame)
         XCTAssertGreaterThan(onDesk, 0.035, "New book hotspot must align with the *drawn* cover.")
         XCTAssertLessThan(ghost, before * 0.15, "A second cover must not remain on the chair.")
-        value(app, "p42.result.S04a", "independentFirst")
-        value(app, "p42.summary", "XP 10 · 2")
+        label(app, "p42.method.S04a", "原速播完后完成。")
+        label(app, "p42.summary", "今日完成 2 / 2 项")
     }
 }

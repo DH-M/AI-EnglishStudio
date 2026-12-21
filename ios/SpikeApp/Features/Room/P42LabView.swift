@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-enum P42Sheet: String, Identifiable { case help, panel, words, card, ledger; var id: String { rawValue } }
+enum P42Sheet: String, Identifiable { case help, panel, words, card, settings; var id: String { rawValue } }
 extension P42Node {
     var code: String { switch self { case .findBook: "S04a"; case .placeBook: "S05"; case .finished: "finished" } }
     var request: String { switch self { case .findBook: "Find the book."; case .placeBook: "Put the book on the desk."; case .finished: "" } }
@@ -14,6 +14,8 @@ struct P42LabView: View {
     @StateObject var sound = P42LabVoice()
     @Environment(\.scenePhase) var phase
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dynamicTypeSize) var textSize
+    @Environment(\.dismiss) var dismiss
     @AccessibilityFocusState var focus: String?
     @State var sheet: P42Sheet?
     @State var returnFocus = ""
@@ -35,9 +37,20 @@ struct P42LabView: View {
     @State var sampler: Task<Void, Never>?
     @State var actionEpoch = UUID()
     @State var paused = false
-    @State var showingRewards = true
-    @State var goal = P42Goal.two
+    @State var preferences = P42LabView.preferenceStore.load()
+    private static var preferenceStore: P42RewardPreferencesStore {
+        #if DEBUG
+        // Simulator tests share an installation but must not share learning preferences.
+        if let value = ProcessInfo.processInfo.environment["P42_FIXTURE_SESSION"],
+           let id = UUID(uuidString: value),
+           let defaults = UserDefaults(suiteName: "aiEnglishStudio.p42Fixture.\(id.uuidString)") {
+            return P42RewardPreferencesStore(defaults: defaults)
+        }
+        #endif
+        return P42RewardPreferencesStore()
+    }
     @State var part = 0
+    @State var shouldPlaySlowAfterHelp = false
     @State var confirmingSkip = false
     var model: P42Snapshot { session.snapshot }
     // Corrected taps are not shown as language errors. The reducer still keeps
@@ -54,51 +67,104 @@ struct P42LabView: View {
     }
     var taskOpen: Bool { model.node != .finished && !model.exploring }
 
+    var lessonTitle: String {
+        if model.exploring { return "自由探索" }
+        switch model.node {
+        case .findBook: return "第 1 步，共 2 步"
+        case .placeBook: return "第 2 步，共 2 步"
+        case .finished: return "本轮小结"
+        }
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 15) {
-                Text("FIELD LESSON  01     /     LISTENING LAB")
-                    .font(.caption2.bold()).tracking(1.4).foregroundStyle(P41Ink.brass)
-                HStack(alignment: .firstTextBaseline) {
-                    Text("My Room").font(.custom("Georgia", size: 37, relativeTo: .largeTitle))
-                    Spacer()
-                    Text(model.exploring ? "自由探索" : (model.node == .finished ? "本轮小结" : model.node == .findBook ? "01 / 02" : "02 / 02"))
-                        .font(.subheadline.weight(.medium))
-                        .accessibilityValue(model.node.code).accessibilityIdentifier("p42.lesson")
-                }
-                P42RoomScene(focus: $focus, finding: model.node == .findBook, placed: model.bookOnDesk, demoOffset: demoOffset,
-                    selected: marked ?? model.selection, broad: visibleHint == 3 && taskOpen,
-                    draggable: model.node == .placeBook && !model.exploring && !paused && !demo && session.failure == nil,
-                    tap: interact, drop: place, background: {
-                        if taskOpen && !demo && !paused && session.failure == nil { session.backgroundTap() }
-                    })
-                if let failure = session.failure {
-                    Text(failure).foregroundStyle(.red).font(.callout)
-                    button("重试保存或读取", "arrow.clockwise", "p42.retrySave") { retryCheckpoint() }
-                    button("恢复已保存的位置", "arrow.uturn.backward", "p42.restoreSaved") {
-                        quiet(); session.reloadSaved(); clearVisuals()
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if model.node != .finished || model.exploring {
+                        room.id("p42.scene.top")
+                        VStack(alignment: .leading, spacing: 10) {
+                            if model.exploring {
+                                sam("自由探索", "点房间里的物品，查看词卡并听发音。返回后仍是原题。")
+                                button("回到听音练习", "arrow.uturn.left", "p42.explore") { toggleExplore() }
+                            } else {
+                                challenge
+                            }
+                        }
+                        .padding(.horizontal, 17).padding(.top, 12)
+                    } else {
+                        resultsView.id("p42.scene.top")
                     }
-                }
-                if model.exploring {
-                    sam("自由探索", "点房间里的物品，查看词卡并听发音。返回后仍是原题。")
-                    button("回到听音练习", "arrow.uturn.left", "p42.explore") { toggleExplore() }
-                } else if model.node == .finished {
-                    resultsView
-                } else {
-                    challenge
-                }
-                Divider()
-                button("查看本轮操作记录", "list.bullet.rectangle", "p42.ledger") { open(.ledger, from: "p42.ledger") }
-                Text("独立体验原型 · 不改变正式课程、录音或学习进度。")
-                    .font(.footnote).foregroundStyle(P41LandingColors.quiet)
+                    if let failure = session.failure {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(failure).foregroundStyle(.red).font(.callout)
+                            button("重试保存或读取", "arrow.clockwise", "p42.retrySave") { retryCheckpoint() }
+                            button("恢复已保存的位置", "arrow.uturn.backward", "p42.restoreSaved") {
+                                quiet(); session.reloadSaved(); clearVisuals()
+                            }
+                        }.padding(.horizontal, 17).padding(.vertical, 12).id("p42.save.failure")
+                    }
+                    if textSize.isAccessibilitySize && !model.exploring {
+                        if taskOpen { lessonControls }
+                        else { resultActions }
+                        if taskOpen {
+                            button("回到房间画面", "arrow.up", "p42.roomTop") {
+                                proxy.scrollTo("p42.scene.top", anchor: .top)
+                                focus = "p42.lesson"
+                            }.padding(.horizontal, 17).padding(.bottom, 12)
+                        }
+                    }
+                }.frame(maxWidth: 520).frame(maxWidth: .infinity)
             }
-            .padding(18).frame(maxWidth: 520, alignment: .leading).frame(maxWidth: .infinity)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !textSize.isAccessibilitySize && !model.exploring {
+                    if taskOpen { lessonControls }
+                    else { resultActions }
+                }
+            }
+            .onChange(of: scope) { _, _ in
+                proxy.scrollTo("p42.scene.top", anchor: .top)
+            }
+            .onChange(of: session.failure) { _, failure in
+                if failure != nil {
+                    proxy.scrollTo("p42.save.failure", anchor: .bottom)
+                    focus = "p42.retrySave"
+                }
+            }
         }
         .foregroundStyle(P41Ink.ink).background(P41LandingColors.paper).tint(P41Ink.green)
-        .navigationTitle("听音工作室").navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $sheet, onDismiss: {
+        .navigationTitle("My Room").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("My Room").font(.custom("Georgia", size: 27, relativeTo: .headline))
+                    .accessibilityAddTraits(.isHeader)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if taskOpen {
+                        Button(paused ? "继续练习" : "暂停练习") {
+                            quiet(); paused.toggle()
+                        }.accessibilityIdentifier("p42.pause")
+                        Button("去自由探索") { toggleExplore() }
+                            .accessibilityIdentifier("p42.explore")
+                    }
+                    Button("听音原型设置") { open(.settings, from: "p42.more") }
+                        .accessibilityIdentifier("p42.settings")
+                } label: {
+                    Image(systemName: "ellipsis").font(.headline)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel("更多练习操作")
+                .accessibilityIdentifier("p42.more").accessibilityFocused($focus, equals: "p42.more")
+            }
+        }
+        .onChange(of: preferences) { _, value in Self.preferenceStore.save(value) }
+        .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } }), onDismiss: {
             sound.silence(session); part = 0
             focus = returnFocus
+            if shouldPlaySlowAfterHelp {
+                shouldPlaySlowAfterHelp = false
+                if phase == .active { playPrompt(slow: true, trigger: .slowControl) }
+            }
             if let hint = requestedHint {
                 requestedHint = nil
                 if hint.scope == scope && taskOpen && phase == .active && session.failure == nil {
@@ -112,10 +178,12 @@ struct P42LabView: View {
             } else {
                 session.cancelDemonstration()
             }
-        }) { item in
-            NavigationStack { sheetContents(item) }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-                .tint(P41Ink.green)
+        }) {
+            if let item = sheet {
+                NavigationStack { sheetContents(item) }
+                    .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                    .tint(P41Ink.green)
+            }
         }
         .alert("跳过这一步？", isPresented: $confirmingSkip) {
             Button("跳过") { quiet(); session.skip(); clearVisuals() }
@@ -137,53 +205,112 @@ struct P42LabView: View {
         }
     }
 
-    @ViewBuilder var challenge: some View {
-        sam("Sam", demo ? (model.node == .findBook ? "示范：Sam 指向椅子上的书。接下来请你自己试。" : "示范：Sam 把书从椅子移到桌上，再放回原处。接下来请你自己试。") : paused ? "练习已暂停。准备好后继续。" :
-            (model.node == .findBook ? "先听一听，再点房间里的物品。" : "听 Sam 说。可以拖动物品，也可以先点物品、再点位置。"))
-        if visibleHint >= 3 && visibleHint <= 6 {
-            Text(hintText(visibleHint)).font(.body.weight(.medium)).padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading).background(P41LandingColors.mist, in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityIdentifier("p42.caption")
-            button("收起本题提示", "eye.slash", "p42.hideHint") {
-                session.hideHint()
-            }
-        }
-        if paused {
-            button("继续练习", "play", "p42.resume") { paused = false }
-        } else {
-            button("听 Sam 说", "speaker.wave.2.fill", "p42.listen", prominent: true) { playPrompt() }
+    var room: some View {
+        P42RoomScene(focus: $focus, framing: .lesson, placed: model.bookOnDesk, demoOffset: demoOffset,
+            selected: marked ?? model.selection, broad: visibleHint == 3 && taskOpen, acceptingInput: true,
+            draggable: model.node == .placeBook && !model.exploring && !paused && !demo && session.failure == nil,
+            tap: interact, drop: place, background: {
+                if taskOpen && !demo && !paused && session.failure == nil { session.backgroundTap() }
+            })
+        .overlay(alignment: .topLeading) {
             ViewThatFits(in: .horizontal) {
-                HStack { replay; slow }
-                VStack { replay; slow }
-            }
-            Text(audioLabel).font(.footnote).accessibilityValue(sound.status).accessibilityIdentifier("p42.audioState")
-            Text(model.events.last?.node == model.node ? session.message : "").font(.callout).accessibilityIdentifier("p42.status")
-            Text("本题有效错答：\(displayedMistakes)").font(.footnote)
-                .accessibilityValue(String(displayedMistakes)).accessibilityIdentifier("p42.attempts")
-            if displayedMistakes >= 2 {
-                Text("想换一种听法？可以放慢语速，或打开「没听懂」看看提示。").font(.callout)
-            }
-            button("没听懂 · 帮助与字幕", "captions.bubble", "p42.help") { open(.help, from: "p42.help") }
-            if model.mistakes > 0 {
-                button("刚才是误触", "hand.raised", "p42.correct") { session.correctMistap() }
-            }
-            button("去自由探索", "safari", "p42.explore") { toggleExplore() }
-            button("精听面板", "waveform", "p42.panel") { open(.panel, from: "p42.panel") }
-            button("单词学习卡", "text.book.closed", "p42.word") { open(.words, from: "p42.word") }
-            HStack {
-                button("暂停", "pause", "p42.pause") { quiet(); paused = true }
-                button("跳过", "forward.end", "p42.skip") { quiet(); confirmingSkip = true }
-            }
+                HStack { roomBadge("晨光书房"); Spacer(minLength: 6); progressBadge }
+                VStack(alignment: .leading, spacing: 5) { roomBadge("晨光书房"); progressBadge }
+            }.padding(.horizontal, 12).padding(.top, 9).allowsHitTesting(false)
         }
     }
-    var replay: some View { button("再听一次", "arrow.clockwise", "p42.replay") { playPrompt(trigger: .userReplay) } }
-    var slow: some View { button("慢一点", "tortoise", "p42.slow") { playPrompt(slow: true, trigger: .slowControl) } }
+
+    var progressBadge: some View {
+        roomBadge(lessonTitle)
+            .accessibilityIdentifier("p42.lesson").accessibilityFocused($focus, equals: "p42.lesson")
+    }
+
+    func roomBadge(_ text: String) -> some View {
+        Text(text).font(.caption.weight(.semibold))
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(P41LandingColors.paper, in: Capsule()).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder var challenge: some View {
+        sam("Sam", demo ? (model.node == .findBook ? "示范：Sam 指向椅子上的书。接下来请你自己试。" : "示范：Sam 把书从椅子移到桌上，再放回原处。接下来请你自己试。") : paused ? "练习已暂停。准备好后继续。" :
+            (model.node == .findBook ? "先听一听，再点房间里的物品。" : "听我说，再挪动物品。也可以先点物品，再点位置。"))
+        if visibleHint >= 3 && visibleHint <= 6 {
+            Text(hintText(visibleHint)).font(.body.weight(.medium)).padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading).background(P41LandingColors.mist, in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityIdentifier("p42.caption")
+            button("收起本题提示", "eye.slash", "p42.hideHint") { session.hideHint() }
+        }
+        Text(audioLabel).font(.footnote).foregroundStyle(P41LandingColors.quiet)
+            .accessibilityIdentifier("p42.audioState")
+        if model.playbackState == .interrupted && model.promptHeard {
+            Text("之前已有一次完整播放；刚刚这次中断没有新增记录。")
+                .font(.footnote).foregroundStyle(P41LandingColors.quiet)
+        }
+        if model.events.last?.node == model.node && !session.message.isEmpty {
+            Text(session.message).font(.callout).accessibilityIdentifier("p42.status")
+        }
+        if displayedMistakes >= 2 {
+            Text("想换一种听法？可以放慢一点，或者打开「没听懂」。").font(.callout)
+        }
+        if displayedMistakes > 0 {
+            button("刚才是误触", "hand.raised", "p42.correct") { session.correctMistap() }
+        }
+    }
+
+    var lessonControls: some View {
+        VStack(spacing: 6) {
+            if paused {
+                button("继续练习", "play.fill", "p42.resume", prominent: true) { paused = false }
+            } else {
+                button(promptButtonTitle, promptIsActive ? "stop.fill" : "speaker.wave.2.fill", "p42.listen", prominent: true) {
+                    if promptIsActive { quiet() }
+                    else { playPrompt(trigger: model.playbackState == .finished ? .userReplay : .primary) }
+                }.disabled(session.failure != nil)
+            }
+            if textSize.isAccessibilitySize {
+                VStack(spacing: 6) { slow; helpButton }
+            } else {
+                HStack(spacing: 8) { slow; helpButton }
+            }
+            HStack {
+                Text("离线听音原型").font(.caption).foregroundStyle(P41LandingColors.quiet)
+                Spacer()
+                Button("跳过") { quiet(); confirmingSkip = true }
+                    .font(.subheadline.weight(.medium)).padding(.horizontal, 9).frame(minHeight: 44)
+                    .accessibilityIdentifier("p42.skip")
+            }
+        }
+        .padding(.horizontal, 17).padding(.top, 8).padding(.bottom, 2)
+        .frame(maxWidth: 520).frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            P41LandingColors.paper.overlay(alignment: .top) { Divider() }
+        }
+    }
+
+    var slow: some View {
+        button("慢一点", "tortoise", "p42.slow") { playPrompt(slow: true, trigger: .slowControl) }
+            .disabled(paused || session.failure != nil)
+    }
+    var helpButton: some View {
+        button("没听懂", "questionmark.circle", "p42.help") { open(.help, from: "p42.help") }
+    }
+    var promptIsActive: Bool { model.pendingAudio != nil }
+    var promptButtonTitle: String {
+        if promptIsActive { return "停止播放" }
+        switch model.playbackState {
+        case .finished: return "再听一次"
+        case .interrupted: return "重新播放"
+        case .failed: return "重试播放"
+        case .idle, .requested, .started: return "听 Sam 说"
+        }
+    }
     var audioLabel: String {
-        switch sound.status {
-        case "playing": "正在播放"
-        case "finished": "已听完，可以操作。"
-        case "failed": "声音不可用。可重试，或在「没听懂」中主动查看字幕。"
-        default: "按自己的节奏，准备好再听。"
+        if promptIsActive { return "正在播放，可随时停下。" }
+        switch model.playbackState {
+        case .finished: return "已播放完，可以试着操作。"
+        case .interrupted: return "上次播放未完成。"
+        case .failed: return "这次没有声音。可以重试，或使用文字帮助。"
+        case .idle, .requested, .started: return "准备好时再开始。"
         }
     }
     func sam(_ who: String, _ text: String) -> some View {
@@ -193,13 +320,12 @@ struct P42LabView: View {
                 Text(who).font(.caption.bold()).foregroundStyle(P41Ink.brass)
                 Text(text).font(.body)
             }
-        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(P41LandingColors.mist, in: RoundedRectangle(cornerRadius: 14))
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
     func button(_ title: String, _ symbol: String, _ id: String, prominent: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol).font(.body.weight(.medium))
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 13).padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .center).padding(.horizontal, 10).padding(.vertical, 9)
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).foregroundStyle(prominent ? P41Ink.paper : P41Ink.green)
@@ -221,7 +347,7 @@ struct P42LabView: View {
     func quiet(reason: P42InterruptionReason = .userAction) {
         actionEpoch = UUID()
         if requestedDemo != nil || activeDemo != nil { session.cancelDemonstration() }
-        requestedDemo = nil; activeDemo = nil; requestedHint = nil
+        requestedDemo = nil; activeDemo = nil; requestedHint = nil; shouldPlaySlowAfterHelp = false
         sampler?.cancel(); sampler = nil; demo = false; demoOffset = 0; marked = nil
         sound.silence(session, reason: reason)
     }

@@ -11,13 +11,14 @@ final class P42LabVoice: ObservableObject {
     private var wait: Task<Void, Never>?
     @Published private(set) var status = "idle"
     @Published private(set) var looping = false
+    @Published private(set) var previewSource: String?
 
     func silence(_ session: P42Session, reason: P42InterruptionReason = .userAction) {
         epoch = UUID()
         wait?.cancel(); wait = nil
         looping = false; output.stop()
         if session.snapshot.pendingAudio != nil { session.interrupt(reason: reason) }
-        status = "idle"
+        status = "idle"; previewSource = nil
     }
 
     func prompt(_ text: String, in session: P42Session, slow: Bool = false, trigger: P42PlaybackTrigger = .primary) {
@@ -64,8 +65,9 @@ final class P42LabVoice: ObservableObject {
         guard live == epoch else { return }
         status = "playing"
         let source = output.playLine(text, accent: "en-US", clip: P42AudioClips.data(for: text),
-            onStarted: { [weak self] _, _ in
+            onStarted: { [weak self] source, _ in
                 guard let self, live == self.epoch else { return }
+                self.previewSource = source == .bundled ? "随包音频" : "iPhone 系统语音"
                 onStarted?()
             }, onFinished: { [weak self] in
             guard let self, live == self.epoch else { return }
@@ -79,8 +81,8 @@ final class P42LabVoice: ObservableObject {
             } else { then?() }
         }, onFailure: { [weak self] in
             guard let self, live == self.epoch else { return }
-            self.looping = false; self.status = "failed"
+            self.looping = false; self.status = "failed"; self.previewSource = nil
         })
-        if source == nil { status = "failed"; looping = false }
+        if source == nil { status = "failed"; looping = false; previewSource = nil }
     }
 }

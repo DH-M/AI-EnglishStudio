@@ -53,7 +53,11 @@ APPROVALS_P41 = "config/p41-room-assets.json"
 P41_LINES = {"p41-room/"+name+".m4a" for name in ("welcome","room","help","look","desk","book","cup")}
 
 APPROVALS_P420 = "config/p420-listening-assets.json"
-P420_LINES = {"p420-listening/"+name+".m4a" for name in ('find-book','yes-book','thats-a-book','thats-a-cup','thats-a-desk','put-book','book-is-on-desk','on-desk','word-book','word-cup','word-desk')}
+P420_SAM_LINES = {"p420-listening/"+name+".m4a" for name in (
+    "find-book", "yes-book", "thats-a-book", "thats-a-cup", "thats-a-desk", "put-book", "book-is-on-desk", "on-desk",
+)}
+P420_KRISTIN_WORDS = {"p420-listening/word-"+name+"-kristin-r2-v1.m4a" for name in ("book", "cup", "desk")}
+P420_LINES = P420_SAM_LINES | P420_KRISTIN_WORDS
 
 def rules(root):
     baseline = approvals(root/"config/p1-course-assets.json")

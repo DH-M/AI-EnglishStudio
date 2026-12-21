@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import XCTest
 @testable import EnglishStudioSpike
 
@@ -24,11 +25,37 @@ final class P42AudioClipsTests: XCTestCase {
         }
         XCTAssertEqual(P42AudioClips.data(for: "  That's a cup.  "), P42AudioClips.data(for: "That’s a cup."))
         XCTAssertEqual(P42AudioClips.data(for: "A book."), RoomLine.book.bytes())
+        XCTAssertEqual(P42AudioClips.data(for: "A cup."), RoomLine.cup.bytes())
+        XCTAssertEqual(P42AudioClips.data(for: "A desk."), RoomLine.desk.bytes())
         XCTAssertNotEqual(P42AudioClips.data(for: "book"), P42AudioClips.data(for: "A book."))
         // Standalone "On the desk." exists, but never masquerade a missing segment
         // or a learner file as the original sentence audio.
         XCTAssertNil(P42AudioClips.data(for: "Put the book"))
         XCTAssertNil(P42AudioClips.data(for: "../recordings/selected"))
+    }
+
+    @MainActor
+    func testApprovedR2WordsAreExactKristinAudioAndPlayOffline() async throws {
+        let expected = [
+            "book": "2c73cc6776ad3819aeb7430e616ab6afecfd2d89bd21ba531fae6250c535b2ee",
+            "cup": "448471dbbd23325d614d8d4c477f32b213c95b7859909773ebfa41334405f8a4",
+            "desk": "b449a717b8d5949510eec14eae5f15573b95669612b89feb63aef1ba28d10ade"
+        ]
+        let voice = CourseVoice(availableVoices: { [] })
+        defer { voice.stop() }
+        for word in expected.keys.sorted() {
+            let clip = try XCTUnwrap(P42AudioClips.data(for: word))
+            XCTAssertEqual(SHA256.hash(data: clip).map { String(format: "%02x", $0) }.joined(), expected[word])
+            XCTAssertEqual(P42AudioClips.data(for: "  " + word.uppercased() + ". "), clip)
+            XCTAssertNotEqual(P42AudioClips.data(for: "A " + word + "."), clip)
+
+            let ended = expectation(description: "Kristin whole-word playback " + word)
+            let source = voice.playLine(word, accent: "en-US", clip: clip, onFinished: { ended.fulfill() },
+                onFailure: { XCTFail("approved Kristin word failed to play") })
+            XCTAssertEqual(source, .bundled)
+            XCTAssertEqual(try XCTUnwrap(voice.currentBundledRate), 1.0, accuracy: 0.01)
+            await fulfillment(of: [ended], timeout: 10)
+        }
     }
 
     @MainActor

@@ -99,6 +99,8 @@ final class P42PrototypeUITests: XCTestCase {
         playAndFinish(app)
         tap(app, "p42.object.cup") // a real, wrong object
         value(app, "p42.attempts", "1")
+        tap(app, "p42.correct")
+        value(app, "p42.attempts", "0")
         value(app, "p42.lesson", "S04a")
         playAndFinish(app, "p42.slow")
         tap(app, "p42.help")
@@ -120,7 +122,7 @@ final class P42PrototypeUITests: XCTestCase {
         tap(app, "p42.closeSheet")
         tap(app, "p42.explore")
         value(app, "p42.lesson", "S04a")
-        value(app, "p42.attempts", "1")
+        value(app, "p42.attempts", "0")
         playAndFinish(app, "p42.replay")
         tap(app, "p42.object.book")
         value(app, "p42.lesson", "S05")

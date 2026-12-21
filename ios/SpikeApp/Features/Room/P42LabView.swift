@@ -31,6 +31,18 @@ struct P42LabView: View {
     @State var part = 0
     @State var confirmingSkip = false
     var model: P42Snapshot { session.snapshot }
+    // Corrected taps are not shown as language errors. The reducer still keeps
+    // the original attempts so a correction never awards first-try credit.
+    var displayedMistakes: Int {
+        let events = model.events.filter { $0.session == model.session && $0.node == model.node }
+        let corrected = Set(events.compactMap { event -> UUID? in
+            if case .correction(let id) = event.operation { return id }
+            return nil
+        })
+        return events.filter {
+            ($0.outcome == "wrongObject" || $0.outcome == "wrongPosition") && !corrected.contains($0.id)
+        }.count
+    }
     var taskOpen: Bool { model.node != .finished && !model.exploring }
 
     var body: some View {
@@ -129,9 +141,9 @@ struct P42LabView: View {
             }
             Text(audioLabel).font(.footnote).accessibilityValue(sound.status).accessibilityIdentifier("p42.audioState")
             Text(model.events.last?.node == model.node ? session.message : "").font(.callout).accessibilityIdentifier("p42.status")
-            Text("本题有效错答：\(model.mistakes)").font(.footnote)
-                .accessibilityValue(String(model.mistakes)).accessibilityIdentifier("p42.attempts")
-            if model.mistakes >= 2 {
+            Text("本题有效错答：\(displayedMistakes)").font(.footnote)
+                .accessibilityValue(String(displayedMistakes)).accessibilityIdentifier("p42.attempts")
+            if displayedMistakes >= 2 {
                 Text("想换一种听法？可以放慢语速，或打开「没听懂」看看提示。").font(.callout)
             }
             button("没听懂 · 帮助与字幕", "captions.bubble", "p42.help") { open(.help, from: "p42.help") }

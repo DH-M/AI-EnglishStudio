@@ -5,11 +5,12 @@ umask 077
 
 choose_device() {
   python3 -c '
-import json, sys, uuid
+import json, os, sys, uuid
 devices = json.load(sys.stdin)["devices"].get("com.apple.CoreSimulator.SimRuntime.iOS-18-5", [])
+preferred = os.environ.get("PREFERRED_IOS_SIM", "iPhone 16")
 ids = set()
 for device in devices:
-    if device.get("isAvailable") is not True or device.get("name") != "iPhone 16":
+    if device.get("isAvailable") is not True or device.get("name") != preferred:
         continue
     udid = device["udid"]
     try:
@@ -21,7 +22,7 @@ for device in devices:
     # xcodebuild destination IDs are case-sensitive; preserve the exact value.
     ids.add(udid)
 if not ids:
-    sys.exit("No available iPhone 16 with iOS 18.5 on this runner.")
+    sys.exit(f"No available {preferred} with iOS 18.5 on this runner.")
 print(min(ids))
 '
 }
@@ -92,7 +93,21 @@ case "$1" in
       [[ "$(xcrun --sdk "$sdk" --show-sdk-version)" == 18.5 ]] || { echo "$sdk 18.5 required" >&2; exit 1; }
     done
     grep -qx 'Build version 16F6' "$out/toolchain.log"
-    xcrun simctl list devices available --json | choose_device > "$out/simulator-id.txt"
+    selected="iPhone 16"
+    if [[ "${P41_PREFER_IPHONE12:-0}" == "1" ]]; then
+      if xcrun simctl list devices available --json | PREFERRED_IOS_SIM="iPhone 12" choose_device > "$out/simulator-id.txt" 2>/dev/null; then
+        selected="iPhone 12"
+      elif created="$(xcrun simctl create "P41 iPhone 12" com.apple.CoreSimulator.SimDeviceType.iPhone-12 com.apple.CoreSimulator.SimRuntime.iOS-18-5 2>/dev/null)"; then
+        if [[ "$created" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]]; then
+          selected="iPhone 12"
+          printf '%s\n' "$created" > "$out/simulator-id.txt"
+        fi
+      fi
+    fi
+    if [[ "$selected" == "iPhone 16" ]]; then
+      xcrun simctl list devices available --json | choose_device > "$out/simulator-id.txt"
+    fi
+    printf '%s\n' "$selected" > "$out/simulator-model.txt"
     ;;
   data)
     python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved
@@ -103,7 +118,8 @@ case "$1" in
     ;;
   simulator)
     read -r udid < "$out/simulator-id.txt"
-    printf 'Selected iPhone 16 / iOS 18.5 (%s)\n' "$udid"
+    read -r model < "$out/simulator-model.txt"
+    printf 'Selected %s / iOS 18.5 (%s)\n' "$model" "$udid"
     xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project "$proj" \
       -scheme "$scheme" -derivedDataPath "$derived" \
       2>&1 | sanitize | tee "$out/xcode-resolve.log"

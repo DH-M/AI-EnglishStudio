@@ -27,5 +27,13 @@
   "P3CourseTests/testPlaybackFinishAndCancellationAreDistinct",
   "P3CourseTests/testAttemptRetryKeepsIdentityAndSupportWithoutMastery",
   "P3CourseUITests/testHiddenRecallSupportAndRepeatPractice",
-  "P3CourseUITests/testReviewAndTransferDoNotExposeTheModel"
+  "P3CourseUITests/testReviewAndTransferDoNotExposeTheModel",
+  "P41RoomUITests/testGuidedPositionSurvivesFreeExplorationAndProcessRelaunch",
+  "P41RoomUITests/testNativeRoomHotspotsPlayLocalEnglishAndRemainAccessible",
+  "P41RoomUITests/testLargerTextKeepsPrimaryActionsReachable",
+  "RoomSessionTests/testGuidedResumeAndFreeExplorationAreIndependent",
+  "RoomSessionTests/testInterruptedOrReplacedPlaybackCannotAdvance",
+  "RoomSessionTests/testFutureOrCorruptCheckpointIsPreserved",
+  "RoomSessionTests/testNaturalObservationProgressionAndDeliberateRestart",
+  "RoomSessionTests/testSevenApprovedBundleClipsDecode"
 ]

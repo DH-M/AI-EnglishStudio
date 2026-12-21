@@ -2,6 +2,8 @@ import AVFoundation
 import Combine
 import Foundation
 
+enum CourseVoiceSource: Equatable { case bundled, installedVoice }
+
 /// Course media is separate from the learner's recordings. No recognizer, microphone
 /// permission, network client, voice download, or P0 recording is involved.
 @MainActor
@@ -12,6 +14,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     private var utterance: AVSpeechUtterance?
     private var ownsSession = false
     private var finished: (() -> Void)?
+    private var failed: (() -> Void)?
 
     private let availableVoices: () -> [AVSpeechSynthesisVoice]
     init(availableVoices: @escaping () -> [AVSpeechSynthesisVoice] = { AVSpeechSynthesisVoice.speechVoices() }) {
@@ -23,6 +26,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     /// Invalidate the receipt before stopping; stale delegates cannot unlock another activity.
     func stop(clearMessage: Bool = true) {
         finished = nil
+        failed = nil
         let a = audio
         audio = nil
         a?.stop()
@@ -51,15 +55,23 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         }
     }
     func speak(_ english: String, accent: String, clip: Data?, onFinished: (() -> Void)? = nil) {
+        _ = playLine(english, accent: accent, clip: clip, onFinished: onFinished, onFailure: nil)
+    }
+
+    /// Same local media pipeline as P3.1, with an explicit source and negative receipt
+    /// for a caller that sequences actual, successfully finished lines.
+    func playLine(_ english: String, accent: String, clip: Data?,
+                  onFinished: (() -> Void)?, onFailure: (() -> Void)?) -> CourseVoiceSource? {
         stop()
         if let clip, let decoded = try? AVAudioPlayer(data: clip), decoded.duration > 0 {
-            guard activateSession() else { return }
+            guard activateSession() else { return nil }
             decoded.delegate = self
             audio = decoded
             if decoded.prepareToPlay(), decoded.play() {
                 finished = onFinished
+                failed = onFailure
                 message = "Playing course audio."
-                return
+                return .bundled
             }
             audio = nil
         }
@@ -73,33 +85,38 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         guard let voice = voices.sorted(by: { $0.quality.rawValue > $1.quality.rawValue }).first else {
             releaseSession()
             message = "No local voice for \(accent) is available. You can still read this card."
-            return
+            return nil
         }
-        guard activateSession() else { return }
+        guard activateSession() else { return nil }
         let u = AVSpeechUtterance(string: english)
         u.voice = voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
         utterance = u
         finished = onFinished
+        failed = onFailure
         synth.speak(u)
         message = "Using the local \(accent) voice."
+        return .installedVoice
     }
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in
             guard self.audio === player else { return }
             self.audio = nil
             self.releaseSession()
-            let callback = self.finished
+            let callback = flag ? self.finished : self.failed
             self.finished = nil
-            if flag { callback?() }
+            self.failed = nil
             self.message = flag ? "Course audio finished." : "Course audio stopped. Tap Listen to try again."
+            callback?()
         }
     }
     nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
         Task { @MainActor in
             guard self.audio === player else { return }
+            let callback = self.failed
             self.stop()
             self.message = "Course audio could not be decoded. Try the device voice instead."
+            callback?()
         }
     }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
@@ -107,8 +124,11 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             guard self.utterance === u else { return }
             self.utterance = nil
             self.releaseSession()
+            let callback = self.failed
             self.finished = nil
+            self.failed = nil
             self.message = "Device voice stopped."
+            callback?()
         }
     }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
@@ -118,8 +138,9 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             self.releaseSession()
             let callback = self.finished
             self.finished = nil
-            callback?()
+            self.failed = nil
             self.message = "Device voice finished."
+            callback?()
         }
     }
 }

@@ -5,6 +5,17 @@ import SwiftUI
 import StudioDomain
 import UIKit
 
+private struct P41RecordingDiagnosticsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var p41RecordingDiagnostics: Bool {
+        get { self[P41RecordingDiagnosticsKey.self] }
+        set { self[P41RecordingDiagnosticsKey.self] = newValue }
+    }
+}
+
 /// P0 recording and P2 explicit copy validation; never initiated at launch.
 @MainActor
 struct AudioProbeView: View {
@@ -17,6 +28,7 @@ struct AudioProbeView: View {
         self.originalCopy = originalCopy
         _audio = StateObject(wrappedValue: AudioProbeController(support: support, onPublished: onPublished))
     }
+    @Environment(\.p41RecordingDiagnostics) private var showsValidation
     @State private var indexing = false
     @State private var indexStatus = ""
     @State private var copyStatus = "请选择录音后手动验证。"
@@ -28,7 +40,7 @@ struct AudioProbeView: View {
 
     var body: some View {
         Form {
-            Section("本机音频验证") {
+            Section(showsValidation ? "本机音频验证" : "录一段英语") {
                 Text("录音最多 60 秒。片段只保存在此 App 内，不上传、不加入系统备份。")
                     .foregroundStyle(.secondary)
                 Text(audio.status)
@@ -61,7 +73,7 @@ struct AudioProbeView: View {
                     }
                 }
             }
-            if let indexRecording {
+            if showsValidation, let indexRecording {
                 Section("P2 本地录音关联") {
                     Button("关联选中录音到本地语料") {
                         guard !indexing, let id = audio.selectedID else { return }
@@ -83,7 +95,7 @@ struct AudioProbeView: View {
                     Text(indexStatus.isEmpty ? "仅在你点按后复制当前录音，不扫描其他录音，不转写、不上传。" : indexStatus)
                 }
             }
-            if let originalCopy {
+            if showsValidation, let originalCopy {
                 Section("P2 副本校验与回放") {
                     Button("验证关联副本") { checkCopy(play: false, lookup: originalCopy) }
                         .accessibilityIdentifier("p2.verifyRecording")
@@ -106,7 +118,7 @@ struct AudioProbeView: View {
                 Text(speechStatus)
             }
         }
-        .navigationTitle("录音技术验证")
+        .navigationTitle(showsValidation ? "录音与副本验证" : "录音与回听")
         .onAppear {
             audio.enter(foreground: scenePhase == .active)
         }

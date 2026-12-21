@@ -3,7 +3,7 @@
 ## Scope and sources
 - Follow the authorized stage and preserve user data. Product intent: [Product principles](docs/design/PRODUCT_PRINCIPLES.md), [Teaching rules](docs/design/TEACHING_RULES.md), [Learning evidence](docs/design/LEARNING_EVIDENCE.md). Stage exceptions and crosswalk: [Design alignment](docs/dev/DESIGN_ALIGNMENT.md) and [Roadmap](docs/dev/ROADMAP.md).
 - Keep the native SwiftUI + GRDB/SQLite + XcodeGen route. Keep device, course, database, and user-recording boundaries. Offline learning and recovery must not gain an online dependency.
-- No P4 implementation until P3.1 real-device acceptance and a separate P4 teaching design discussion. Do not add courses, AI, or adaptive/FSRS scope in P3.1.
+- ENG-P4.0 visual and guided interaction baseline has been approved. ENG-P4.1 adds native Today, Explore and My Room welcome, object discovery and free exploration only. Follow [07B reconciliation](docs/dev/P4.1-07B-RECONCILIATION.md). Do not start new microphone capture or infer proficiency from exposure; preserve existing recording and course paths. Wait for iPhone acceptance before any P4.2 work.
 
 ## Pre-merge checks
 - Run Windows engineering guards and the macOS Actions native gates; inspect named XCTest results for skips/failures. Windows smoke does not replace simulator testing. Simulator does not replace real iPhone sound, microphone, permissions, or offline validation.

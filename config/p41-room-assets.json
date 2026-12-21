@@ -1,0 +1,12 @@
+{
+  "files": {
+    "p41-room/book.m4a": "dd4fc335e5c6f9b9b1ab9518c361dd9a51bb8167e74a246d2d04754bf3e851a3",
+    "p41-room/cup.m4a": "963583ccdf285b9ef65a43dbfda91f4c2aed4e7b9e39ad48b42e1393216ad9d4",
+    "p41-room/desk.m4a": "188776fcd968d655c8ab017e17ae35e3e7b06ebb094c4d5badf95a63c3f23c02",
+    "p41-room/help.m4a": "7992d2d63cad8c5482f78508d2efa52c85d1c325e8fd044107fe8ce4c5e8cee4",
+    "p41-room/look.m4a": "33dfe1d06c57e20c9b2594b1a0a9ba808fa073096b47aa39732fc32a8058bc2e",
+    "p41-room/room.m4a": "e023e191d69f3cd19b0030d05098bafe9f3e9a6cf70cd6984b3b02ed4f1a7dbb",
+    "p41-room/welcome.m4a": "d3788582eceb97139dd51b74e20e5fa011797566644740379a9ef1890ea4860e"
+  },
+  "schema": 1
+}

@@ -24,9 +24,13 @@ final class ShellNavigationUITests: XCTestCase {
             button.tap()
         }
 
+        let explore = app.tabBars.buttons["探索"]
+        XCTAssertTrue(explore.waitForExistence(timeout: 10))
+        explore.tap()
         tap("route.speechCapture")
         tap("route.audioProbe")
         XCTAssertTrue(element("audio-probe.status").waitForExistence(timeout: 8))
+        XCTAssertFalse(element("p2.verifyRecording").exists, "Verification controls belong in the developer area.")
         back()
         back()
         tap("route.settings")

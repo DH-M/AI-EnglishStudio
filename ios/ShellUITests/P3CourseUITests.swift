@@ -23,6 +23,9 @@ final class P3CourseUITests: XCTestCase {
     }
     @MainActor private func open(_ app: XCUIApplication, _ lesson: String) {
         app.launch()
+        let explore = app.tabBars.buttons["探索"]
+        XCTAssertTrue(explore.waitForExistence(timeout: 10))
+        explore.tap()
         tap(app, "route.learning")
         tap(app, "p3.lesson." + lesson)
     }

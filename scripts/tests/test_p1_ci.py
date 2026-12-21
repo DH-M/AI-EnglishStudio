@@ -13,7 +13,7 @@ class RunnerTests(unittest.TestCase):
         self.env = {"GITHUB_ACTIONS":"true","RUNNER_OS":"macOS","RUNNER_ENVIRONMENT":"github-hosted",
                     "GITHUB_REPOSITORY":REPO,"GITHUB_JOB":"simulator","GITHUB_EVENT_NAME":"push",
                     "GITHUB_REF":CONFIG["candidateRef"]}
-        self.event = {"repository":{"full_name":REPO,"private":True},"head_commit":{"message":"build [p31-ipa]"}}
+        self.event = {"repository":{"full_name":REPO,"private":True},"head_commit":{"message":"build " + CONFIG["candidateMarker"]}}
 
     def test_candidate_requires_opt_in_and_correct_ref(self):
         self.assertTrue(authorized_event(self.env, self.event, package=True))

@@ -55,7 +55,7 @@ targets:
     settings:
       base:
         CODE_SIGN_STYLE: Automatic
-        CURRENT_PROJECT_VERSION: '6'
+        CURRENT_PROJECT_VERSION: '7'
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: AI English Studio
         INFOPLIST_KEY_NSMicrophoneUsageDescription: 仅在你点击录音时使用麦克风。录音保存在这台设备上。

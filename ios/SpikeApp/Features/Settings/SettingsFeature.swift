@@ -44,6 +44,8 @@ struct SettingsFeature: View {
                 LabeledContent("运行环境", value: context.title)
                 NavigationLink("P2 本地数据验证", value: StudioRoute.dataValidation)
                     .accessibilityIdentifier("route.p2Data")
+                NavigationLink("录音关联与副本验证", value: StudioRoute.recordingDiagnostics)
+                    .accessibilityIdentifier("route.recordingDiagnostics")
                 NavigationLink("本地交互验证", value: StudioRoute.interactionProbe)
                     .accessibilityIdentifier("route.interactionProbe")
                 NavigationLink("随包资源验证", value: StudioRoute.resources)

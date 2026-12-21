@@ -1,17 +1,18 @@
 import SwiftUI
 
+/// Historical feature identities remain stable. Only working learner features are shown in the tabs.
 enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
     case today, learning, speechCapture, aiTutor, library, progress, settings
     var id: Self { self }
     var title: String {
         switch self {
-        case .today: "今日"
+        case .today: "今天"
         case .learning: "课程"
-        case .speechCapture: "开口练习"
-        case .aiTutor: "AI 教练"
+        case .speechCapture: "语音练习"
+        case .aiTutor: "AI 导师"
         case .library: "我的语料"
-        case .progress: "学习进度"
-        case .settings: "设置"
+        case .progress: "学习档案"
+        case .settings: "开发验证"
         }
     }
     var symbol: String {
@@ -22,31 +23,45 @@ enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
         case .aiTutor: "bubble.left.and.bubble.right"
         case .library: "books.vertical"
         case .progress: "chart.bar"
-        case .settings: "gearshape"
+        case .settings: "wrench.and.screwdriver"
         }
     }
 }
 
 enum StudioRoute: Hashable {
     case feature(StudioFeature), interactionProbe, audioProbe, resources, dataValidation
+    case roomGuided, roomFree, recordingDiagnostics
 }
 
 @MainActor
 struct StudioShell: View {
     let container: AppContainer
+
     var body: some View {
+        TabView {
+            landing(.today)
+                .tabItem { Label("今天", systemImage: "house") }
+            landing(.explore)
+                .tabItem { Label("探索", systemImage: "safari") }
+        }
+        .tint(P41LandingColors.forest)
+    }
+
+    private func landing(_ page: P41LandingPage) -> some View {
         NavigationStack {
-            TodayFeature()
-                .navigationDestination(for: StudioRoute.self) { route in
-                    destination(route)
-                }
+            TodayFeature(page: page)
+                .navigationDestination(for: StudioRoute.self) { route in destination(route) }
         }
     }
 
     @ViewBuilder
     func destination(_ route: StudioRoute) -> some View {
         switch route {
-        case .feature(.today): TodayFeature()
+        case .roomGuided:
+            RoomExperienceView(mode: .guided).toolbar(.hidden, for: .tabBar)
+        case .roomFree:
+            RoomExperienceView(mode: .free).toolbar(.hidden, for: .tabBar)
+        case .feature(.today): TodayFeature(page: .today)
         case .feature(.learning): LearningFeature(workspace: container.workspace)
         case .feature(.speechCapture): SpeechCaptureFeature()
         case .feature(.aiTutor): AITutorFeature(registry: container.ai)
@@ -55,6 +70,7 @@ struct StudioShell: View {
         case .feature(.settings): SettingsFeature(context: container.context, check: container.deviceCheck)
         case .interactionProbe: SpikeHome().navigationTitle("本地交互验证")
         case .audioProbe: container.audio.makeView()
+        case .recordingDiagnostics: container.audio.makeView().environment(\.p41RecordingDiagnostics, true)
         case .resources: BundledFixtureProbeView()
         case .dataValidation: StudioValidationView(service: container.workspace)
         }

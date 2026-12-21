@@ -75,3 +75,12 @@ __pycache__/
 !ios/Resources/Courses/starter-en/assets/audio/tired.m4a
 !ios/Resources/Courses/starter-en/assets/audio/would-you-like-some-milk.m4a
 /ios/.p1-resource-stage/
+
+# P4.1: reviewed S01-S03 Sam lines only, from the accepted offline prototype.
+!ios/Resources/Courses/p41-room/book.m4a
+!ios/Resources/Courses/p41-room/cup.m4a
+!ios/Resources/Courses/p41-room/desk.m4a
+!ios/Resources/Courses/p41-room/help.m4a
+!ios/Resources/Courses/p41-room/look.m4a
+!ios/Resources/Courses/p41-room/room.m4a
+!ios/Resources/Courses/p41-room/welcome.m4a

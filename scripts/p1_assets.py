@@ -49,6 +49,8 @@ def approvals(path):
 STARTER = "starter-en"
 STARTER_MANIFEST = STARTER + "/manifest.json"
 APPROVALS_P3 = "config/p3-course-assets.json"
+APPROVALS_P41 = "config/p41-room-assets.json"
+P41_LINES = {"p41-room/"+name+".m4a" for name in ("welcome","room","help","look","desk","book","cup")}
 
 def rules(root):
     baseline = approvals(root/"config/p1-course-assets.json")
@@ -64,7 +66,13 @@ def rules(root):
         r"starter-en/assets/(?:images/[a-z0-9][a-z0-9_-]*\.png|audio/[a-z0-9][a-z0-9_-]*\.m4a)", name
     ) for name in starter):
         raise ValueError("non-course file in starter approvals")
-    return baseline | starter
+    p41_path = root/APPROVALS_P41
+    if not p41_path.exists():
+        return baseline | starter  # independent P1/P3 unit-test fixture
+    room = approvals(p41_path)
+    if set(room) != P41_LINES:
+        raise ValueError("incorrect P4.1 approved resource set")
+    return baseline | starter | room
 
 def verify_starter_index(allowed, data):
     if STARTER_MANIFEST not in allowed:
@@ -294,8 +302,8 @@ def main():
     for name in ["verify-bundle","verify-ipa"]:
         sub.add_parser(name).add_argument("path",type=Path)
     v = parser.parse_args()
-    if not (ROOT/APPROVALS_P3).is_file():
-        raise ValueError("reviewed P3 asset approvals are required")
+    if not all((ROOT/path).is_file() for path in (APPROVALS_P3, APPROVALS_P41)):
+        raise ValueError("reviewed P3 and P4.1 asset approvals are required")
     if v.mode in ("stage","ci-sentinel","git-audit"):
         n = {"stage":stage,"ci-sentinel":ci_sentinel,"git-audit":git_audit}[v.mode](ROOT)
     else:

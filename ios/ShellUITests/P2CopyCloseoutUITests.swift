@@ -24,9 +24,11 @@ final class P2CopyCloseoutUITests: XCTestCase {
         func launch(_ mode: String) {
             app.launchArguments = ["--p2-copy-ui", id, mode]
             app.launch()
-            XCTAssertTrue(element("route.speechCapture").waitForExistence(timeout: 12))
-            tap("route.speechCapture")
-            tap("route.audioProbe")
+            let explore = app.tabBars.buttons["探索"]
+            XCTAssertTrue(explore.waitForExistence(timeout: 12))
+            explore.tap()
+            tap("route.settings")
+            tap("route.recordingDiagnostics")
         }
         func waitLabel(_ identifier: String, _ contains: String) {
             let target = element(identifier)

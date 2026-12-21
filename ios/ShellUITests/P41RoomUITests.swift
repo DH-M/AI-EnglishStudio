@@ -46,7 +46,7 @@ final class P41RoomUITests: XCTestCase {
     }
 
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
-        let snapshot = XCTAttachment(screenshot: app.screenshot())
+        let snapshot = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         snapshot.name = name
         snapshot.lifetime = .keepAlways
         add(snapshot)

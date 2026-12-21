@@ -144,6 +144,75 @@ final class RoomSessionTests: XCTestCase {
         XCTAssertEqual(store.guidedStep, .welcome)
     }
 
+    @MainActor
+    func testCompletedGuideArchiveSurvivesReloadAndWriteFailure() throws {
+        let store = try fixture()
+        var legacy = RoomCheckpoint.fresh()
+        legacy.began = true
+        legacy.step = .finished
+        let standalone = try JSONEncoder().encode(legacy)
+        try standalone.write(to: store.url)
+        XCTAssertEqual(try store.read(), legacy)
+        XCTAssertTrue(try store.completedSessions().isEmpty)
+        XCTAssertEqual(try Data(contentsOf: store.url), standalone) // Reading is never migration.
+
+        let speaker = Speaker()
+        let firstReplay = RoomSession(mode: .guided, store: store, speaker: speaker)
+        firstReplay.enter()
+        firstReplay.restartGuide()
+        XCTAssertNil(firstReplay.checkpointMessage)
+        XCTAssertEqual(speaker.history, [.welcome])
+        let reopened = RoomCheckpointStore(url: store.url)
+        XCTAssertEqual(try reopened.completedSessions(), [legacy])
+        XCTAssertNotEqual(try reopened.read()?.session, legacy.session)
+
+        firstReplay.continueGuide()
+        firstReplay.continueGuide()
+        firstReplay.select(.book)
+        firstReplay.continueGuide()
+        let finished = try XCTUnwrap(try reopened.read())
+        XCTAssertEqual(finished.step, .finished)
+        XCTAssertEqual(finished.selection, .book)
+        XCTAssertNil(firstReplay.selection)
+        XCTAssertThrowsError(try reopened.startOver(replacing: legacy))
+        let before = try Data(contentsOf: store.url)
+        var attemptedWrite = false
+        let noSpace = RoomCheckpointStore(url: store.url, writeBytes: { bytes, destination in
+            attemptedWrite = true
+            XCTAssertEqual(destination, store.url)
+            XCTAssertNotEqual(bytes, before)
+            throw CocoaError(.fileWriteOutOfSpace)
+        })
+        XCTAssertThrowsError(try noSpace.startOver(replacing: finished))
+        XCTAssertTrue(attemptedWrite)
+        XCTAssertEqual(try Data(contentsOf: store.url), before)
+        XCTAssertEqual(try reopened.read(), finished)
+        XCTAssertEqual(try reopened.completedSessions(), [legacy])
+
+        let newRound = try reopened.startOver(replacing: finished)
+        let coldStore = RoomCheckpointStore(url: store.url)
+        XCTAssertEqual(try coldStore.read(), newRound)
+        XCTAssertEqual(try coldStore.completedSessions(), [legacy, finished])
+        XCTAssertNotEqual(newRound.session, finished.session)
+
+        let envelope = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: store.url)) as? [String: Any])
+        var future = envelope
+        future["storeVersion"] = 2
+        var invalidArchive = envelope
+        invalidArchive["completed"] = try XCTUnwrap(envelope["completed"] as? [[String: Any]]).reversed().map { _ in
+            try XCTUnwrap(envelope["current"] as? [String: Any])
+        }
+        for unusable in [future, invalidArchive] {
+            let bytes = try JSONSerialization.data(withJSONObject: unusable)
+            try bytes.write(to: store.url)
+            XCTAssertThrowsError(try coldStore.read())
+            XCTAssertThrowsError(try coldStore.completedSessions())
+            XCTAssertThrowsError(try coldStore.startOver())
+            XCTAssertThrowsError(try coldStore.save(.fresh(), replacing: nil))
+            XCTAssertEqual(try Data(contentsOf: store.url), bytes)
+        }
+    }
+
     func testSevenApprovedBundleClipsDecode() throws {
         XCTAssertEqual(RoomLine.allCases.count, 7)
         for line in RoomLine.allCases {

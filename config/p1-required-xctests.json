@@ -35,5 +35,6 @@
   "RoomSessionTests/testInterruptedOrReplacedPlaybackCannotAdvance",
   "RoomSessionTests/testFutureOrCorruptCheckpointIsPreserved",
   "RoomSessionTests/testNaturalObservationProgressionAndDeliberateRestart",
-  "RoomSessionTests/testSevenApprovedBundleClipsDecode"
+  "RoomSessionTests/testSevenApprovedBundleClipsDecode",
+  "RoomSessionTests/testCompletedGuideArchiveSurvivesReloadAndWriteFailure"
 ]

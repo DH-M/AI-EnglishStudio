@@ -84,7 +84,7 @@ final class RoomSession: ObservableObject {
         } else { initial.step = .explore }
         model = initial
         step = initial.step
-        selection = initial.selection
+        selection = initial.step == .explore ? initial.selection : nil
         firstLook = initial.firstLook
         checkpointMessage = readWarning
         if wasRestored {
@@ -182,11 +182,17 @@ final class RoomSession: ObservableObject {
 
     func restartGuide() {
         guard mode == .guided else { return }
-        invalidate()
-        model = .fresh()
-        model.began = true
-        wasRestored = false
-        move(to: .welcome)
+        do {
+            guard step == .finished, let saved else { throw RoomCheckpointStore.Failure.changed }
+            let next = try store.startOver(replacing: saved)
+            model = next
+            self.saved = next
+            model.began = true
+            wasRestored = false
+            move(to: .welcome)
+        } catch {
+            checkpointMessage = "既有记录未更改，暂时无法开始新的引导。"
+        }
     }
 
     private func invalidate() {
@@ -203,7 +209,9 @@ final class RoomSession: ObservableObject {
         model.step = next
         model.cue = 0
         model.firstLook = firstLook
-        model.selection = nil
+        // Keep the finished round's last explicitly selected object in its history
+        // without turning it into a learning result or exposing it in the finish UI.
+        if next != .finished { model.selection = nil }
         step = next
         selection = nil
         self.firstLook = firstLook

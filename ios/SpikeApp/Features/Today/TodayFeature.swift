@@ -20,6 +20,7 @@ struct TodayFeature: View {
     @State private var step: RoomStep?
     @State private var explaining = false
     @State private var confirmingReplay = false
+    @State private var replayFrom: RoomCheckpoint?
     @State private var replayFailed = false
     @State private var enterAfterReplay = false
 
@@ -94,13 +95,15 @@ struct TodayFeature: View {
         .alert("重新进入引导？", isPresented: $confirmingReplay) {
             Button("从头开始") {
                 do {
-                    try RoomCheckpointStore().startOver()
+                    defer { replayFrom = nil }
+                    guard let replayFrom else { throw RoomCheckpointStore.Failure.changed }
+                    try RoomCheckpointStore().startOver(replacing: replayFrom)
                     refresh()
                     enterAfterReplay = true
                 } catch { replayFailed = true }
             }
-            Button("取消", role: .cancel) {}
-        } message: { Text("只重置本节引导的位置。原有课程、学习记录和录音不会改变。") }
+            Button("取消", role: .cancel) { replayFrom = nil }
+        } message: { Text("会开始新一轮，保留上一轮记录。原有课程、学习记录和录音不会改变。") }
         .alert("暂时无法开始新的引导", isPresented: $replayFailed) {
             Button("好", role: .cancel) {}
         } message: { Text("没有替换已有进度。你仍可在「探索」自由看看。") }
@@ -180,7 +183,15 @@ struct TodayFeature: View {
     @ViewBuilder private var guidedControl: some View {
         Group {
             if step == .finished {
-                Button { confirmingReplay = true } label: {
+                Button {
+                    if let checkpoint = try? RoomCheckpointStore().read(), checkpoint.step == .finished {
+                        replayFrom = checkpoint
+                        confirmingReplay = true
+                    } else {
+                        refresh()
+                        replayFailed = true
+                    }
+                } label: {
                     actionLabel(actionTitle, icon: "arrow.clockwise", primary: true)
                 }
             } else {

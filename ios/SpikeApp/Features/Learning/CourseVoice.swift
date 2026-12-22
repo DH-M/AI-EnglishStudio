@@ -40,6 +40,18 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         releaseSession()
         if clearMessage { message = nil }
     }
+    // Opt-in P4.2 continuation: preserve token and the same actual media position.
+    // Prior callers keep stop/replay behavior and do not opt in.
+    func pauseActiveLine() -> Bool {
+        if let a = audio, a.isPlaying { a.pause(); return true }
+        if utterance != nil && synth.isSpeaking { return synth.pauseSpeaking(at:.immediate) }
+        return false
+    }
+    func continueActiveLine() -> Bool {
+        if let a = audio, !a.isPlaying { return a.play() }
+        if utterance != nil && synth.isPaused { return synth.continueSpeaking() }
+        return false
+    }
     private func releaseSession() {
         if ownsSession {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

@@ -214,6 +214,9 @@ struct RoomExperienceView: View {
                 primary(session.firstLook ? "跟 Sam 学" : "结束本次引导", id: "p41.room.continue") { session.continueGuide() }
             }
         case .finished:
+            NavigationLink(value:StudioRoute.roomListening) {
+                Label("继续听 Sam 的指令",systemImage:"ear").frame(maxWidth:.infinity,minHeight:44)
+            }.accessibilityIdentifier("p42f.guideContinue")
             choicePair("返回上一页", "p41.room.continue", { exitRoom() },
                        "再跟 Sam 逛逛", "p41.room.restart", { session.restartGuide() })
         }

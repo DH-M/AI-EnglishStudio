@@ -8,8 +8,8 @@ struct EnglishStudioSpikeApp: App {
     private let container: AppContainer = {
         #if DEBUG && targetEnvironment(simulator)
         let args = Array(ProcessInfo.processInfo.arguments.dropFirst())
-        if args.count == 2, args[0] == "--p3-course-test", let id = UUID(uuidString: args[1]),
-           args[1] == id.uuidString.lowercased() {
+        if let i = args.firstIndex(of:"--p3-course-test"), args.indices.contains(i+1),
+           let id = UUID(uuidString: args[i+1]), args[i+1] == id.uuidString.lowercased() {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("P3-" + id.uuidString)
             return .live(workspace: StudioWorkspace(support: { root }))
         }

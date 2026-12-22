@@ -1,0 +1,339 @@
+import XCTest
+import UIKit
+
+/// Production learner flow with an isolated StudioWorkspace; never use a learner DB.
+final class P42FormalUITests: XCTestCase {
+    @MainActor private func fixture(fault: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication(), id = UUID().uuidString.lowercased()
+        app.launchArguments = ["--p3-course-test", id]
+        app.launchEnvironment["P41_UI_SUITE"] = id
+        if fault { app.launchEnvironment["P42F_FAULT_ONCE"] = "S04a" }
+        return app
+    }
+
+    @MainActor private func e(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    @MainActor private func awaitView(_ app: XCUIApplication, _ id: String,
+                                      file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(e(app, id).waitForExistence(timeout: 10), id, file: file, line: line)
+    }
+
+    @MainActor private func reachable(_ app: XCUIApplication, _ id: String,
+                                      file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let item = e(app, id)
+        if !item.waitForExistence(timeout: 1) || !item.isHittable {
+            // Scroll on the margin. Swiping through the illustration may be a valid placement gesture.
+            let top = app.coordinate(withNormalizedOffset: .init(dx: 0.035, dy: 0.34))
+            let low = app.coordinate(withNormalizedOffset: .init(dx: 0.035, dy: 0.78))
+            let above = item.exists && item.frame.midY < app.frame.midY
+            for towardTop in [above, !above] {
+                for _ in 0..<8 where !item.isHittable {
+                    let (from, to) = towardTop ? (top, low) : (low, top)
+                    from.press(forDuration: 0.12, thenDragTo: to)
+                }
+                if item.isHittable { break }
+            }
+        }
+        XCTAssertTrue(item.waitForExistence(timeout: 7), id, file: file, line: line)
+        XCTAssertTrue(item.isHittable, id, file: file, line: line)
+        return item
+    }
+
+    @MainActor private func tap(_ app: XCUIApplication, _ id: String,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        let item = reachable(app, id, file: file, line: line)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: item)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 6), .completed, id, file: file, line: line)
+        item.tap()
+    }
+
+    @MainActor private func open(_ app: XCUIApplication) {
+        app.launch()
+        let explore = app.tabBars.buttons["探索"]
+        XCTAssertTrue(explore.waitForExistence(timeout: 15))
+        explore.tap()
+        tap(app, "p42f.explore.entry")
+    }
+
+    @MainActor private func state(_ app: XCUIApplication, _ step: String,
+                                  file: StaticString = #filePath, line: UInt = #line) {
+        awaitView(app, "p42f.step." + step, file: file, line: line)
+    }
+
+    @MainActor private func hear(_ app: XCUIApplication, slow: Bool = false) {
+        tap(app, slow ? "p42f.slow" : "p42f.play")
+        // This value must be emitted by the real same-task audio end callback, not a delay.
+        let ok = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "已完整播放"),
+                                           object: e(app, "p42f.play"))
+        XCTAssertEqual(XCTWaiter.wait(for: [ok], timeout: 12), .completed, "No confirmed production prompt playback")
+    }
+
+    @MainActor private func noAnswer(_ app: XCUIApplication, _ phrases: [String],
+                                     file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(e(app, "p42f.caption").exists, file: file, line: line)
+        noSpokenWords(app, phrases, file: file, line: line)
+        for id in ["book", "cup", "desk"] {
+            let obj = e(app, "p42f.object." + id)
+            XCTAssertTrue(obj.waitForExistence(timeout: 4), id, file: file, line: line)
+            XCTAssertFalse(obj.label.isEmpty, id, file: file, line: line)
+            XCTAssertFalse(obj.isSelected, "No target-only highlight: \(id)", file: file, line: line)
+        }
+    }
+    @MainActor private func noSpokenWords(_ app: XCUIApplication, _ phrases: [String],
+                                          file: StaticString = #filePath, line: UInt = #line) {
+        for phrase in phrases {
+            let exposed = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label CONTAINS[cd] %@ OR value CONTAINS[cd] %@", phrase, phrase))
+            XCTAssertEqual(exposed.count, 0, "Spoken/visible answer before reveal: \(phrase)", file: file, line: line)
+        }
+    }
+
+    @MainActor private func skip(_ app: XCUIApplication) {
+        tap(app, "p42f.skip")
+        let prompt = app.alerts.firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 6))
+        let confirm = prompt.buttons["跳过"]
+        XCTAssertTrue(confirm.exists); confirm.tap()
+    }
+
+    @MainActor private func snap(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    @MainActor private func reveal(_ app: XCUIApplication, _ language: String, _ substring: String) {
+        tap(app, "p42f.help")
+        tap(app, "p42f.help." + language)
+        let caption = e(app, "p42f.caption")
+        XCTAssertTrue(caption.waitForExistence(timeout: 8))
+        XCTAssertTrue(caption.label.localizedCaseInsensitiveContains(substring), "Actual visible/AX text: \(caption.label)")
+    }
+
+    @MainActor func testEnglishHintFailedWriteRetryDoesNotLeakCup() {
+        let app = fixture(fault: true)
+        open(app); state(app, "S04a")
+        noAnswer(app, ["Find the book", "找到那本书", "找到书", "S04a"])
+        snap(app, "P42-FormalListen")
+        hear(app)
+        tap(app, "p42f.help")
+        awaitView(app, "p42f.help.english"); snap(app, "P42-FormalHelp")
+        tap(app, "p42f.help.english"); awaitView(app, "p42f.caption")
+        XCTAssertTrue(e(app, "p42f.caption").label.localizedCaseInsensitiveContains("Find the book"))
+        tap(app, "p42f.object.book")
+        awaitView(app, "p42f.retrySave")
+        XCTAssertFalse(e(app, "p42f.step.S04b").exists)
+        tap(app, "p42f.retrySave")
+        state(app, "S04b")
+        noAnswer(app, ["Find the cup", "找到那个杯子", "找到杯子", "Find the book", "S04b"])
+        tap(app, "p42f.object.cup")
+        state(app, "S04b") // No successful play in this task; old prompt or English reveal cannot qualify.
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "P42F_FAULT_ONCE")
+        open(app); state(app, "S04b")
+        noAnswer(app, ["Find the cup", "找到那个杯子", "找到杯子", "Find the book"])
+    }
+
+    @MainActor func testChineseHintFailedWriteReloadKeepsOnlyCommittedScope() {
+        let app = fixture(fault: true)
+        open(app); state(app, "S04a")
+        hear(app); reveal(app, "chinese", "书")
+        tap(app, "p42f.object.book")
+        awaitView(app, "p42f.retrySave"); XCTAssertFalse(e(app, "p42f.step.S04b").exists)
+        tap(app, "p42f.reload"); state(app, "S04a")
+        XCTAssertFalse(e(app, "p42f.retrySave").exists)
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "P42F_FAULT_ONCE")
+        open(app); state(app, "S04a")
+        tap(app, "p42f.object.book") // Prior completed hearing remains; no synthetic replay on cold start.
+        state(app, "S04b"); noAnswer(app, ["Find the cup", "找到那个杯子", "找到杯子", "找到书"])
+        for step in ["S04b", "S04c", "S05"] { state(app, step); skip(app) }
+        awaitView(app, "p42f.summary")
+        let result = e(app, "p42f.result.S04a")
+        XCTAssertTrue(result.waitForExistence(timeout: 6))
+        XCTAssertTrue(result.label.contains("中文"), "Persisted help must not turn into independent completion: \(result.label)")
+    }
+
+    @MainActor func testEarlyTapAndStalePlaybackCannotAdvanceNextTask() {
+        let app = fixture()
+        open(app); state(app, "S04a")
+        tap(app, "p42f.object.book"); state(app, "S04a")
+        tap(app, "p42f.play")
+        skip(app)
+        state(app, "S04b"); noAnswer(app, ["Find the cup", "找到那个杯子", "找到杯子"])
+        tap(app, "p42f.object.cup"); state(app, "S04b")
+        // The old short prompt has now had time to finish. Only the new prompt can qualify.
+        XCTAssertNotEqual(e(app, "p42f.play").value as? String, "已完整播放")
+        hear(app, slow: true)
+        tap(app, "p42f.object.cup"); state(app, "S04c")
+        noAnswer(app, ["Show me the desk", "指给我看那张书桌", "指给我看书桌"])
+    }
+
+    @MainActor private func firstThree(_ app: XCUIApplication, assisted: Bool) {
+        for (id, object) in [("S04a", "book"), ("S04b", "cup"), ("S04c", "desk")] {
+            state(app, id); hear(app)
+            if assisted && id == "S04a" { reveal(app, "english", "Find the book") }
+            tap(app, "p42f.object." + object)
+        }
+        state(app, "S05")
+    }
+
+    @MainActor private func xp(_ app: XCUIApplication, _ id: String, _ points: Int,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let item = e(app, "p42f.xp." + id)
+        XCTAssertTrue(item.waitForExistence(timeout: 6), id, file: file, line: line)
+        // Match an entire number: e.g. 0 must not pass when the displayed value is 20.
+        let all = ([item.label] + [item.value as? String].compactMap { $0 }).joined(separator: " ")
+        let digits = all.split(whereSeparator: { !$0.isNumber }).map(String.init)
+        XCTAssertTrue(digits.contains(String(points)), "\(id) expected \(points); reported \(all)", file: file, line: line)
+    }
+
+    @MainActor func testAssistedCoreTapPlacementRelaunchAndSameDayRepractice() {
+        let app = fixture()
+        open(app); firstThree(app, assisted: true)
+        snap(app, "P42-FormalPlace")
+        hear(app); tap(app, "p42f.object.book"); tap(app, "p42f.object.desk")
+        awaitView(app, "p42f.summary"); snap(app, "P42-FormalSummary")
+        app.terminate(); open(app); awaitView(app, "p42f.summary")
+        awaitView(app, "p42f.growth")
+        xp(app, "round", 20); xp(app, "day", 20); xp(app, "total", 20)
+        tap(app, "p42f.repractice")
+        state(app, "S04a"); noAnswer(app, ["Find the book", "找到书"])
+        firstThree(app, assisted: false)
+        hear(app); tap(app, "p42f.object.book"); tap(app, "p42f.object.desk")
+        awaitView(app, "p42f.summary")
+        awaitView(app, "p42f.growth")
+        xp(app, "round", 0); xp(app, "day", 20); xp(app, "total", 20)
+    }
+
+    @MainActor private func blueCoverFraction(_ screenshot: XCUIScreenshot, in rect: CGRect,
+                                   screen: CGRect) throws -> Double {
+        let cg = try XCTUnwrap(screenshot.image.cgImage)
+        let sx = CGFloat(cg.width) / screen.width, sy = CGFloat(cg.height) / screen.height
+        let crop = CGRect(x: (rect.minX - screen.minX) * sx, y: (rect.minY - screen.minY) * sy,
+                          width: rect.width * sx, height: rect.height * sy).integral
+        let image = try XCTUnwrap(cg.cropping(to: crop))
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        var pixels = [UInt8](repeating: 0, count: 48 * 48 * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 48, height: 48,
+                bitsPerComponent: 8, bytesPerRow: 48 * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 48, height: 48))
+        }
+        var count = 0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let (r, g, b) = (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
+            if g - r > 18 && b - g > 7 && r < 150 { count += 1 }
+        }
+        return Double(count) / Double(48 * 48)
+    }
+
+    @MainActor func testLargeTypeDragAndSkipVersusSceneState() throws {
+        let app = fixture()
+        app.launch()
+        let regular = e(app, "p41.today.title")
+        XCTAssertTrue(regular.waitForExistence(timeout: 10))
+        let before = regular.frame.height
+        XCTAssertGreaterThan(before, 0)
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let large = e(app, "p41.today.title")
+        XCTAssertTrue(large.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(large.frame.height, before * 1.1, "Prove larger type took effect")
+        app.tabBars.buttons["探索"].tap()
+        tap(app, "p42f.explore.entry")
+        for step in ["S04a", "S04b", "S04c"] { state(app, step); skip(app) }
+        state(app, "S05")
+        noAnswer(app, ["Put the book on the desk", "把书放在书桌上", "把书放到书桌上"])
+        hear(app)
+        let book = reachable(app, "p42f.object.book")
+        let desk = e(app, "p42f.object.desk")
+        XCTAssertTrue(desk.isHittable)
+        let start = book.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        let end = desk.coordinate(withNormalizedOffset: .init(dx: 0.68, dy: 0.5))
+        let old = book.frame, cup = e(app, "p42f.object.cup").frame
+        let blueBefore = try blueCoverFraction(app.screenshot(), in: old, screen: app.frame)
+        XCTAssertGreaterThan(blueBefore, 0.035, "The chair hotspot must actually show a blue cover before dragging.")
+        snap(app, "P42-FormalLarge")
+        start.press(forDuration: 0.40, thenDragTo: end)
+        awaitView(app, "p42f.summary")
+        let placed = e(app, "p42f.object.book")
+        XCTAssertTrue(placed.waitForExistence(timeout: 5))
+        XCTAssertEqual(placed.value as? String, "在书桌上")
+        let visible = e(app, "p42f.object.book")
+        XCTAssertTrue(app.frame.intersects(visible.frame), "Summary should bring the updated room back to view.")
+        let nowCup = e(app, "p42f.object.cup").frame
+        XCTAssertGreaterThan(cup.width, 0); XCTAssertGreaterThan(cup.height, 0)
+        let scaleX = nowCup.width / cup.width, scaleY = nowCup.height / cup.height
+        let oldChair = CGRect(x: nowCup.midX + (old.minX - cup.midX) * scaleX,
+                              y: nowCup.midY + (old.minY - cup.midY) * scaleY,
+                              width: old.width * scaleX, height: old.height * scaleY)
+        XCTAssertFalse(visible.frame.intersects(oldChair), "The old blue book cannot remain actionable.")
+        let image = app.screenshot()
+        XCTAssertGreaterThan(try blueCoverFraction(image, in: visible.frame, screen: app.frame), 0.035)
+        XCTAssertLessThan(try blueCoverFraction(image, in: oldChair, screen: app.frame), blueBefore * 0.15)
+        app.terminate(); open(app); awaitView(app, "p42f.summary")
+        XCTAssertEqual(e(app, "p42f.object.book").value as? String, "在书桌上")
+        tap(app, "p42f.repractice")
+        for step in ["S04a", "S04b", "S04c", "S05"] { state(app, step); skip(app) }
+        awaitView(app, "p42f.summary")
+        XCTAssertNotEqual(e(app, "p42f.object.book").value as? String, "在书桌上")
+    }
+
+    @MainActor func testHelpWriteFailureCannotExposeUncreditedAnswerAcrossReload() {
+        let app = fixture()
+        app.launchEnvironment["P42F_FAULT_ONCE"] = "help.S04a"
+        open(app); state(app, "S04a")
+        tap(app, "p42f.help"); tap(app, "p42f.help.english")
+        awaitView(app, "p42f.retrySave")
+        XCTAssertFalse(e(app, "p42f.caption").exists)
+        noSpokenWords(app, ["Find the book", "找到书", "找到那本书"])
+        tap(app, "p42f.reload"); state(app, "S04a")
+        noAnswer(app, ["Find the book", "找到书"])
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "P42F_FAULT_ONCE")
+        open(app); state(app, "S04a")
+        noAnswer(app, ["Find the book", "找到书"])
+        // Neither a failed reveal nor an uncompleted recording creates any prompt receipt.
+        tap(app, "p42f.object.book"); state(app, "S04a")
+        reveal(app, "english", "Find the book")
+        tap(app, "p42f.object.book"); state(app, "S04b")
+        noAnswer(app, ["Find the cup", "找到那个杯子", "找到杯子"])
+    }
+
+    @MainActor func testExtensionFromSummaryResumesWithoutMixingGoalsOrIssuingCoreCredit() {
+        let app = fixture()
+        open(app)
+        for step in ["S04a", "S04b", "S04c", "S05"] { state(app, step); skip(app) }
+        awaitView(app, "p42f.summary")
+        let originalGoal = (0...4).first { e(app, "p42f.goal." + String($0)).isSelected }
+        XCTAssertNotNil(originalGoal)
+        let toggle = reachable(app, "p42f.growthToggle")
+        let wasVisible = (toggle.value as? String) == "1"
+        if !wasVisible { toggle.tap() }
+        xp(app, "day", 0); xp(app, "total", 0)
+        tap(app, "p42f.goal.4"); XCTAssertTrue(e(app, "p42f.goal.4").isSelected)
+        tap(app, "p42f.growthToggle")
+        XCTAssertTrue(e(app, "p42f.goal.4").isSelected, "Hiding growth must not turn off the daily goal")
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                               object: e(app, "p42f.xp.total"))
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed)
+        app.terminate(); open(app)
+        awaitView(app, "p42f.summary"); XCTAssertTrue(e(app, "p42f.goal.4").isSelected)
+        XCTAssertFalse(e(app, "p42f.xp.total").exists)
+        // Restore original preferences before the next fixture so test order is irrelevant.
+        tap(app, "p42f.goal." + String(originalGoal ?? 2))
+        if wasVisible { tap(app, "p42f.growthToggle") }
+        tap(app, "p42f.practice")
+        state(app, "X-chair"); noAnswer(app, ["Find the chair", "找到椅子"])
+        hear(app); tap(app, "p42f.object.chair")
+        state(app, "X-window")
+        app.terminate(); open(app); state(app, "X-window")
+        noAnswer(app, ["Show me the window", "指给我看窗户"])
+        // Exact per-session extension count and zero core XP are separately checked at the repository boundary.
+    }
+}

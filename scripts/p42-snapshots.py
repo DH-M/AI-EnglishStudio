@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Extract only named synthetic P4.2.0 UI screenshots."""
+"""Extract only the named R2 and formal P4.2 simulator screenshots."""
 import json, os, re, struct, subprocess, tempfile
 from pathlib import Path
 
-NAMES = {"Listen", "PlaceA", "PlaceA1", "Help", "WordCard", "CloseListening", "Summary"}
+NAMES = {
+    "Listen", "PlaceA", "PlaceA1", "Help", "WordCard", "CloseListening", "Summary",
+    "FormalListen", "FormalPlace", "FormalHelp", "FormalSummary", "FormalLarge",
+}
 LABEL = re.compile(r"P42-(" + "|".join(sorted(NAMES, key=lambda n: (-len(n), n))) + r")(?:[^A-Za-z]|$)")
 PNG = bytes.fromhex("89504e470d0a1a0a")
 
@@ -61,7 +64,7 @@ def main():
             "deviceType": model, "system": "iOS 18.5 Simulator",
             "source": os.environ["GITHUB_SHA"], "pixels": dimensions, "isPhysicalDevice": False
         }, indent=2) + "\n")
-        print("Verified R2 native UI screenshots:", model, dimensions)
+        print("Verified R2 and formal native UI screenshots:", model, dimensions)
 
 if __name__ == "__main__":
     main()

@@ -72,5 +72,16 @@
   "P42SessionTests/testPauseReplacementAndFailedStartWriteCannotForgeCompletion",
   "P42SessionTests/testS05FirstPrimaryLegacyReplayEntryAndSlowThenCancelledDrag",
   "P42SessionTests/testS05SystemReplayInterruptedAfterPriorCompleteAndActualInstalledVoiceRate",
-  "P42AudioClipsTests/testApprovedR2WordsAreExactKristinAudioAndPlayOffline"
+  "P42AudioClipsTests/testApprovedR2WordsAreExactKristinAudioAndPlayOffline",
+  "P42FormalHostedTests/testProductionCourseTargetsAndEveryOfflineClipDecodeInInstalledBundle",
+  "P42FormalHostedTests/testCheckpointRejectsImpossibleHistoryRatherThanAutorepairingIt",
+  "P42FormalHostedTests/testFixedCoreNodesRequireNewEvidenceAndRespectSkipAndAssistance",
+  "P42FormalHostedTests/testOnlyCurrentStartedPromptEarnsReceiptAcrossFinishedInterruptedAndPreviewCallbacks",
+  "P42FormalUITests/testEnglishHintFailedWriteRetryDoesNotLeakCup",
+  "P42FormalUITests/testChineseHintFailedWriteReloadKeepsOnlyCommittedScope",
+  "P42FormalUITests/testEarlyTapAndStalePlaybackCannotAdvanceNextTask",
+  "P42FormalUITests/testAssistedCoreTapPlacementRelaunchAndSameDayRepractice",
+  "P42FormalUITests/testLargeTypeDragAndSkipVersusSceneState",
+  "P42FormalUITests/testHelpWriteFailureCannotExposeUncreditedAnswerAcrossReload",
+  "P42FormalUITests/testExtensionFromSummaryResumesWithoutMixingGoalsOrIssuingCoreCredit"
 ]

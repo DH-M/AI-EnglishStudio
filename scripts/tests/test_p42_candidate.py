@@ -36,3 +36,17 @@ class P42CandidateContractTests(unittest.TestCase):
             self.assertFalse(authorized_event(env | {"GITHUB_REF": "refs/heads/" + branch}, event, package=True))
         for marker in ("", "[p42-native]", "[p1-ipa]", "[p2-ipa]", "[p3-ipa]", "[p31-ipa]", "[p41-ipa]"):
             self.assertFalse(authorized_event(env, event | {"head_commit": {"message": marker}}, package=True))
+
+    def test_integration_package_is_private_and_explicit(self):
+        environment = dict(GITHUB_ACTIONS="true", RUNNER_OS="macOS", RUNNER_ENVIRONMENT="github-hosted",
+                           GITHUB_REPOSITORY=REPO, GITHUB_JOB="simulator", GITHUB_EVENT_NAME="push",
+                           GITHUB_REF=CONFIG["candidateRef"])
+        event = {"repository": {"full_name": REPO, "private": True},
+                 "head_commit": {"message": "verified [p42-ipa]"}}
+        self.assertTrue(authorized_event(environment, event, package=True))
+        self.assertFalse(authorized_event(environment, event | {"repository": {"full_name": REPO, "private": False}}, package=True))
+        self.assertFalse(authorized_event(environment | {"RUNNER_ENVIRONMENT": "self-hosted"}, event, package=True))
+        self.assertFalse(authorized_event(environment | {"GITHUB_EVENT_NAME": "pull_request"}, event, package=True))
+        manual = environment | {"GITHUB_EVENT_NAME": "workflow_dispatch"}
+        self.assertFalse(authorized_event(manual, event | {"inputs": {"unsigned_ipa": "false"}}, package=True))
+        self.assertTrue(authorized_event(manual, event | {"inputs": {"unsigned_ipa": "true"}}, package=True))

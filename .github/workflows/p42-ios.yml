@@ -33,7 +33,7 @@ jobs:
        contains(github.event.head_commit.message, '[p42-native]') ||
        contains(github.event.head_commit.message, '[p42-ipa]'))
     runs-on: macos-15
-    timeout-minutes: 46
+    timeout-minutes: 56
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       P41_PREFER_IPHONE12: "1"
@@ -64,10 +64,10 @@ jobs:
       - name: Build the app and run its hosted unit tests on an iPhone simulator
         id: simulator
         if: ${{ success() && steps.generated.outcome == 'success' }}
-        timeout-minutes: 29
+        timeout-minutes: 37
         run: bash scripts/ci-p0-ios.sh simulator
 
-      - name: Verify R2 native room, help, word, listening, and summary screenshots
+      - name: Verify R2 and formal native screenshots
         id: visuals
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         timeout-minutes: 4

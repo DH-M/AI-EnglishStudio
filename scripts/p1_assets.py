@@ -86,7 +86,22 @@ def rules(root):
     listening = approvals(p420_path)
     if set(listening) != P420_LINES:
         raise ValueError("incorrect P4.2.0 approved resource set")
-    return prior | listening
+    historical = prior | listening
+    # Old release fixtures still exercise exactly their historical allowlist.
+    # On a production checkout main() always requires this reviewed config.
+    path = root/"config/p42-formal-assets.json"
+    if not path.exists():
+        return historical
+    formal = approvals(path)
+    if "p42-formal/course.json" not in formal or any(
+        name != "p42-formal/course.json" and not re.fullmatch(
+            r"p42-formal/audio/[a-z0-9][a-z0-9-]*\.m4a", name
+        ) for name in formal
+    ):
+        raise ValueError("invalid formal course approvals")
+    if set(formal) & set(historical):
+        raise ValueError("formal course path collides with historical approvals")
+    return historical | formal
 
 def verify_starter_index(allowed, data):
     if STARTER_MANIFEST not in allowed:
@@ -316,8 +331,12 @@ def main():
     for name in ["verify-bundle","verify-ipa"]:
         sub.add_parser(name).add_argument("path",type=Path)
     v = parser.parse_args()
-    if not all((ROOT/path).is_file() for path in (APPROVALS_P3, APPROVALS_P41, APPROVALS_P420)):
+    if not all((ROOT/path).is_file() for path in (APPROVALS_P3, APPROVALS_P41, APPROVALS_P420, "config/p42-formal-assets.json")):
         raise ValueError("reviewed P3, P4.1 and P4.2.0 asset approvals are required")
+    # The offline Windows embeddable Python does not prepend the script folder to sys.path.
+    import runpy
+    audit = runpy.run_path(str(ROOT/"scripts/p42_course.py"))["audit"]
+    audit(ROOT)  # Validates the actual local config, its approved bytes and all cross-release audio references.
     if v.mode in ("stage","ci-sentinel","git-audit"):
         n = {"stage":stage,"ci-sentinel":ci_sentinel,"git-audit":git_audit}[v.mode](ROOT)
     else:

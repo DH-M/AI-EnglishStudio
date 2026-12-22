@@ -1,0 +1,1955 @@
+{
+  "schemaVersion": 1,
+  "courseID": "my-room-listening",
+  "version": 1,
+  "sceneID": "my-room",
+  "locale": "en-US",
+  "objects": [
+    {
+      "id": "desk",
+      "label": "书桌",
+      "english": "desk",
+      "kind": "desk",
+      "layer": 1,
+      "movable": false,
+      "x": 0.084615,
+      "y": 0.597015,
+      "w": 0.566667,
+      "h": 0.089552,
+      "feedbackAudioID": "thats-a-desk"
+    },
+    {
+      "id": "chair",
+      "label": "椅子",
+      "english": "chair",
+      "kind": "chair",
+      "layer": 2,
+      "movable": false,
+      "x": 0.735897,
+      "y": 0.507463,
+      "w": 0.146154,
+      "h": 0.104478,
+      "feedbackAudioID": "thats-a-chair"
+    },
+    {
+      "id": "window",
+      "label": "窗户",
+      "english": "window",
+      "kind": "window",
+      "layer": 0,
+      "movable": false,
+      "x": 0.066667,
+      "y": 0.054726,
+      "w": 0.346154,
+      "h": 0.40796,
+      "feedbackAudioID": "thats-a-window"
+    },
+    {
+      "id": "picture",
+      "label": "装饰画",
+      "english": "picture",
+      "kind": "picture",
+      "layer": 1,
+      "movable": false,
+      "x": 0.674359,
+      "y": 0.099502,
+      "w": 0.130769,
+      "h": 0.161692,
+      "feedbackAudioID": "thats-a-picture"
+    },
+    {
+      "id": "book",
+      "label": "书",
+      "english": "book",
+      "kind": "book",
+      "layer": 4,
+      "movable": true,
+      "x": 0.705128,
+      "y": 0.61194,
+      "w": 0.174359,
+      "h": 0.11194,
+      "feedbackAudioID": "thats-a-book"
+    },
+    {
+      "id": "cup",
+      "label": "杯子",
+      "english": "cup",
+      "kind": "cup",
+      "layer": 5,
+      "movable": true,
+      "x": 0.205128,
+      "y": 0.5,
+      "w": 0.141026,
+      "h": 0.126866,
+      "feedbackAudioID": "thats-a-cup"
+    }
+  ],
+  "zones": [
+    {
+      "id": "on-desk",
+      "destination": "desk",
+      "relation": "on",
+      "x": 0.084615,
+      "y": 0.547264,
+      "w": 0.564103,
+      "h": 0.139303,
+      "anchorX": 0.520513,
+      "anchorY": 0.577114
+    },
+    {
+      "id": "on-chair",
+      "destination": "chair",
+      "relation": "on",
+      "x": 0.715385,
+      "y": 0.624378,
+      "w": 0.194872,
+      "h": 0.11194,
+      "anchorX": 0.792308,
+      "anchorY": 0.666667
+    },
+    {
+      "id": "under-desk",
+      "destination": "desk",
+      "relation": "under",
+      "x": 0.164103,
+      "y": 0.736318,
+      "w": 0.425641,
+      "h": 0.134328,
+      "anchorX": 0.353846,
+      "anchorY": 0.80597
+    }
+  ],
+  "initialState": {
+    "book": "on-chair",
+    "cup": "on-desk"
+  },
+  "layoutPresets": [
+    {
+      "id": "morning",
+      "placements": {
+        "book": "on-chair",
+        "cup": "on-desk"
+      }
+    },
+    {
+      "id": "afternoon",
+      "placements": {
+        "book": "under-desk",
+        "cup": "on-chair"
+      }
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "word-cup",
+      "kind": "word",
+      "english": "cup",
+      "provider": "starter-en"
+    },
+    {
+      "id": "word-book",
+      "kind": "word",
+      "english": "book",
+      "provider": "my-room-listening"
+    },
+    {
+      "id": "word-desk",
+      "kind": "word",
+      "english": "desk",
+      "provider": "my-room-listening"
+    },
+    {
+      "id": "phrase-on-the-desk",
+      "kind": "phrase",
+      "english": "on the desk",
+      "provider": "starter-en"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "a-book",
+      "text": "A book.",
+      "chinese": "一本书",
+      "audioID": "a-book",
+      "kind": "independentExample"
+    },
+    {
+      "id": "a-cup",
+      "text": "A cup.",
+      "chinese": "一个杯子",
+      "audioID": "a-cup",
+      "kind": "independentExample"
+    },
+    {
+      "id": "a-desk",
+      "text": "A desk.",
+      "chinese": "一张书桌",
+      "audioID": "a-desk",
+      "kind": "independentExample"
+    },
+    {
+      "id": "blue-book",
+      "text": "A blue book.",
+      "chinese": "一本蓝色的书",
+      "audioID": "blue-book",
+      "kind": "independentExample"
+    },
+    {
+      "id": "cup-water",
+      "text": "A cup of water.",
+      "chinese": "一杯水",
+      "audioID": "cup-water",
+      "kind": "independentExample"
+    },
+    {
+      "id": "at-desk",
+      "text": "At the desk.",
+      "chinese": "在书桌旁（人所在处）",
+      "audioID": "at-desk",
+      "kind": "independentExample"
+    },
+    {
+      "id": "put-the-book",
+      "text": "Put the book.",
+      "chinese": "把书放……（用后半句补充位置）",
+      "audioID": "put-the-book",
+      "kind": "independentExample"
+    },
+    {
+      "id": "on-desk",
+      "text": "On the desk.",
+      "chinese": "在书桌上",
+      "audioID": "on-desk",
+      "kind": "independentExample"
+    },
+    {
+      "id": "put-the-cup",
+      "text": "Put the cup.",
+      "chinese": "把杯子放……（用后半句补充位置）",
+      "audioID": "put-the-cup",
+      "kind": "independentExample"
+    },
+    {
+      "id": "under-desk",
+      "text": "Under the desk.",
+      "chinese": "在书桌下",
+      "audioID": "under-desk",
+      "kind": "independentExample"
+    },
+    {
+      "id": "on-chair",
+      "text": "On the chair.",
+      "chinese": "在椅子上",
+      "audioID": "on-chair",
+      "kind": "independentExample"
+    },
+    {
+      "id": "pick-it-up",
+      "text": "Pick it up.",
+      "chinese": "把它拿起来",
+      "audioID": "pick-it-up",
+      "kind": "independentExample"
+    },
+    {
+      "id": "by-window",
+      "text": "By the window.",
+      "chinese": "在窗边",
+      "audioID": "by-window",
+      "kind": "independentExample"
+    },
+    {
+      "id": "on-wall",
+      "text": "On the wall.",
+      "chinese": "在墙上",
+      "audioID": "on-wall",
+      "kind": "independentExample"
+    },
+    {
+      "id": "show-me",
+      "text": "Show me.",
+      "chinese": "指给我看",
+      "audioID": "show-me",
+      "kind": "independentExample"
+    },
+    {
+      "id": "the-chair",
+      "text": "The chair.",
+      "chinese": "那把椅子",
+      "audioID": "the-chair",
+      "kind": "independentExample"
+    },
+    {
+      "id": "the-window",
+      "text": "The window.",
+      "chinese": "那扇窗户",
+      "audioID": "the-window",
+      "kind": "independentExample"
+    },
+    {
+      "id": "the-picture",
+      "text": "The picture.",
+      "chinese": "那幅画",
+      "audioID": "the-picture",
+      "kind": "independentExample"
+    },
+    {
+      "id": "move-the-cup",
+      "text": "Move the cup.",
+      "chinese": "移动杯子",
+      "audioID": "move-the-cup",
+      "kind": "independentExample"
+    }
+  ],
+  "cards": [
+    {
+      "id": "card-cup",
+      "objectID": "cup",
+      "word": "cup",
+      "ipa": "/kʌp/",
+      "phonics": "c → /k/；u → /ʌ/；p → /p/。注意结尾不要额外加元音。",
+      "chinese": "杯子",
+      "example": "I see a cup.",
+      "wordAudioID": "word-cup",
+      "chunkIDs": [
+        "a-cup",
+        "cup-water"
+      ],
+      "exampleAudioID": "i-see-cup",
+      "knowledgeID": "word-cup"
+    },
+    {
+      "id": "card-book",
+      "objectID": "book",
+      "word": "book",
+      "ipa": "/bʊk/",
+      "phonics": "b → /b/，oo 在这个词里读短音 /ʊ/，k → /k/。",
+      "chinese": "书",
+      "example": "I see a book.",
+      "wordAudioID": "word-book",
+      "chunkIDs": [
+        "a-book",
+        "blue-book"
+      ],
+      "exampleAudioID": "see-book",
+      "knowledgeID": "word-book"
+    },
+    {
+      "id": "card-desk",
+      "objectID": "desk",
+      "word": "desk",
+      "ipa": "/dɛsk/",
+      "phonics": "e 在这里读 /ɛ/，sk 连起来读 /sk/，中间不加元音。",
+      "chinese": "书桌",
+      "example": "I see a desk.",
+      "wordAudioID": "word-desk",
+      "chunkIDs": [
+        "a-desk",
+        "on-desk",
+        "at-desk"
+      ],
+      "exampleAudioID": "see-desk",
+      "knowledgeID": "word-desk"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "S04a",
+      "group": "core",
+      "stage": "story",
+      "action": "find",
+      "target": "book",
+      "instruction": "Find the book.",
+      "audioID": "find-book",
+      "chunkIDs": [
+        "a-book"
+      ],
+      "englishHelp": "Find the book.",
+      "chineseHelp": "找到那本书。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "book",
+      "correctFeedback": "Yes! That’s the book.",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "S04b",
+      "correctFeedbackAudioID": "yes-book"
+    },
+    {
+      "id": "S04b",
+      "group": "core",
+      "stage": "story",
+      "action": "find",
+      "target": "cup",
+      "instruction": "Find the cup.",
+      "audioID": "find-cup",
+      "chunkIDs": [
+        "a-cup"
+      ],
+      "englishHelp": "Find the cup.",
+      "chineseHelp": "找到那个杯子。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "cup",
+      "correctFeedback": "Yes! That’s the cup.",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "S04c",
+      "correctFeedbackAudioID": "yes-cup"
+    },
+    {
+      "id": "S04c",
+      "group": "core",
+      "stage": "story",
+      "action": "find",
+      "target": "desk",
+      "instruction": "Show me the desk.",
+      "audioID": "show-desk",
+      "chunkIDs": [
+        "show-me",
+        "a-desk"
+      ],
+      "englishHelp": "Show me the desk.",
+      "chineseHelp": "指给我看那张书桌。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "desk",
+      "correctFeedback": "That’s the desk.",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "S05",
+      "correctFeedbackAudioID": "thats-the-desk"
+    },
+    {
+      "id": "S05",
+      "group": "core",
+      "stage": "story",
+      "action": "place",
+      "target": "book",
+      "instruction": "Put the book on the desk.",
+      "audioID": "put-book",
+      "chunkIDs": [
+        "put-the-book",
+        "on-desk"
+      ],
+      "englishHelp": "Put the book on the desk.",
+      "chineseHelp": "把书放在书桌上。",
+      "rangeHelp": "可以先选物品，再比较几个可放置的位置。",
+      "keyword": "book",
+      "correctFeedback": "The book is on the desk.",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "relation": "on",
+      "destination": "desk",
+      "correctFeedbackAudioID": "book-is-on-desk"
+    },
+    {
+      "id": "X-chair",
+      "group": "extension",
+      "stage": "discover",
+      "action": "find",
+      "target": "chair",
+      "instruction": "Find the chair.",
+      "audioID": "find-chair",
+      "chunkIDs": [
+        "the-chair"
+      ],
+      "englishHelp": "Find the chair.",
+      "chineseHelp": "找到椅子。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "chair",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-window",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-window",
+      "group": "extension",
+      "stage": "discover",
+      "action": "find",
+      "target": "window",
+      "instruction": "Show me the window.",
+      "audioID": "show-window",
+      "chunkIDs": [
+        "show-me",
+        "the-window"
+      ],
+      "englishHelp": "Show me the window.",
+      "chineseHelp": "指给我看窗户。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "window",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-picture",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-picture",
+      "group": "extension",
+      "stage": "discover",
+      "action": "find",
+      "target": "picture",
+      "instruction": "Find the picture on the wall.",
+      "audioID": "find-picture",
+      "chunkIDs": [
+        "the-picture",
+        "on-wall"
+      ],
+      "englishHelp": "Find the picture on the wall.",
+      "chineseHelp": "找到墙上那幅画。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "picture",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-lift-cup",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-lift-cup",
+      "group": "extension",
+      "stage": "handle",
+      "action": "pickup",
+      "target": "cup",
+      "instruction": "Lift the cup.",
+      "audioID": "lift-cup",
+      "chunkIDs": [
+        "a-cup",
+        "pick-it-up"
+      ],
+      "englishHelp": "Lift the cup.",
+      "chineseHelp": "拿起杯子。",
+      "rangeHelp": "留意可以用手拿起的小物品。",
+      "keyword": "cup",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-lift-book",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-lift-book",
+      "group": "extension",
+      "stage": "handle",
+      "action": "pickup",
+      "target": "book",
+      "instruction": "Pick up the book.",
+      "audioID": "lift-book",
+      "chunkIDs": [
+        "a-book",
+        "pick-it-up"
+      ],
+      "englishHelp": "Pick up the book.",
+      "chineseHelp": "把书拿起来。",
+      "rangeHelp": "留意可以用手拿起的小物品。",
+      "keyword": "book",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-cup-chair",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-cup-chair",
+      "group": "extension",
+      "stage": "position",
+      "action": "place",
+      "target": "cup",
+      "instruction": "Move the cup onto the chair.",
+      "audioID": "move-cup-chair",
+      "chunkIDs": [
+        "move-the-cup",
+        "on-chair"
+      ],
+      "englishHelp": "Move the cup onto the chair.",
+      "chineseHelp": "把杯子移到椅子上。",
+      "rangeHelp": "可以先选物品，再比较几个可放置的位置。",
+      "keyword": "cup",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "relation": "on",
+      "destination": "chair",
+      "next": "X-book-under",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-book-under",
+      "group": "extension",
+      "stage": "position",
+      "action": "place",
+      "target": "book",
+      "instruction": "Put the book under the desk.",
+      "audioID": "put-book-under",
+      "chunkIDs": [
+        "put-the-book",
+        "under-desk"
+      ],
+      "englishHelp": "Put the book under the desk.",
+      "chineseHelp": "把书放在书桌下。",
+      "rangeHelp": "可以先选物品，再比较几个可放置的位置。",
+      "keyword": "book",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "relation": "under",
+      "destination": "desk",
+      "next": "X-cup-desk",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-cup-desk",
+      "group": "extension",
+      "stage": "position",
+      "action": "place",
+      "target": "cup",
+      "instruction": "Put the cup on the desk.",
+      "audioID": "put-cup-desk",
+      "chunkIDs": [
+        "put-the-cup",
+        "on-desk"
+      ],
+      "englishHelp": "Put the cup on the desk.",
+      "chineseHelp": "把杯子放在书桌上。",
+      "rangeHelp": "可以先选物品，再比较几个可放置的位置。",
+      "keyword": "cup",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "relation": "on",
+      "destination": "desk",
+      "next": "X-book-chair",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-book-chair",
+      "group": "extension",
+      "stage": "position",
+      "action": "place",
+      "target": "book",
+      "instruction": "Put the book on the chair.",
+      "audioID": "put-book-chair",
+      "chunkIDs": [
+        "put-the-book",
+        "on-chair"
+      ],
+      "englishHelp": "Put the book on the chair.",
+      "chineseHelp": "把书放在椅子上。",
+      "rangeHelp": "可以先选物品，再比较几个可放置的位置。",
+      "keyword": "book",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "relation": "on",
+      "destination": "chair",
+      "next": "X-cup-under",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-cup-under",
+      "group": "extension",
+      "stage": "position",
+      "action": "place",
+      "target": "cup",
+      "instruction": "Put the cup under the desk.",
+      "audioID": "put-cup-under",
+      "chunkIDs": [
+        "put-the-cup",
+        "under-desk"
+      ],
+      "englishHelp": "Put the cup under the desk.",
+      "chineseHelp": "把杯子放在书桌下。",
+      "rangeHelp": "可以先选物品，再比较几个可放置的位置。",
+      "keyword": "cup",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "relation": "under",
+      "destination": "desk",
+      "next": "X-drink",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-drink",
+      "group": "extension",
+      "stage": "transfer",
+      "action": "find",
+      "target": "cup",
+      "instruction": "Show me what you drink from.",
+      "audioID": "show-drink",
+      "chunkIDs": [
+        "cup-water"
+      ],
+      "englishHelp": "Show me what you drink from.",
+      "chineseHelp": "指给我看用来喝水的东西。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "cup",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-sit",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-sit",
+      "group": "extension",
+      "stage": "transfer",
+      "action": "find",
+      "target": "chair",
+      "instruction": "Find a place to sit.",
+      "audioID": "find-seat",
+      "chunkIDs": [
+        "the-chair"
+      ],
+      "englishHelp": "Find a place to sit.",
+      "chineseHelp": "找一个可以坐的地方。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "chair",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-read",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-read",
+      "group": "extension",
+      "stage": "transfer",
+      "action": "find",
+      "target": "book",
+      "instruction": "Show me something you can read.",
+      "audioID": "show-read",
+      "chunkIDs": [
+        "blue-book"
+      ],
+      "englishHelp": "Show me something you can read.",
+      "chineseHelp": "指给我看一样可以阅读的东西。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "book",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-daylight",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-daylight",
+      "group": "extension",
+      "stage": "transfer",
+      "action": "find",
+      "target": "window",
+      "instruction": "Where does the daylight come in?",
+      "audioID": "find-daylight",
+      "chunkIDs": [
+        "by-window"
+      ],
+      "englishHelp": "Where does the daylight come in?",
+      "chineseHelp": "日光从哪里照进来？",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "window",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-work",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-work",
+      "group": "extension",
+      "stage": "transfer",
+      "action": "find",
+      "target": "desk",
+      "instruction": "Show me the flat surface where you write.",
+      "audioID": "find-work",
+      "chunkIDs": [
+        "at-desk"
+      ],
+      "englishHelp": "Show me the flat surface where you write.",
+      "chineseHelp": "指给我看你写字时使用的那块平面。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "desk",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "next": "X-wall",
+      "correctFeedbackAudioID": "there-it-is"
+    },
+    {
+      "id": "X-wall",
+      "group": "extension",
+      "stage": "transfer",
+      "action": "find",
+      "target": "picture",
+      "instruction": "Show me the artwork on the wall.",
+      "audioID": "find-art",
+      "chunkIDs": [
+        "the-picture",
+        "on-wall"
+      ],
+      "englishHelp": "Show me the artwork on the wall.",
+      "chineseHelp": "指给我看挂在墙上的装饰画。",
+      "rangeHelp": "看看房间里可指认的物品。",
+      "keyword": "picture",
+      "correctFeedback": "There it is!",
+      "wrongFeedback": "selectedObjectThenOfferReplay",
+      "skipBehavior": "advanceWithoutPlacementOrAward",
+      "resumeBehavior": "restoreSameAttempt",
+      "correctFeedbackAudioID": "there-it-is"
+    }
+  ],
+  "entry": {
+    "core": "S04a",
+    "extension": "X-chair"
+  },
+  "sources": [
+    {
+      "id": "piper-ljspeech",
+      "voice": "Sam",
+      "model": "en_US-ljspeech-high",
+      "modelRevision": "v1.0.0",
+      "modelSha256": "5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a",
+      "license": "Public-Domain-US",
+      "sourceLinks": [
+        "https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/en/en_US/ljspeech/high/MODEL_CARD",
+        "https://keithito.com/LJ-Speech-Dataset/",
+        "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-trained-from-scratch"
+      ]
+    },
+    {
+      "id": "piper-kristin",
+      "voice": "Kristin",
+      "model": "en_US-kristin-medium",
+      "modelRevision": "bae641dcb5a608cff81ccaf7ff018baaca1a33e1",
+      "modelSha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+      "license": "Public-Domain-US",
+      "sourceLinks": [
+        "https://huggingface.co/rhasspy/piper-voices/blob/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/kristin/medium/MODEL_CARD",
+        "https://brycebeattie.com/files/tts/",
+        "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-trained-from-scratch"
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "id": "find-book",
+      "text": "Find the book.",
+      "path": "p420-listening/find-book.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "prompt"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "1c2e3311b2d15c6cef6a6cd591ebcb495374d3ca9c58f4e88f2dc7e36f960fe4",
+      "bytes": 8223,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-book",
+      "text": "Put the book on the desk.",
+      "path": "p420-listening/put-book.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "prompt"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "93413ecf667db7127c3fcc65e2ac6a3a478f3c87d254a9423a6927f202fc8655",
+      "bytes": 12743,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-cup",
+      "text": "Find the cup.",
+      "path": "p42-formal/audio/find-cup.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1016,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "d68831de403fe838aeb4f870b8b3efb7fe7ccf95701e2319743a9c44d7370d30",
+      "bytes": 7786,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "show-desk",
+      "text": "Show me the desk.",
+      "path": "p42-formal/audio/show-desk.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1550,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "1d77f45ce22f547e12f68c357598c80f2594eafac4579a434e75db9fa13b492e",
+      "bytes": 12427,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "a-book",
+      "text": "A book.",
+      "path": "p41-room/book.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "chunk"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "dd4fc335e5c6f9b9b1ab9518c361dd9a51bb8167e74a246d2d04754bf3e851a3",
+      "bytes": 6368,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "a-cup",
+      "text": "A cup.",
+      "path": "p41-room/cup.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "chunk"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "963583ccdf285b9ef65a43dbfda91f4c2aed4e7b9e39ad48b42e1393216ad9d4",
+      "bytes": 6095,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "a-desk",
+      "text": "A desk.",
+      "path": "p41-room/desk.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "chunk"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "188776fcd968d655c8ab017e17ae35e3e7b06ebb094c4d5badf95a63c3f23c02",
+      "bytes": 7531,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "blue-book",
+      "text": "A blue book.",
+      "path": "p42-formal/audio/blue-book.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1016,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "3b07b629f4c10ed3db88b3e5148df82c882e202ebbd22a461132b470404a72eb",
+      "bytes": 8741,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "cup-water",
+      "text": "A cup of water.",
+      "path": "p42-formal/audio/cup-water.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1341,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "356de9cccc45254dff453b6c1e14180f430440fef90be2bcc8513ce5a4a0c87f",
+      "bytes": 11679,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "at-desk",
+      "text": "At the desk.",
+      "path": "p42-formal/audio/at-desk.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1167,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "373ef5b2ce9b8b2f6ab5959aa1ce462144f5bdd12b20a8b058bd92f3c1716db5",
+      "bytes": 9793,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-the-book",
+      "text": "Put the book.",
+      "path": "p42-formal/audio/put-the-book.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1016,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "9136177628457744e7515dc11108ecb6a830bc6184400cb5e9d35c04c46e59ea",
+      "bytes": 8234,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "on-desk",
+      "text": "On the desk.",
+      "path": "p420-listening/on-desk.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "chunk"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "0602441f47b31aa9c0677abab11cbd738354adb743b5bf10bd5c573fb1db3148",
+      "bytes": 8763,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-the-cup",
+      "text": "Put the cup.",
+      "path": "p42-formal/audio/put-the-cup.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 935,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "94b20905ed8378e0678995175540819f8739e845f41b97c21cbac1d078508bd9",
+      "bytes": 7433,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "under-desk",
+      "text": "Under the desk.",
+      "path": "p42-formal/audio/under-desk.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1329,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "999e2666cbeeb7197de56ab7dbb32029755ece0871380efb9d9451e526da8045",
+      "bytes": 11327,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "on-chair",
+      "text": "On the chair.",
+      "path": "p42-formal/audio/on-chair.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1004,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "5ab67faa0ee574f504dd061fc7130b09827bf89d99edf71efd231dd7b059341d",
+      "bytes": 8851,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "pick-it-up",
+      "text": "Pick it up.",
+      "path": "p42-formal/audio/pick-it-up.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 865,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "29765e1a3ff25006669077bc21619e1bca2118f395e544af942b2b456f6f9420",
+      "bytes": 7132,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "by-window",
+      "text": "By the window.",
+      "path": "p42-formal/audio/by-window.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 981,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "87489bbad89327eb1589df72cf439f23b817d1d7a34e3eb8d5ecb4f483355191",
+      "bytes": 8531,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "on-wall",
+      "text": "On the wall.",
+      "path": "p42-formal/audio/on-wall.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 888,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "0eb24daf1eb5dd2e9a660ab4575caa31f7f753b529beddd3c32eaf8460d280d7",
+      "bytes": 7697,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "show-me",
+      "text": "Show me.",
+      "path": "p42-formal/audio/show-me.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 819,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "f6cb9b6d43525a432ff4936991c9ead6ff071803cc14a7dc603f95f6301903d4",
+      "bytes": 6860,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "the-chair",
+      "text": "The chair.",
+      "path": "p42-formal/audio/the-chair.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 807,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "cdc4f37d1ebff7847e7ac3722ed9b71c424b7e7f223ac868a020d0aae1d8037d",
+      "bytes": 6791,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "the-window",
+      "text": "The window.",
+      "path": "p42-formal/audio/the-window.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 853,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "9ba327bbb71d3305b588588fe8a878f8e72d782bc643a924f51552f2e35f5045",
+      "bytes": 7290,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "the-picture",
+      "text": "The picture.",
+      "path": "p42-formal/audio/the-picture.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 865,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "63e8c518857fe6d63437386b884f1f566f92bfeea95c8e35a063e9b0d691150a",
+      "bytes": 7082,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "move-the-cup",
+      "text": "Move the cup.",
+      "path": "p42-formal/audio/move-the-cup.m4a",
+      "source": "sam-new",
+      "uses": [
+        "chunk"
+      ],
+      "durationMs": 1016,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "1c977076e1b5ac374b5e7f481885cb5d817807451052f807fcd6c8945192620f",
+      "bytes": 8565,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "i-see-cup",
+      "text": "I see a cup.",
+      "path": "starter-en/assets/audio/i-see-a-cup.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "example"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "e4f472fcb50e4b2ae9636932ce20cbb3c6cb1806c875245d52b9b340203b1620",
+      "bytes": 9767,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "see-book",
+      "text": "I see a book.",
+      "path": "p42-formal/audio/see-book.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "example"
+      ],
+      "durationMs": 1283,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "14074273388860894e6869841a4069576ed34094d082144dd9c53f3fb5573389",
+      "bytes": 10081,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "see-desk",
+      "text": "I see a desk.",
+      "path": "p42-formal/audio/see-desk.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "example"
+      ],
+      "durationMs": 1387,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "dec088d20c3c970f1e014751669b06ebf7388ffc12890405b6bfe3d5336d0af5",
+      "bytes": 10556,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "word-cup",
+      "text": "Cup.",
+      "path": "p420-listening/word-cup-kristin-r2-v1.m4a",
+      "source": "kristin-selected",
+      "uses": [
+        "isolatedWord"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "448471dbbd23325d614d8d4c477f32b213c95b7859909773ebfa41334405f8a4",
+      "bytes": 6900,
+      "audition": "B-selected-reference; iPhone and professional listening pending"
+    },
+    {
+      "id": "word-book",
+      "text": "Book.",
+      "path": "p420-listening/word-book-kristin-r2-v1.m4a",
+      "source": "kristin-selected",
+      "uses": [
+        "isolatedWord"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "2c73cc6776ad3819aeb7430e616ab6afecfd2d89bd21ba531fae6250c535b2ee",
+      "bytes": 9098,
+      "audition": "B-selected-reference; iPhone and professional listening pending"
+    },
+    {
+      "id": "word-desk",
+      "text": "Desk.",
+      "path": "p420-listening/word-desk-kristin-r2-v1.m4a",
+      "source": "kristin-selected",
+      "uses": [
+        "isolatedWord"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "b449a717b8d5949510eec14eae5f15573b95669612b89feb63aef1ba28d10ade",
+      "bytes": 10450,
+      "audition": "B-selected-reference; iPhone and professional listening pending"
+    },
+    {
+      "id": "lift-cup",
+      "text": "Lift the cup.",
+      "path": "starter-en/assets/audio/lift-the-cup.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "prompt"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "dd8d257e3dc37970c465fcbeba1c4f5f3a29254b99644008dc4b2683cab35795",
+      "bytes": 8293,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-cup-desk",
+      "text": "Put the cup on the desk.",
+      "path": "starter-en/assets/audio/put-the-cup-on-the-desk.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "prompt"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "0d7402ffb8bce08d6a65992677752c6617f44ef2a54f45dc62377878421ab4e0",
+      "bytes": 12144,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-chair",
+      "text": "Find the chair.",
+      "path": "p42-formal/audio/find-chair.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1028,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "e48917105fda17b4902118e5cae3a70c13a87a25cb2c0cc87fdd8374eb8a1596",
+      "bytes": 8880,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "show-window",
+      "text": "Show me the window.",
+      "path": "p42-formal/audio/show-window.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1295,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "77eeaa062372834ae3a1b83f4d7c512237967504f320445bdd39981b49be9a03",
+      "bytes": 11132,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-picture",
+      "text": "Find the picture on the wall.",
+      "path": "p42-formal/audio/find-picture.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1631,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "e1466cf10aa3879f119ca9e000a2a61f405c72864faf66b53a0993d02ec16fd5",
+      "bytes": 14435,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "lift-book",
+      "text": "Pick up the book.",
+      "path": "p42-formal/audio/lift-book.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1132,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "5cf3658f680a0ec3a2a4f5ac375c6b0f76f61220103ca3f86da82d5f57b060e8",
+      "bytes": 9553,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "move-cup-chair",
+      "text": "Move the cup onto the chair.",
+      "path": "p42-formal/audio/move-cup-chair.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1887,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "d13cb11530ca0c72ac2c5f1b45a51fee198956e1ecd248a999f76586d7937dc5",
+      "bytes": 16792,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-book-under",
+      "text": "Put the book under the desk.",
+      "path": "p42-formal/audio/put-book-under.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1817,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "c8ed607abca56aae1ad7740d8f3f21127a8fc1aa6bee967a7ce109f7b098701c",
+      "bytes": 14718,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-book-chair",
+      "text": "Put the book on the chair.",
+      "path": "p42-formal/audio/put-book-chair.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1596,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "2460564345bd8ea3c762dcb0a283e90b3e0af16de6e979666c1910a9ae0d2107",
+      "bytes": 13731,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "put-cup-under",
+      "text": "Put the cup under the desk.",
+      "path": "p42-formal/audio/put-cup-under.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1794,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "060864227f15c28aa9ffe433b5763a878fc477c3795a87d376a651dc5736931a",
+      "bytes": 15115,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "show-drink",
+      "text": "Show me what you drink from.",
+      "path": "p42-formal/audio/show-drink.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1829,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "918f7c3c566d30d44bbe6555395e5514aa6b7dab61e998644f51fccf66156ec8",
+      "bytes": 16234,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-seat",
+      "text": "Find a place to sit.",
+      "path": "p42-formal/audio/find-seat.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 1562,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "9a9f36cb5fa2f4fec663019416d364565336b738e1cef05cf684e89148b205e8",
+      "bytes": 13506,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "show-read",
+      "text": "Show me something you can read.",
+      "path": "p42-formal/audio/show-read.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 2061,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "2095b33ee11b82dded1ecea8520c52fb555a6c56f1e0689e44172cae82de62fc",
+      "bytes": 18476,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-daylight",
+      "text": "Where does the daylight come in?",
+      "path": "p42-formal/audio/find-daylight.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 2014,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "9bcc7d12ed5bd22fba21f2abede80e90ebac4ca012663b86b23ff1ee41c27538",
+      "bytes": 17536,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-work",
+      "text": "Show me the flat surface where you write.",
+      "path": "p42-formal/audio/find-work.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 2688,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "1d6fb3b359500e229582b5aedc982649b3263aafd9efdd1fb8012e2e54b77d2b",
+      "bytes": 24104,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "find-art",
+      "text": "Show me the artwork on the wall.",
+      "path": "p42-formal/audio/find-art.m4a",
+      "source": "sam-new",
+      "uses": [
+        "prompt"
+      ],
+      "durationMs": 2630,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "66d1f6b6909a833bc73ebd5ae1324a8eae985ac94ead5b4d2a4050a782244205",
+      "bytes": 22967,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-a-desk",
+      "text": "That’s a desk.",
+      "path": "p420-listening/thats-a-desk.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "observedObject"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "14860b7feadb6a5232cf6f677f62429aa3701390df0b97d50156a858ef631174",
+      "bytes": 9626,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-a-chair",
+      "text": "That’s a chair.",
+      "path": "p42-formal/audio/thats-a-chair.m4a",
+      "source": "sam-new",
+      "uses": [
+        "observedObject"
+      ],
+      "durationMs": 1004,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "cc7fe2921690b19698da84235d3fc32f8a45d0f7690f3319ca0c1cedeee0537f",
+      "bytes": 8737,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-a-window",
+      "text": "That’s a window.",
+      "path": "p42-formal/audio/thats-a-window.m4a",
+      "source": "sam-new",
+      "uses": [
+        "observedObject"
+      ],
+      "durationMs": 1109,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "150c2d033511d8fb1d7de55b3ae4f131bdc9378fc3285e863c56ac8b9fbbaa75",
+      "bytes": 9512,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-a-picture",
+      "text": "That’s a picture.",
+      "path": "p42-formal/audio/thats-a-picture.m4a",
+      "source": "sam-new",
+      "uses": [
+        "observedObject"
+      ],
+      "durationMs": 1028,
+      "technicalCheck": "local render; full AAC decode",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "39f3a7eb8545248d1b2c54c94b763a329a2a71b0116882aaf6c373847119218b",
+      "bytes": 8963,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-a-book",
+      "text": "That’s a book.",
+      "path": "p420-listening/thats-a-book.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "observedObject"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "5a082f264a1e32927ce2c10de8d59416d8fc8012bbec39f75f315f9bdf04a131",
+      "bytes": 8552,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-a-cup",
+      "text": "That’s a cup.",
+      "path": "p420-listening/thats-a-cup.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "observedObject"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "a8896ea5c0a17b2a8d1e4d54e69ab843a04f1b87fc71480c22af9f71d2f7f608",
+      "bytes": 7773,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "there-it-is",
+      "text": "There it is!",
+      "path": "p42-formal/audio/there-it-is.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "confirmation"
+      ],
+      "durationMs": 1132,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "69cbbdc41107f421a559d2c6b46ea2b5a85b6b961cb1eabfdd7554a8a3e420b0",
+      "bytes": 8913,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "book-is-on-desk",
+      "text": "The book is on the desk.",
+      "path": "p420-listening/book-is-on-desk.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "completedAction"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "55fd32678bdb18da1c144e1c63fe70bb4f1c68f9abe9257c9aeb7e04419eb1b8",
+      "bytes": 11792,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "yes-cup",
+      "text": "Yes! That’s the cup.",
+      "path": "p42-formal/audio/yes-cup.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "confirmation"
+      ],
+      "durationMs": 1823,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "0a9f6281940b0c74eb7f15bbf622ddd9eb022c5fae3e5369c5e51e6e28d66d0e",
+      "bytes": 13114,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "yes-book",
+      "text": "Yes! That’s the book.",
+      "path": "p420-listening/yes-book.m4a",
+      "source": "sam-existing",
+      "uses": [
+        "confirmation"
+      ],
+      "technicalCheck": "exact prior bundle bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "436bf29f7a1c5edc856f1f79dcf916b14fdc1c446aece98299dd2fe213886a9d",
+      "bytes": 13908,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    },
+    {
+      "id": "thats-the-desk",
+      "text": "That’s the desk.",
+      "path": "p42-formal/audio/thats-the-desk.m4a",
+      "source": "sam-p40-index",
+      "uses": [
+        "confirmation"
+      ],
+      "durationMs": 1387,
+      "technicalCheck": "exact prior offline prototype bytes",
+      "author": "AI English Studio",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "contentVersion": 1,
+      "rate": 1.0,
+      "sha256": "11ceb68b88abf8bbb6aeb810fb5d82da570c715e9d6b3f1b6680ba8476117dc1",
+      "bytes": 10864,
+      "audition": "not independently ear-approved on this candidate; device and professional review pending"
+    }
+  ]
+}

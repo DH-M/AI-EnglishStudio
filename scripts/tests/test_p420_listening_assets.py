@@ -19,7 +19,7 @@ class ListeningAssetTests(unittest.TestCase):
         for filename in ("config/p1-course-assets.json", assets.APPROVALS_P3, assets.APPROVALS_P41):
             prior.update(assets.approvals(root/filename))
         self.assertEqual(len(prior), 39)
-        self.assertEqual({k: v for k, v in approved.items() if not k.startswith("p420-listening/")}, prior)
+        self.assertEqual({k: v for k, v in approved.items() if not k.startswith(("p420-listening/", "p42-formal/"))}, prior)
         for key, digest in prior.items():
             self.assertTrue(assets.verified(root/"ios/Resources/Courses"/key, digest))
         prototype = root/"prototypes/p4-0"
@@ -39,7 +39,7 @@ class ListeningAssetTests(unittest.TestCase):
             self.assertEqual(content_type, "data:audio/mp4;base64")
             self.assertEqual(data, base64.b64decode(encoded, validate=True))
             self.assertEqual(len(data), source["bytes"])
-        self.assertEqual(len(approved), 50)
+        self.assertEqual(sum(not k.startswith("p42-formal/") for k in approved), 50)
 
     def test_r2_whole_words_match_exact_approved_audition_and_keep_old_course_cup(self):
         root = assets.ROOT

@@ -146,7 +146,7 @@ final class OfflineCourseTests: XCTestCase {
         try put(make(),at:root); try upgraded.importCoursePack(at:root); try complete(upgraded,"look")
         XCTAssertEqual(try upgraded.captureRecord(id:"p2-original")?.profileID,"p2-owner")
         XCTAssertEqual(try upgraded.captureRecord(id:"p2-original")?.rawText,"keep original")
-        XCTAssertEqual(try upgraded.queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") },4)
+        XCTAssertEqual(try upgraded.queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") },5)
         XCTAssertTrue(try upgraded.queue.read { try Row.fetchAll($0,sql:"PRAGMA foreign_key_check").isEmpty })
     }
 }

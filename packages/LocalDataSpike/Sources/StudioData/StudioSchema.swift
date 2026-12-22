@@ -3,7 +3,7 @@ import GRDB
 /// The first released production schema has two independently transactional migrations.
 /// No P0/P1 probe file is ever treated as an older version of this database.
 enum StudioSchema {
-    static let names = ["studio-v1-core", "studio-v2-learning", "studio-v3-offline-courses", "studio-v4-course-evidence"]
+    static let names = ["studio-v1-core", "studio-v2-learning", "studio-v3-offline-courses", "studio-v4-course-evidence", "studio-v5-room-listening"]
     static let applicationID = 1163088964
     static func migrator() -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
@@ -278,6 +278,10 @@ enum StudioSchema {
         migrator.registerMigration(names[3]) { db in
             try CourseEvidenceSchema.install(db)
             try StudioDatabase.validateStructure(db,version:4)
+        }
+        migrator.registerMigration(names[4]) { db in
+            try ListeningSchema.install(db)
+            try StudioDatabase.validateStructure(db,version:5)
         }
         return migrator
     }

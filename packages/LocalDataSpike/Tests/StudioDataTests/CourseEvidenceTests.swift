@@ -156,7 +156,7 @@ final class CourseEvidenceTests: XCTestCase {
         XCTAssertEqual(try repo.assets(for:"old-capture").map(\.id),[aid])
         XCTAssertEqual(try repo.verifiedBytes(id:aid),wave)
         XCTAssertEqual(try count(db,"events"),0); XCTAssertEqual(try count(db,"assessments"),0)
-        XCTAssertEqual(try db.queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") },4)
+        XCTAssertEqual(try db.queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") },5)
         XCTAssertEqual(try db.queue.read { try Int.fetchOne($0,sql:"SELECT completedAt FROM offlineCompletions") },9)
         XCTAssertTrue(try db.queue.read { try Row.fetchAll($0,sql:"PRAGMA foreign_key_check").isEmpty })
     }

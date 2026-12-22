@@ -80,6 +80,7 @@ public final class StudioDatabase: Sendable {
         let names = Set(try String.fetchAll(db,sql:"SELECT name FROM sqlite_schema WHERE type='table'"))
         var schema = version >= 3 ? columns.merging(OfflineCourseSchema.columns) { lhs, _ in lhs } : columns
         if version >= 4 { schema.merge(CourseEvidenceSchema.columns) { lhs, _ in lhs } }
+        if version >= 5 { schema.merge(ListeningSchema.columns) { lhs, _ in lhs } }
         let required: Set<String> = version == 1 ? ["profiles","captures"] : Set(schema.keys)
         guard required.isSubset(of:names) else { throw StoreError.damaged }
         for table in required {
@@ -95,6 +96,13 @@ public final class StudioDatabase: Sendable {
         }
         if version >= 3 {
             guard try Int.fetchOne(db,sql:"SELECT 1 FROM pragma_index_list('offlineItemKeys') WHERE name='offline_one_active_identity' AND [unique]=1 AND partial=1")==1 else { throw StoreError.damaged }
+        }
+        if version >= 5 {
+            let indexes = Set(try String.fetchAll(db,sql:"SELECT name FROM pragma_index_list('listeningFacts')"))
+            guard Set(["listeningRevision","listeningCredits","listeningExtension"]).isSubset(of:indexes),
+                  try Int.fetchOne(db,sql:"SELECT COUNT(*) FROM sqlite_schema WHERE type='trigger' AND name IN ('listeningFactImmutable','listeningFactNoDeletion') AND tbl_name='listeningFacts'")==2,
+                  try Int.fetchOne(db,sql:"SELECT COUNT(*) FROM pragma_index_list('listeningFacts') i WHERE i.[unique]=1 AND (SELECT group_concat(name) FROM pragma_index_info(i.name))='eventID'")==1
+            else { throw StoreError.damaged }
         }
         guard try String.fetchOne(db,sql:"PRAGMA quick_check(1)")=="ok",
               try Row.fetchOne(db,sql:"PRAGMA foreign_key_check")==nil else { throw StoreError.damaged }

@@ -100,6 +100,30 @@ actor StudioWorkspace {
         try courseStore().courseAsset(packID: pack, id: id).data
     }
 
+    // Merely reading formal listening never creates or migrates storage. Reuse an
+    // already-open store when available; otherwise preflight a read-only connection.
+    private func listeningReadStore() throws -> StudioDatabase? {
+        if let courses { return courses }
+        guard let root = try folder(fixture: false, create: false) else { return nil }
+        let url = root.appendingPathComponent("studio.sqlite")
+        guard try Self.attributes(url) != nil else { return nil }
+        return try StudioDatabase(readOnlyFileURL: url)
+    }
+
+    func listeningLoad() throws -> ListeningCheckpoint? {
+        try listeningReadStore()?.listeningLoad()
+    }
+
+    func listeningSave(expected: Int, sessionID: UUID, courseVersion: Int, payload: Data,
+                       facts: [ListeningFact]) throws -> Int {
+        try courseStore().listeningSave(expected: expected, sessionID: sessionID,
+                                       courseVersion: courseVersion, payload: payload, facts: facts)
+    }
+
+    func listeningGrowth(sessionID: UUID, day: String) throws -> ListeningGrowth {
+        try listeningReadStore()?.listeningGrowth(sessionID: sessionID, day: day) ?? .empty
+    }
+
     /// Distinct durable store; never put synthetic profile/event data in production.
     private func folder(fixture: Bool, create: Bool) throws -> URL? {
         let base = try support().standardizedFileURL

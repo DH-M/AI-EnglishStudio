@@ -25,9 +25,11 @@ struct P42ListeningView: View {
                         if model.pending != nil { button("重试保存","p42f.retrySave") { model.retry() } }
                         button("重新读取","p42f.reload") { model.load() }
                     } else if let c = model.course, let s = model.state {
-                        scene(c,s)
-                        if let t = model.node { taskPanel(c,s,t) }
-                        else { summary(c,s) }
+                        Group {
+                            scene(c,s)
+                            if let t = model.node { taskPanel(c,s,t) }
+                            else { summary(c,s) }
+                        }.disabled(model.busy)
                     } else { ProgressView("正在打开离线课程…") }
                 }.frame(maxWidth:580,alignment:.leading).padding(.horizontal,16).padding(.bottom,26)
                     .frame(maxWidth:.infinity)
@@ -61,7 +63,7 @@ struct P42ListeningView: View {
                                 if p == .help { helpMenu }
                                 if p == .cards { P42FormalCards(course:c,model:model) }
                                 if p == .listen,let t = model.node { P42FormalListeningPanel(course:c,node:t,model:model).onAppear { model.reportPresented("chunk",applies:true) } }
-                            }.padding()
+                            }.padding().disabled(model.busy)
                         }.background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar { ToolbarItem(placement:.confirmationAction) {

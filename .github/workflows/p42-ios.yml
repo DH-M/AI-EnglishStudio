@@ -1,11 +1,11 @@
-# Private P4.2.0 native room candidate; earlier stage branches are untouched.
-name: P4.2.0 native My Room
+# Private P4.2 listening integration; the R2 source branch is unchanged.
+name: P4.2 listening integration
 on:
   push:
-    branches: ['feat/p4-2-0-listening-prototype']
+    branches: ['codex/p42-listening-integration']
     paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
-    branches: ['feat/p4-2-0-listening-prototype']
+    branches: ['codex/p42-listening-integration']
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
     inputs:
@@ -27,7 +27,11 @@ jobs:
     if: >-
       github.repository == 'DH-M/AI-EnglishStudio' &&
       github.event.repository.private == true &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'push' ||
+       contains(github.event.head_commit.message, '[p42-native]') ||
+       contains(github.event.head_commit.message, '[p42-ipa]'))
     runs-on: macos-15
     timeout-minutes: 46
     env:
@@ -69,7 +73,7 @@ jobs:
         timeout-minutes: 4
         run: python3 scripts/p42-snapshots.py
 
-      - name: Retain P4.2.0 native visual review images
+      - name: Retain native visual review images
         if: ${{ success() && steps.visuals.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -94,13 +98,13 @@ jobs:
       - name: Package verified iPhoneOS candidate for local signing
         id: unsigned_ipa
         if: >-
-          success() && github.ref == 'refs/heads/feat/p4-2-0-listening-prototype' &&
+          success() && github.ref == 'refs/heads/codex/p42-listening-integration' &&
           ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p42-ipa]')) ||
            (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
         timeout-minutes: 4
         run: python3 scripts/ci-p0-ipa.py
 
-      - name: Retain the verified P4.2.0 IPA
+      - name: Retain the verified P4.2 integration IPA
         if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

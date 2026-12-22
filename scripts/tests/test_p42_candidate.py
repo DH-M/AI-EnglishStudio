@@ -11,14 +11,18 @@ from p1_ci_context import CONFIG, REPO, authorized_event
 class P42CandidateContractTests(unittest.TestCase):
     def test_branch_marker_artifact_and_build_are_consistent(self):
         workflow = (ROOT / ".github/workflows/p42-ios.yml").read_text(encoding="utf-8")
-        self.assertEqual(CONFIG["candidateRef"], "refs/heads/feat/p4-2-0-listening-prototype")
+        self.assertEqual(CONFIG["candidateRef"], "refs/heads/codex/p42-listening-integration")
         self.assertEqual(CONFIG["candidateMarker"], "[p42-ipa]")
-        self.assertEqual(CONFIG["ipa"], "AI-English-Studio-P4.2.0-R2-unsigned.ipa")
-        self.assertEqual((CONFIG["version"], CONFIG["build"]), ("0.1", "9"))
+        self.assertEqual(CONFIG["ipa"], "AI-English-Studio-P4.2-integration-unsigned.ipa")
+        self.assertEqual((CONFIG["version"], CONFIG["build"]), ("0.1", "10"))
         self.assertIn("github.ref == '" + CONFIG["candidateRef"] + "'", workflow)
         self.assertIn("head_commit.message, '" + CONFIG["candidateMarker"] + "'", workflow)
         self.assertIn("}}/" + CONFIG["ipaDirectory"] + "/", workflow)
         self.assertIn("name: p42-iphone12-unsigned-ipa", workflow)
+        self.assertIn("[p42-native]", workflow)
+        self.assertIn("github.event_name != 'push'", workflow)
+        self.assertEqual(workflow.count("branches: ['codex/p42-listening-integration']"), 2)
+        self.assertNotIn("feat/p4-2-0-listening-prototype", workflow)
         self.assertIn("CURRENT_PROJECT_VERSION: '" + CONFIG["build"] + "'",
                       (ROOT / "ios/project.yml").read_text(encoding="utf-8"))
 
@@ -28,7 +32,7 @@ class P42CandidateContractTests(unittest.TestCase):
                    GITHUB_REF=CONFIG["candidateRef"])
         event = {"repository": {"full_name": REPO, "private": True},
                  "head_commit": {"message": "candidate [p42-ipa]"}}
-        for branch in ("feat/p4-1-native-my-room", "feat/p3-1-design-alignment", "feat/p3-offline-courses", "feat/p2-local-data", "main"):
+        for branch in ("feat/p4-2-0-listening-prototype", "feat/p4-1-native-my-room", "feat/p3-1-design-alignment", "feat/p3-offline-courses", "feat/p2-local-data", "main"):
             self.assertFalse(authorized_event(env | {"GITHUB_REF": "refs/heads/" + branch}, event, package=True))
-        for marker in ("", "[p1-ipa]", "[p2-ipa]", "[p3-ipa]", "[p31-ipa]", "[p41-ipa]"):
+        for marker in ("", "[p42-native]", "[p1-ipa]", "[p2-ipa]", "[p3-ipa]", "[p31-ipa]", "[p41-ipa]"):
             self.assertFalse(authorized_event(env, event | {"head_commit": {"message": marker}}, package=True))

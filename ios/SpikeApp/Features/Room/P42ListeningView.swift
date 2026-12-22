@@ -242,7 +242,7 @@ struct P42ListeningView: View {
             }.accessibilityAddTraits(goal == n ? .isSelected : []).accessibilityIdentifier("p42f.goal."+String(n))
         }
         if goal > 0,let g = model.growth {
-            Text("今日不同核心任务 \(g.dayNodeCount) / \(goal) 项").font(.subheadline)
+            Text("今天完成 \(g.dayNodeCount) 项，目标 \(goal) 项" + (g.dayNodeCount >= goal ? "（已达标）" : "。")).font(.subheadline)
         }
         if !c.practice.isEmpty { button("再练一会儿","p42f.practice") { model.startRound(group:"extension") } }
         button("重练四条指令","p42f.repractice") { model.startRound(group:"core") }

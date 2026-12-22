@@ -22,15 +22,17 @@ struct P42FormalCards: View {
             if opened == card.id {
                 VStack(alignment:.leading,spacing:9) {
                     Text(card.word).font(.system(.title2,design:.serif))
-                    Text(card.ipa).font(.headline)
-                    Text(card.phonics).font(.subheadline)
-                    Text("音标仅作提示；以下按钮播放整词或独立示范。").font(.footnote)
                     Button("听整词 · Kristin") { play(card.wordAudioID) }
                     Button("慢听整词 · 0.8 倍") { if let t = model.node { model.play(card.wordAudioID,task:t.id,entry:"card",slow:true) } }
                     ForEach(card.chunkIDs,id:\.self) { id in
                         if let chunk = course.chunk(id) { Button(chunk.text) { play(chunk.audioID) } }
                     }
                     Button(card.example) { play(card.exampleAudioID) }
+                    DisclosureGroup("拼读与美式音标") {
+                        Text(card.ipa).font(.headline)
+                        Text(card.phonics).font(.subheadline)
+                        Text("音标只作参考；整词按钮播放完整示范音。").font(.footnote)
+                    }
                     Button(chinese ? "收起中文" : "查看中文") { chinese.toggle() }
                     if chinese { Text(card.chinese) }
                     if let src = model.voiceSource { Text(src).font(.caption) }

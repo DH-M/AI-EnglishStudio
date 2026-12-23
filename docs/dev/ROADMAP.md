@@ -68,3 +68,13 @@ The user explicitly authorized V2.0 and 07G; the older accelerated brief is supe
 Conditional: natural variants, fading prompts, next to only if validated; disclose omissions. No P4.3 implementation, cloud AI, new speech capture, actual user DB access, signing, paid construction or publishing. Mac free quota remains an external condition to verify before dispatch. [Acceptance matrix](P4.2-V20-ACCEPTANCE.md).
 
 **2026-12-23 V2.0 代码收尾：** 上述 .1–.4 授权功能代码已落地，.5 Windows 回归、离线交付与独立源审已完成。代码候选 `9c61342f447b76dea592c63acdc67b07db9aea82`；59/59 工程、24/24 浏览器/模型、108/108 白名单、75 音频技术解码、两组生产 SQL 合成验证通过。原生 100/51 项与 12 张截图、Release iPhoneOS、未签名 IPA、用户真机仍待验证，因此上述验收复选框保持未完成直到相应门禁通过。免费额度恢复后续跑，P4.3 不自动开始。详见 [V2 结果](P4.2-INTEGRATION-RESULTS.md)。
+
+## 2026-12-23 — 07H 听说整合布局续执行（仍为 P4.2）
+
+用户新增授权 07H A–F，以先前交付记录 `dc2940e19a5c7860f3b2f6117853aa8996b2f9cf` 为基线。已核对指定 Windows 听说整合版 SHA `86c08565e209754c8f3d0bbb663ad800f75c118f6be160c7f79280fb7dfe882e` 及首页参考图；两者仅用于视觉和行为对照，不嵌入或覆盖。原 R2 隔离。旧 V2 的 Sam 独立词提示约定被新授予的 Kristin 统一独立词规则取代；历史 V2 播放事实按旧版本保持。阶段未进入口语实施。
+
+- A：保留 4 核心、16 扩展、6 独立听词、6 卡、19 词块、3 落点；记录版本兼容和旧基线。
+- B/E：单一 My Room 原生模式页，正式仅听力和探索两卡；四卡合成预览；Today/Explore 与旧入口、听力菜单、快捷/记录入口、源导航和确定性恢复；不接入口语。
+- C：正式六词全部 Kristin，保留原 Sam 语料元数据及旧版本回执的可解释性，短语/反馈 Sam；音频时长与听感分列。
+- D：保留连续反馈后 0.8 秒、暂停/后台/弹层、无重复结算，原题布局与关联练习、待练、原数据安全。
+- F：H01–H12 加既有 V2/07G 门禁，独立工程和教学复审；免费额度确证后同一 SHA 原生测试及未签名 IPA，用户真机验收。参见 [07H 验收](P4.2-07H-ACCEPTANCE.md)。

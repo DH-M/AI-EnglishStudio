@@ -2,11 +2,11 @@ import SwiftUI
 import StudioDomain
 
 @MainActor extension P42ListeningModel {
-    func changeDeck(_ destination:String, ids:[String] = [], restart:Bool = false, stillRequested:@escaping ()->Bool = {true}) {
-        guard stillRequested(), mounted, visible, ready, let c = course, let old = state else { return }
+    func changeDeck(_ destination:String, ids:[String] = [], restart:Bool = false, stillRequested:@escaping ()->Bool = {true},entryOrigin:P42EntryOrigin = .picker,expectedLease:P42EntryLease?=nil) {
+        guard stillRequested(),mounted,visible,ready,expectedLease == nil || expectedLease == entryLease,let c=course,let old=state else{return}
         let lease = presentation
         stop("modeChanged")
-        submit({ s, facts in
+        submit(entryOrigin:entryOrigin,{ s, facts in
             guard stillRequested(), self.mounted, self.visible, self.presentation == lease,
                   s.session == old.session, s.attempt.id == old.attempt.id else { return }
             if s.switchMode(destination,course:c,ids:ids,restart:restart), let item=s.node(c) {
@@ -33,7 +33,6 @@ import StudioDomain
     let course:P42FormalCourse
     @ObservedObject var model:P42ListeningModel
     @Environment(\.p42RequestPracticeHome) private var requestHome
-    @State private var randomRequest:UUID?
     @State private var randomTask:Task<Void,Never>?
     @State private var expanded = false
     @State private var review = false
@@ -52,17 +51,30 @@ import StudioDomain
             if model.state?.group == "card", let parent = model.state?.parentMode {
                 Button("返回原来的练习") { choose(parent) }.accessibilityIdentifier("p42f.card.return")
             } else if expanded {
-                Button("听单词，点物品") { choose("words") }.accessibilityIdentifier("p42f.mode.words")
-                Button("听句子，做动作") { choose("core") }.accessibilityIdentifier("p42f.mode.core")
+                Button("听单词，点物品") { choose("words") }.accessibilityIdentifier("p42f.mode.words").disabled(model.pickerEntry.isOpening)
+                Button("听句子，做动作") { choose("core") }.accessibilityIdentifier("p42f.mode.core").disabled(model.pickerEntry.isOpening)
                 Button("随机挑战") { beginRandom() }.accessibilityIdentifier("p42f.mode.random")
+                    .disabled(model.pickerEntry.isOpening)
                 Button("再练一练") {
                     invalidateRandom();model.stop(model.hasPausedLine ? "helpOpened" : "openReview"); review = true
-                }.accessibilityIdentifier("p42f.mode.review")
+                }.accessibilityIdentifier("p42f.mode.review").disabled(model.pickerEntry.isOpening)
                 if let t = model.node { Button("把这题留到下次") { model.reviewMark(t.id) } }
                 if let error { Text(error).font(.footnote) }
             }
+            if model.pickerEntry.isOpening {ProgressView("正在核对已练任务…")}
+            if model.pickerEntry == .interrupted {
+                Text(P42EntryPhase.interruptedMessage).font(.footnote)
+                Button("重试随机挑战"){expanded=true;beginRandom()}.accessibilityIdentifier("p42h.retryRandom")
+            }
         }.buttonStyle(.bordered)
         .onDisappear {invalidateRandom()}
+        .onChange(of:model.pickerEntry) { _,new in
+            switch new {
+            case .result(.ready):expanded=false;error=nil
+            case .result(.unavailable(let message)),.result(.confirmReplace(let message)):error=message
+            default:break
+            }
+        }
         .sheet(isPresented:$review) {
             NavigationStack {
                 ScrollView { P42ReviewActions(course:course,model:model,close:{review=false;expanded=false}).padding() }
@@ -77,31 +89,20 @@ import StudioDomain
         }
     }
     private func invalidateRandom() {
-        randomRequest=nil;randomTask?.cancel();randomTask=nil
+        randomTask?.cancel();randomTask=nil
+        model.cancelEntry(.picker)
     }
     private func beginRandom() {
-        invalidateRandom()
-        guard let s=model.state,model.mounted,model.visible,model.ready else{return}
-        let id=UUID(), lease=model.presentation, rev=model.revision
-        let session=s.session, attempt=s.attempt.id
-        randomRequest=id;error=nil
+        guard !model.pickerEntry.isOpening,model.mounted,model.visible,model.ready else{return}
+        randomTask?.cancel();error=nil
+        let lease=model.entryLease
         randomTask=Task { @MainActor in
-            guard !Task.isCancelled,randomRequest==id,expanded,!review,model.mounted,model.visible,
-                  model.presentation==lease,model.revision==rev,model.state?.session==session,
-                  model.state?.attempt.id==attempt else{return}
-            let answer=await model.applyEntry(.random,stillRequested:{ randomRequest==id && expanded && !review })
-            guard !Task.isCancelled,randomRequest==id,model.visible,model.mounted,model.presentation==lease else{return}
-            randomTask=nil;randomRequest=nil
-            switch answer {
-            case .ready: expanded=false
-            case .unavailable(let message),.confirmReplace(let message):
-                guard model.revision==rev,model.state?.session==session,model.state?.attempt.id==attempt else{return}
-                error=message
-            }
+            guard !Task.isCancelled,expanded,!review,model.entryLease==lease else{return}
+            await model.openEntry(.random,origin:.picker,expectedLease:lease)
         }
     }
     private func choose(_ group:String,_ ids:[String] = []) {
-        invalidateRandom();model.changeDeck(group,ids:ids); expanded=false; error=nil
+        invalidateRandom();model.pickerEntry = .waiting;model.changeDeck(group,ids:ids); expanded=false; error=nil
     }
 }
 
@@ -112,7 +113,8 @@ import StudioDomain
     @State private var items:[ListeningReviewItem] = []
     @State private var refresh = 0
     @Environment(\.p42Navigate) private var push
-    @State private var pendingReview: [String]?
+    private struct ReviewConsent {let ids:[String];let lease:P42EntryLease}
+    @State private var pendingReview:ReviewConsent?
     @State private var status:String?
     var body: some View {
         VStack(alignment:.leading,spacing:9) {
@@ -144,10 +146,21 @@ import StudioDomain
                 Button("自由探索房间") {model.stop("summaryExplore");close();push(.roomExploreSix)}
                     .accessibilityIdentifier("p42f.summary.explore")
             }
-        }.alert("替换这组未完成的练习？",isPresented:Binding(get:{pendingReview != nil},set:{if !$0 {pendingReview=nil}}),presenting:pendingReview) { ids in
+        }.alert("替换这组未完成的练习？",isPresented:Binding(get:{pendingReview != nil},set:{if !$0 {pendingReview=nil}}),presenting:pendingReview) { consent in
             Button("取消",role:.cancel){pendingReview=nil}
-            Button("替换本组位置"){model.changeDeck("review",ids:ids,restart:true);pendingReview=nil;close()}
+            Button("替换本组位置"){
+                pendingReview=nil
+                guard model.entryLease==consent.lease,model.ready,model.mounted,model.visible else{
+                    status="练习位置或音频已变化，请重新选择待练项目。";return
+                }
+                model.changeDeck("review",ids:consent.ids,restart:true,expectedLease:consent.lease);close()
+            }
         } message:{_ in Text("仅替换这组练习的当前位置，已完成记录保留。")}
+        .onChange(of:model.entryLease){_,latest in
+            if let consent=pendingReview,consent.lease != latest {
+                pendingReview=nil;status="练习位置或音频已变化，请重新选择待练项目。"
+            }
+        }
         .task(id:"\(model.state?.session.uuidString ?? "")/\(model.state?.results.count ?? 0)/\(refresh)") {
             let session = model.state?.session
             do {
@@ -161,7 +174,7 @@ import StudioDomain
         guard let s=model.state,!ids.isEmpty else{return}
         let old:P42FormalState? = s.group == "review" ? s : s.bookmarks?["review"].flatMap{try? JSONDecoder().decode(P42FormalState.self,from:$0)}
         let live=old.map{$0.node(course) != nil || $0.feedback != nil} ?? false
-        if (s.group == "card" && (s.node(course) != nil || s.feedback != nil)) || (live && old?.order != ids) {pendingReview=ids}
+        if (s.group == "card" && (s.node(course) != nil || s.feedback != nil)) || (live && old?.order != ids) {pendingReview=ReviewConsent(ids:ids,lease:model.entryLease)}
         else {model.changeDeck("review",ids:ids,restart:!(live && old?.order == ids));close()}
     }
 

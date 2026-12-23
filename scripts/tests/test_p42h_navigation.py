@@ -70,9 +70,10 @@ class NativeNavigationContract(unittest.TestCase):
     def test_random_picker_routes_through_shared_lease_and_cancels_its_read(self):
         picker = contents(ROOM / "P42LessonModes.swift")
         self.assertNotIn("workspace.listeningPracticedTaskIDs(", picker)
-        self.assertIn("await model.applyEntry(.random", picker)
+        self.assertIn("await model.openEntry(.random,origin:.picker,expectedLease:lease)", picker)
         self.assertIn(".onDisappear {invalidateRandom()}", picker)
         self.assertIn("randomTask?.cancel()", picker)
+        self.assertIn("model.cancelEntry(.picker)", picker)
         launch = contents(ROOM / "P42PracticeLauncher.swift")
         post_read = launch.split("let known=try await queryKnown", 1)[1].split("changeDeck(group", 1)[0]
         self.assertIn("guard mayCommit()", post_read)
@@ -80,7 +81,7 @@ class NativeNavigationContract(unittest.TestCase):
         for proof in ("!Task.isCancelled", "stillRequested()", "mounted", "visible", "revision==rev",
                       "presentation==lease", "state?.session==current.session", "state?.attempt.id==current.attempt.id"):
             self.assertIn(proof, gate)
-        queued = picker.split("submit({ s, facts in", 1)[1].split("if s.switchMode", 1)[0]
+        queued = picker.split("submit(entryOrigin:entryOrigin,{ s, facts in", 1)[1].split("if s.switchMode", 1)[0]
         for proof in ("stillRequested()", "self.mounted", "self.visible", "self.presentation == lease",
                       "s.session == old.session", "s.attempt.id == old.attempt.id"):
             self.assertIn(proof, queued)
@@ -98,3 +99,12 @@ class NativeNavigationContract(unittest.TestCase):
         self.assertIn('model.leavePresentation("home")', exit_handler)
         self.assertIn("await model.settleForHome()", exit_handler)
         self.assertIn("abandon=true", exit_handler)
+
+    def test_linked_sheet_interactive_dismissal_cancels_before_binding_is_cleared(self):
+        source = contents(ROOM / "P42FreeExploration.swift")
+        self.assertIn(".sheet(item:cardSheet,onDismiss:", source)
+        setter = source.split("private var cardSheet:", 1)[1].split("private func invalidate()", 1)[0]
+        self.assertLess(setter.index("if next==nil && opened != nil {invalidate()}"), setter.index("opened=next"))
+        self.assertIn("permit.cancelBeforeClaim()", source)
+        workspace = contents(ROOT / "Data/StudioWorkspaceRoomPractice.swift")
+        self.assertLess(workspace.index("guard permit?.claim()"), workspace.index("let prior = try listeningLoad()"))

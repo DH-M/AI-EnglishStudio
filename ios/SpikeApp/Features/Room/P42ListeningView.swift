@@ -19,20 +19,16 @@ struct P42ListeningView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.p42GoHome) private var goHome
     let entry:P42PracticeEntry
-    @State private var entryReady = false
-    @State private var entryResult:P42EntryResult?
     @State private var leaving=false
     @State private var abandon=false
     @State private var homeTicket:UUID?
-    @State private var applyingEntry=false
-    @State private var didAttemptEntry=false
     @StateObject private var model: P42ListeningModel
     @State private var panel: Panel?
     @State private var skipConfirm = false
     @AppStorage("p42.formal.goal.v1") private var goal = 2
     @AppStorage("p42.formal.showGrowth.v1") private var showGrowth = true
     private enum Panel: String, Identifiable { case help, listen, cards; var id:Self { self } }
-    init(workspace:StudioWorkspace,entry:P42PracticeEntry = .resume) { self.entry=entry; _model = StateObject(wrappedValue:P42ListeningModel(workspace:workspace)) }
+    init(workspace:StudioWorkspace,entry:P42PracticeEntry = .resume) { self.entry=entry; _model = StateObject(wrappedValue:P42ListeningModel(workspace:workspace,tracksLanding:true)) }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -44,9 +40,11 @@ struct P42ListeningView: View {
                         Text(failure)
                         if model.pending != nil { button("重试保存","p42f.retrySave") { model.retry() } }
                         button("重新读取","p42f.reload") { model.load() }
+                    } else if model.state == nil && model.landingEntry == .interrupted {
+                        entryStatus
                     } else if model.returnSync.showsSurface {
                         P42ReturnSurface(model:model)
-                    } else if model.state != nil && !entryReady {
+                    } else if model.state != nil && model.landingEntry != .result(.ready) {
                         entryStatus
                     } else if let c = model.course, let s = model.state {
                         Group {
@@ -71,15 +69,12 @@ struct P42ListeningView: View {
         }.background(P41Ink.paper.ignoresSafeArea()).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
             .navigationTitle("听力互动").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.topBarTrailing) { homeButton } }
-            .task { if model.state == nil && !model.loading && model.failure == nil { model.load() } }
+            .task { if model.state == nil && !model.loading && model.failure == nil && model.landingEntry == .waiting { model.load() } }
             .task(id:model.state != nil && !model.returnSync.showsSurface) {
-                if model.state != nil && !model.returnSync.showsSurface && !entryReady && !didAttemptEntry { await startEntry(false) }
+                if model.ready && !model.returnSync.showsSurface && model.landingEntry == .waiting { await startEntry(false) }
             }
-            .onChange(of:model.returnSync.phase) { prior,now in
-                if now == .recap || now == .changed { entryReady=true }
-                if prior != .idle, now == .idle, didAttemptEntry, !entryReady, model.state != nil, entryResult==nil {
-                    entryResult = .unavailable("原来的练习选择已暂停。可以主动重试，或回首页另选。")
-                }
+            .onChange(of:model.returnSync.phase) { _,now in
+                if now == .recap || now == .changed { model.landingEntry = .result(.ready) }
             }
             .onChange(of:model.failure) { _,error in if error==nil { model.checkReturnIfNeeded() } }
             .onAppear { model.mounted = true; model.visible = phase == .active; if model.visible { model.checkReturnIfNeeded() } }
@@ -124,23 +119,30 @@ struct P42ListeningView: View {
             .environment(\.p42RequestPracticeHome,requestHome)
     }
     @ViewBuilder private var entryStatus:some View {
-        switch entryResult {
-        case .confirmReplace(let why):
+        switch model.landingEntry {
+        case .result(.confirmReplace(let why)):
             Text(why)
-            button("保留原练习","p42h.keep") { entryReady=true }
-            button("确认切换","p42h.replace") { Task { await startEntry(true) } }
-        case .unavailable(let why):
-            Text(why); button("重试","p42h.retryEntry") { Task { await startEntry(false) } }
+            button("保留原练习","p42h.keep") { model.landingEntry = .result(.ready) }
+            button("确认切换","p42h.replace") { requestEntry(true) }
+        case .result(.unavailable(let why)):
+            Text(why); button("重试","p42h.retryEntry") { requestEntry(false) }
+        case .interrupted:
+            Text(P42EntryPhase.interruptedMessage).accessibilityIdentifier("p42h.entryInterrupted")
+            button("重试打开练习","p42h.retryEntry") { requestEntry(false) }
+            if model.state != nil {button("查看当前保存的练习","p42h.keep") { model.landingEntry = .result(.ready) }}
         default: ProgressView("正在打开练习…")
         }
     }
-    private func startEntry(_ replace:Bool) async {
-        guard !applyingEntry else { return }
-        didAttemptEntry=true; applyingEntry=true; defer { applyingEntry=false }
-        let lease=model.presentation
-        let result=await model.applyEntry(entry,replace:replace)
-        guard !Task.isCancelled, model.visible, model.mounted, model.presentation==lease else { return }
-        entryResult=result; entryReady=result == .ready
+    private func requestEntry(_ replace:Bool) {
+        let lease=model.entryLease
+        Task { @MainActor in
+            guard model.entryLease==lease,!Task.isCancelled else{return}
+            if model.state==nil {model.retryInterruptedRead();return}
+            await startEntry(replace,lease:lease)
+        }
+    }
+    private func startEntry(_ replace:Bool,lease:P42EntryLease?=nil) async {
+        await model.openEntry(entry,origin:.landing,replace:replace,expectedLease:lease)
     }
     private var homeButton:some View {
         Button("首页",action:requestHome).frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.home")
@@ -154,7 +156,7 @@ struct P42ListeningView: View {
                 let settled=await model.settleForHome()
                 guard homeTicket==ticket else { return }
                 if settled { panel=nil; goHome() }
-                else { panel=nil; model.mounted=true; model.visible=phase == .active; abandon=true }
+                else { panel=nil; model.mounted=true; model.visible=phase == .active; model.checkReturnIfNeeded(); abandon=true }
                 leaving=false
             }
     }

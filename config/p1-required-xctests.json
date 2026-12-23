@@ -126,5 +126,22 @@
   "P42FormalUITests/testSummaryExploreLinkedPracticeBackTwiceThenRepeatOriginalGroup",
   "P42OutputRouteTests/testRecoverableWriteRetryAfterBackgroundUnblocksWithoutPlayingOrCrediting",
   "P42FormalUITests/testLookupAndGuideOfferHomeAndStillKeepOriginalQuestion",
-  "P42OutputRouteTests/testInitialReadReturningAfterLeaveCannotClearRevalidationBarrier"
+  "P42OutputRouteTests/testInitialReadReturningAfterLeaveCannotClearRevalidationBarrier",
+  "P42R4EntryTests/testR401OutputChangeWhileInitialReadReturnsToExplicitRetry",
+  "P42R4EntryTests/testR402InterruptedRandomQueryExitsLoadingBeforeLateCallback",
+  "P42R4EntryTests/testR403QueuedDeckChangeInvalidatedDuringDurableAudioStop",
+  "P42R4EntryTests/testR404ManualRetryCanWinBeforeOldRandomReadReturns",
+  "P42R4EntryTests/testR405HomeDoesNotWaitForAbandonedRandomRead",
+  "P42R4EntryTests/testR406MultipleOutputChangesInvalidatePickerWithoutRestartingRead",
+  "P42R4EntryTests/testR407CommitAcknowledgedAfterInterruptionIsReadAndNotRepeated",
+  "P42R4EntryTests/testR408NormalEntryResumeAndReturnRetainExactAttempt",
+  "P42R4EntryTests/testR409InterruptedReplacementConsentMustBeRequestedAgain",
+  "P42R4EntryTests/testR410InterruptedCommittedRecapRestartCannotRepeatSameIntent",
+  "P42R4EntryTests/testR411DirectPickerCommitReconcilesNewerDurableRevision",
+  "P42R4EntryTests/testR412RecoveryCannotRepresentOrAutoplayOldDemoOnRemount",
+  "P42R4EntryTests/testR413CancelledLinkedPermitCannotWriteAndAcceptedChoiceIsIdempotent",
+  "P42R4EntryTests/testR414TapLeaseCannotStartAfterInterveningOutputChange",
+  "P42R4EntryTests/testR415BackgroundCancelsInitialReadAndForegroundCanRetryIndependently",
+  "P42R4EntryTests/testR416FailedRecapSaveThenInterruptAndExplicitSaveRetryCannotRepeat",
+  "P42R4EntryTests/testR417StaleReviewReplacementLeaseCannotMutateUnfinishedSet"
 ]

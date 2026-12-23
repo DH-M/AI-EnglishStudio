@@ -1,10 +1,30 @@
 import Foundation
 import StudioDomain
 
+/// The main actor may cancel a link before the workspace actor accepts it.
+/// Once claimed, the synchronous CAS sequence is allowed to settle; a cancel
+/// cannot roll back a successful write or let a later task start it again.
+final class P42LinkedLaunchPermit:@unchecked Sendable {
+    private enum State:Equatable {case pending,claimed,cancelled}
+    private let lock=NSLock()
+    private var state=State.pending
+    func claim()->Bool {
+        lock.lock();defer{lock.unlock()}
+        guard state == .pending else{return false}
+        state = .claimed;return true
+    }
+    func cancelBeforeClaim()->Bool {
+        lock.lock();defer{lock.unlock()}
+        guard state == .pending else{return false}
+        state = .cancelled;return true
+    }
+}
+
 extension StudioWorkspace {
     /// Explicit learner choice only. Browsing a card calls recordRoomExploration instead.
     /// Restore/resume is a CAS operation; a concurrent formal session is never overwritten.
-    func beginLinkedRoomPractice(object:String, task:String) throws {
+    func beginLinkedRoomPractice(object:String, task:String, permit:P42LinkedLaunchPermit?=nil) throws {
+        guard permit?.claim() ?? true else{throw CancellationError()}
         let c = try P42FormalCourse.load()
         guard let t = c.allNodes.first(where:{$0.id == task && $0.target == object}),
               t.action == "find" || (c.item(object)?.movable == true && ["pickup","place"].contains(t.action))

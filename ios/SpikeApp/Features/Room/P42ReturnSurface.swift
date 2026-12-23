@@ -4,7 +4,6 @@ import SwiftUI
     @ObservedObject var model:P42ListeningModel
     @Environment(\.p42Navigate) private var push
     @State private var message:String?
-    @State private var working=false
     @State private var consent:Consent?
     private struct Consent:Identifiable { let id=UUID();let revision:Int,session:UUID,why:String }
     var body:some View {
@@ -41,8 +40,15 @@ import SwiftUI
                         Button("查看完整小结与重听"){push(.archivedRecap(old.group,old.session))}
                             .accessibilityIdentifier("p42r3.fullSummary")
                     } else {Text("以上为离开时保存的小结。当前书签已指向其他练习。").font(.footnote)}
-                    Button("再练原来这组"){run(revision:model.revision,id:old.session,replace:false)}
-                        .accessibilityIdentifier("p42r3.repeatOrigin")
+                    if model.recapCommittedSession != nil {
+                        Text("这次切换已经保存，请查看当前保存的练习，不需要再执行一次。").font(.footnote)
+                    } else if model.recapEntry == .interrupted {
+                        Text(P42EntryPhase.interruptedMessage).font(.footnote)
+                    }
+                    if model.recapCommittedSession == nil {
+                        Button("再练原来这组"){run(revision:model.revision,id:old.session,replace:false)}
+                            .accessibilityIdentifier("p42r3.repeatOrigin")
+                    }
                     Button("查看当前保存的练习"){model.showRevalidatedCurrent()}
                         .accessibilityIdentifier("p42r3.showCurrent")
                 }
@@ -50,20 +56,30 @@ import SwiftUI
             }
             if let message {Text(message).font(.footnote)}
         }.frame(maxWidth:.infinity,alignment:.leading)
-        .buttonStyle(.bordered).disabled(working || model.busy)
+        .buttonStyle(.bordered).disabled(model.recapEntry.isOpening || model.busy)
+        .onChange(of:model.recapEntry) { _,new in
+            if new == .interrupted {consent=nil;message=nil}
+        }
         .alert(item:$consent){ value in
             Alert(title:Text("要替换未结束的位置吗？"),message:Text(value.why),
                   primaryButton:.default(Text("确认重新练习")){run(revision:value.revision,id:value.session,replace:true)},
-                  secondaryButton:.cancel(Text("保留当前练习")))
+                  secondaryButton:.cancel(Text("保留当前练习")){model.recapEntry = .waiting})
         }
     }
     private func run(revision:Int,id:UUID,replace:Bool){
-        guard !working else{return}
-        working=true;message=nil
+        guard !model.recapEntry.isOpening else{return}
+        if replace {
+            guard case .result(.confirmReplace) = model.recapEntry else{return}
+        }
+        if model.recapCommittedSession != nil {return}
+        message=nil
+        let lease=model.entryLease
         Task { @MainActor in
-            let outcome=await model.restartReturnedSummary(expected:revision,anchorID:id,replace:replace)
-            working=false
-            guard model.mounted,model.visible else{return}
+            guard model.entryLease==lease,!Task.isCancelled else{return}
+            let outcome=await model.runEntry(.recap,expectedLease:lease) { live in
+                await model.restartReturnedSummary(expected:revision,anchorID:id,replace:replace,stillRequested:live)
+            }
+            guard let outcome,model.mounted,model.visible,model.recapEntry == .result(outcome) else{return}
             switch outcome {
             case .ready: break
             case .confirmReplace(let why):consent=Consent(revision:revision,session:id,why:why)

@@ -18,7 +18,7 @@ extension P42ListeningModel {
         }, after:{ self.help = .init(attempt:aid,kind:kind,text:text) })
     }
     func appeared(_ h:Help) {
-        guard state?.feedback == nil, let t = node, state?.attempt.id == h.attempt else { return }
+        guard mounted,visible,!returnSync.blocksActions,displayedHelp==h,state?.feedback == nil, let t = node, state?.attempt.id == h.attempt else { return }
         submit({ s,f in
             guard s.attempt.id == h.attempt else { return }
             s.attempt.help.insert(h.kind)
@@ -189,9 +189,12 @@ extension P42ListeningModel {
         })
     }
     func startRound(group:String) {
-        guard ready, let c = course, node == nil else { return }
+        guard ready,mounted,visible,let c=course,let old=state,node==nil else{return}
+        let lease=presentation
         stop("newRound")
-        submit { s,_ in
+        submit(entryOrigin:.picker) { s,_ in
+            guard self.mounted,self.visible,self.presentation==lease,
+                  s.session==old.session,s.attempt.id==old.attempt.id else{return}
             _ = s.switchMode(group,course:c,restart:group == "core")
         }
     }

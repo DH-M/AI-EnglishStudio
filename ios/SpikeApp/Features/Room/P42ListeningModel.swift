@@ -5,11 +5,16 @@ import StudioDomain
 final class P42ListeningModel: ObservableObject {
     typealias Node = P42FormalCourse.Node
     typealias Mutation = (inout P42FormalState, inout [ListeningFact]) -> Void
-    struct Change { let mutate: Mutation; let after: () -> Void; let when:Date; let zone:TimeZone; let activeSeconds:Double; let clockSession:UUID?; let presentation:UUID }
-    struct Transaction { let next: P42FormalState, facts: [ListeningFact], bytes: Data; let expected: Int; let after: () -> Void; let presentation:UUID }
+    struct Change { let mutate: Mutation; let after: () -> Void; let when:Date; let zone:TimeZone; let activeSeconds:Double; let clockSession:UUID?; let presentation:UUID; let entryOrigin:P42EntryOrigin? }
+    struct Transaction { let next: P42FormalState, facts: [ListeningFact], bytes: Data; let expected: Int; let after: () -> Void; let presentation:UUID; let entryOrigin:P42EntryOrigin? }
     struct Help: Equatable { let attempt: UUID; let kind, text: String }
     @Published private(set) var course: P42FormalCourse?
     @Published var returnSync=P42ReturnSync()
+    @Published var landingEntry:P42EntryPhase
+    @Published var pickerEntry=P42EntryPhase.waiting
+    @Published var recapEntry=P42EntryPhase.waiting
+    var recapCommittedSession:UUID?
+    private var committingEntryOrigin:P42EntryOrigin?
     @Published private(set) var state: P42FormalState?
     @Published private(set) var growth: ListeningGrowth?
     @Published private(set) var failure: String?
@@ -27,6 +32,8 @@ final class P42ListeningModel: ObservableObject {
     @Published var voiceSource: String?
     @Published var looping = false
     let workspace: StudioWorkspace
+    private let awaitSaveAcknowledgement:@MainActor () async->Void
+    private let beforeEntrySave:@MainActor () throws->Void
     let voice = CourseVoice(), referenceVoice = CourseVoice()
     var referenceGeneration=UUID(), referenceLine:P42FormalState.Hearing?, referenceTask:Task<Void,Never>?
     var referenceLoop=false
@@ -44,17 +51,25 @@ final class P42ListeningModel: ObservableObject {
     var deferredRecovery: (fact:ListeningFact, when:Date, zone:TimeZone)?
     var faultConsumed = false
     var rejectedSave=false // An unacknowledged CAS rejection is not a successful Home settlement.
-    init(workspace:StudioWorkspace) { self.workspace = workspace }
+    init(workspace:StudioWorkspace, tracksLanding:Bool=false,
+         awaitSaveAcknowledgement:@escaping @MainActor () async->Void = {},
+         beforeEntrySave:@escaping @MainActor () throws->Void = {}) {
+        self.workspace=workspace
+        self.awaitSaveAcknowledgement=awaitSaveAcknowledgement
+        self.beforeEntrySave=beforeEntrySave
+        landingEntry=tracksLanding ? .waiting : .result(.ready)
+    }
     var node: Node? { guard let course else { return nil }; return feedbackNode ?? state?.node(course) }
     var ready: Bool { !returnSync.blocksActions && !busy && !loading && failure == nil && state != nil }
     var displayedHelp: Help? { help?.attempt == state?.attempt.id ? help : nil }
     func load() { load(readCurrent:{ try await self.workspace.listeningLoad() }) }
-    func load(readCurrent:@escaping @MainActor () async throws->ListeningCheckpoint?) {
-        guard !busy, !loading else { return }
+    @discardableResult func load(readCurrent:@escaping @MainActor () async throws->ListeningCheckpoint?) -> Task<Void,Never>? {
+        guard !busy, !loading else { return nil }
+        _=interruptEntries(includeWaiting:false)
         paceIntent = UUID(); engagedSince = nil; deferredRecovery = nil; cancelOutput(); clearPresentation()
         let token = UUID(), originalPresentation=presentation; loadToken = token
         pending = nil; failure = nil; state = nil; course = nil; growth = nil; loading = true
-        Task {
+        return Task {
             do {
                 let c = try P42FormalCourse.load()
                 let existing = try await readCurrent()
@@ -102,20 +117,20 @@ final class P42ListeningModel: ObservableObject {
             if state?.session == stamp { growth = g }
         }
     }
-    func submit(_ op: @escaping Mutation, after: @escaping () -> Void = {}) {
+    func submit(entryOrigin:P42EntryOrigin?=nil,_ op: @escaping Mutation, after: @escaping () -> Void = {}) {
         guard !returnSync.blocksActions else {return}
-        enqueue(op,after:after)
+        enqueue(op,after:after,entryOrigin:entryOrigin)
     }
-    private func enqueue(_ op:@escaping Mutation,after:@escaping ()->Void = {}) {
+    private func enqueue(_ op:@escaping Mutation,after:@escaping ()->Void = {},entryOrigin:P42EntryOrigin?=nil) {
         guard failure == nil, state != nil else { return }
         if let d = deferredRecovery {
             deferredRecovery = nil
-            queue.append(.init(mutate:{ _,f in f.append(d.fact) },after:{},when:d.when,zone:d.zone,activeSeconds:0,clockSession:state?.session,presentation:presentation))
+            queue.append(.init(mutate:{ _,f in f.append(d.fact) },after:{},when:d.when,zone:d.zone,activeSeconds:0,clockSession:state?.session,presentation:presentation,entryOrigin:nil))
         }
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = engagedSince.map { max(0,now - $0) } ?? 0
         if engagedSince != nil { engagedSince = now }
-        queue.append(.init(mutate:op,after:after,when:Date(),zone:.current,activeSeconds:elapsed,clockSession:state?.session,presentation:presentation)); drain()
+        queue.append(.init(mutate:op,after:after,when:Date(),zone:.current,activeSeconds:elapsed,clockSession:state?.session,presentation:presentation,entryOrigin:entryOrigin)); drain()
     }
     private func drain() {
         guard !busy, failure == nil, !queue.isEmpty, var next = state else { return }
@@ -130,12 +145,12 @@ final class P42ListeningModel: ObservableObject {
         if next.session == change.clockSession, change.activeSeconds > 0 { next.engagedSeconds = (next.engagedSeconds ?? 0) + change.activeSeconds }
         do {
             let bytes = try JSONEncoder().encode(next)
-            let tx = Transaction(next:next,facts:facts,bytes:bytes,expected:revision,after:change.after,presentation:change.presentation)
+            let tx = Transaction(next:next,facts:facts,bytes:bytes,expected:revision,after:change.after,presentation:change.presentation,entryOrigin:change.entryOrigin)
             persist(tx)
         } catch { failure = "本次记录无法编码；未覆盖原数据。" }
     }
     private func persist(_ tx: Transaction, retrying: Bool = false) {
-        busy = true
+        busy = true;committingEntryOrigin=tx.entryOrigin
         Task {
             do {
                 #if DEBUG && targetEnvironment(simulator)
@@ -150,12 +165,16 @@ final class P42ListeningModel: ObservableObject {
                     faultConsumed = true; throw CocoaError(.fileWriteOutOfSpace)
                 }
                 #endif
+                if tx.entryOrigin != nil {try beforeEntrySave()}
                 let r = try await workspace.listeningSave(expected:tx.expected,sessionID:tx.next.session,
                     courseVersion:tx.next.courseVersion,payload:tx.bytes,facts:tx.facts)
+                // Test seam suspends only the acknowledgment of an actual durable commit.
+                await awaitSaveAcknowledgement()
                 let changed = state?.attempt.id != tx.next.attempt.id || state?.session != tx.next.session
                 if state?.session != tx.next.session { growth = nil }
                 if changed { clearPresentation(); cancelOutput() }
-                state = tx.next; revision = r; pending = nil; failure = nil; busy = false
+                if tx.entryOrigin == .recap {recapCommittedSession=tx.next.session}
+                state = tx.next; revision = r; pending = nil; failure = nil; busy = false;committingEntryOrigin=nil
                 if let c = course {
                     UserDefaults.standard.set(true,forKey:"p42.formal.hasBookmark")
                     UserDefaults.standard.set(tx.next.feedback == nil && tx.next.node(c) == nil,forKey:"p42.formal.roundFinished")
@@ -167,7 +186,7 @@ final class P42ListeningModel: ObservableObject {
             } catch {
                 // Never publish the proposed next item/position or keep its English caption on failure.
                 queue.removeAll(); engagedSince = nil; cancelBeat(); paceIntent = UUID(); cancelOutput(); clearPresentation(); pending = tx
-                busy = false
+                busy = false;committingEntryOrigin=nil
                 if let storeError=error as? StoreError, storeError == .conflict {
                     pending=nil; failure=nil; rejectedSave=true;noteReturnConflict();return
                 }
@@ -206,13 +225,29 @@ final class P42ListeningModel: ObservableObject {
     /// becomes visible again before the SQLite commit is acknowledged. No grade is undone.
     func systemStop(_ reason:String) {
         presentation = UUID()
+        let interrupted=interruptEntries()
+        let switching=committingEntryOrigin != nil || pending?.entryOrigin != nil || queue.contains{$0.entryOrigin != nil}
+        if loading && visible {
+            // Unlike a committed save, a read can be abandoned immediately.
+            loadToken=UUID();loading=false
+            if returnSync.phase == .checking {returnSync.ticket=UUID();returnSync.phase = .needed}
+            if landingEntry != .interrupted {failure="读取已暂停。请重新读取已保存的位置。"}
+        }
         stop(reason)
+        if help?.kind == "demo" {help=nil;demo=nil}
+        if interrupted || switching { reconcileInterruptedEntry() }
     }
     func leavePresentation(_ reason:String) {
         presentation = UUID()
         visible = false
         if reason == "home" || reason == "leavingView" { mounted = false }
+        _=interruptEntries()
+        // A landing read has no accepted write to settle. Do not make an explicit
+        // foreground Retry wait for a read invalidated by background or departure.
+        if loading && landingEntry == .interrupted {loadToken=UUID();loading=false}
+        if returnSync.phase == .checking {returnSync.ticket=UUID();returnSync.phase = .needed}
         stop(reason)
+        if help?.kind == "demo" {help=nil;demo=nil}
     }
     func stop(_ reason: String) {
         endReference(reason)

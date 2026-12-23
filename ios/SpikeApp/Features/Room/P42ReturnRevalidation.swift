@@ -19,12 +19,13 @@ struct P42ReturnSync {
         guard returnSync.anchor == nil, let c=course,let s=state, revision>0,
               s.feedback == nil,s.node(c)==nil,!s.results.isEmpty else{return}
         returnSync.anchor=s
+        recapEntry = .waiting;recapCommittedSession=nil
     }
 
     // Called synchronously when covered. No DB I/O, no new progress or reward.
-    func flagReturnCheck() {
+    func flagReturnCheck(retainSummary:Bool=true) {
         guard state != nil || loading else{return}
-        retainReturnedSummary()
+        if retainSummary { retainReturnedSummary() }
         if rejectedSave && returnSync.phase == .blocked { return }
         returnSync.ticket=UUID(); returnSync.phase = .needed
     }
@@ -36,7 +37,7 @@ struct P42ReturnSync {
     }
 
     func checkReturnIfNeeded(retry:Bool=false) {
-        guard mounted,visible,(returnSync.phase == .needed || (retry && returnSync.phase == .blocked)) else{return}
+        guard mounted,visible,(state != nil || loading),(returnSync.phase == .needed || (retry && returnSync.phase == .blocked)) else{return}
         let ticket=UUID();returnSync.ticket=ticket;returnSync.phase = .checking
         Task { @MainActor [weak self] in
             guard let self else{return}
@@ -97,17 +98,17 @@ struct P42ReturnSync {
     }
     func showRevalidatedCurrent() {
         guard ready,mounted,visible,[.recap,.changed].contains(returnSync.phase) else{return}
-        returnSync=P42ReturnSync()
+        returnSync=P42ReturnSync();recapEntry = .waiting;recapCommittedSession=nil
     }
 
     /// Explicit restart, never an automatic restoration write. The confirmation
     /// applies ONLY to the precise database revision and retained session it showed.
-    func restartReturnedSummary(expected:Int, anchorID:UUID, replace:Bool=false) async -> P42EntryResult {
-        guard mounted,visible,ready,returnSync.phase == .recap,let retained=returnSync.anchor,
+    func restartReturnedSummary(expected:Int, anchorID:UUID, replace:Bool=false, stillRequested:@escaping ()->Bool = {true}) async -> P42EntryResult {
+        guard stillRequested(),mounted,visible,ready,returnSync.phase == .recap,let retained=returnSync.anchor,
               retained.session==anchorID,let state,let course else{return .unavailable("请先核对已保存的位置。")}
         let lease=presentation,ticket=returnSync.ticket,sid=state.session
         func live()->Bool {
-            mounted && visible && presentation==lease && returnSync.ticket==ticket &&
+            stillRequested() && mounted && visible && presentation==lease && returnSync.ticket==ticket &&
             !Task.isCancelled && returnSync.phase == .recap && self.state?.session==sid && revision==expected && ready
         }
         do {
@@ -142,8 +143,9 @@ struct P42ReturnSync {
                 }
                 stop("modeChanged")
                 let taskID=ids[0]
-                submit { current,facts in
-                    guard current.session==sid, current.group=="card" else{return}
+                submit(entryOrigin:.recap) { current,facts in
+                    guard stillRequested(),self.mounted,self.visible,self.presentation==lease,
+                          self.returnSync.ticket==ticket,current.session==sid,current.group=="card" else{return}
                     var proposed=current
                     guard proposed.switchMode(parent,course:course),
                           proposed.switchMode("card",course:course,ids:[taskID],restart:true),
@@ -154,14 +156,14 @@ struct P42ReturnSync {
                         facts.append(.init(attemptID:current.attempt.id,taskID:taskID,kind:"practiceLayoutChanged",detail:preset))
                     }
                 }
-            } else { changeDeck(group,ids:ids,restart:true) }
+            } else { changeDeck(group,ids:ids,restart:true,stillRequested:stillRequested,entryOrigin:.recap) }
             while busy || !queue.isEmpty {
-                guard visible,mounted,presentation==lease,!Task.isCancelled,failure==nil else{return .unavailable("未确认切换，请重新读取。")}
+                guard stillRequested(),visible,mounted,presentation==lease,!Task.isCancelled,failure==nil else{return .unavailable("未确认切换，请重新读取。")}
                 try? await Task.sleep(nanoseconds:10_000_000)
             }
-            guard visible,mounted,presentation==lease,returnSync.ticket==ticket,!Task.isCancelled,
+            guard stillRequested(),visible,mounted,presentation==lease,returnSync.ticket==ticket,!Task.isCancelled,
                   failure==nil,self.state?.group==group,self.state?.session != sid else{return .unavailable("本次切换未确认。")}
-            returnSync=P42ReturnSync();return .ready
+            returnSync=P42ReturnSync();recapCommittedSession=nil;return .ready
         } catch {
             guard live() else{return .unavailable("页面或练习已变化。")}
             noteReturnConflict();return .unavailable("无法核对已保存的位置，本次未切换。")

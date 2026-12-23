@@ -20,6 +20,7 @@ import AVFoundation
     @State private var pending:Exposure?
     @State private var saving=false
     @State private var launching=false
+    @State private var launchPermit:P42LinkedLaunchPermit?
     @State private var go=false
     @State private var transitionReady=false
     private struct Exposure { let id=UUID(), at=Date(), object:String, version:Int }
@@ -71,7 +72,12 @@ import AVFoundation
                 Button("不保存这次，回首页"){wantsHome=false;pending=nil;goHome()}
             } message:{Text("不会修改听力练习或奖励。")}
             .navigationDestination(isPresented:$go) { P42ListeningView(workspace:workspace) }
-            .sheet(item:$opened,onDismiss:{voice.stop();if wantsHome {finishHome()} else if mounted && phase == .active && transitionReady {transitionReady=false;go=true}}) { card in
+            .sheet(item:cardSheet,onDismiss:{
+                voice.stop()
+                if wantsHome {finishHome()}
+                else if mounted && phase == .active && transitionReady {transitionReady=false;go=true}
+                else {invalidate()}
+            }) { card in
                 if let c=course {
                     NavigationStack {
                         ScrollView {
@@ -94,13 +100,30 @@ import AVFoundation
                             }.padding()
                         }.navigationTitle(card.word).toolbar {
                             ToolbarItem(placement:.cancellationAction){home}
-                            ToolbarItem(placement:.confirmationAction){Button("关闭"){voice.stop();opened=nil}}
+                            ToolbarItem(placement:.confirmationAction){Button("关闭"){invalidate();opened=nil}}
                         }
                     }
                 }
             }
     }
-    private func invalidate() { presentation=UUID();transitionReady=false;audioStatus=nil;voice.stop() }
+    // SwiftUI commits an interactive dismissal through the binding before its
+    // later onDismiss callback. Cancel a not-yet-claimed actor request at THAT
+    // boundary; direct successful navigation already set opened=nil itself.
+    private var cardSheet:Binding<P42FormalCourse.Card?> {
+        Binding(get:{opened},set:{next in
+            if next==nil && opened != nil {invalidate()}
+            opened=next
+        })
+    }
+    private func invalidate() {
+        presentation=UUID()
+        if let permit=launchPermit,permit.cancelBeforeClaim() {
+            launchPermit=nil;launching=false
+            if mounted {message="打开关联练习已暂停，请主动重试。"}
+        }
+        if transitionReady && mounted {message="关联练习已保存。可从听力互动继续，未自动打开或播放。"}
+        transitionReady=false;audioStatus=nil;voice.stop()
+    }
     private var home:some View {
         Button("首页") {
             invalidate();wantsHome=true
@@ -114,16 +137,27 @@ import AVFoundation
     }
     private func launch(object:String, task:String) {
         guard mounted, phase == .active, !wantsHome, !launching,!saving else{return}
-        let lease=presentation
-        voice.stop();launching=true
+        let lease=presentation,permit=P42LinkedLaunchPermit()
+        voice.stop();launching=true;launchPermit=permit
         Task {
+            guard launchPermit===permit else{return}
+            guard lease==presentation,mounted,phase == .active,!wantsHome,opened?.objectID==object else {
+                _=permit.cancelBeforeClaim();launchPermit=nil;launching=false
+                if mounted && !wantsHome {message="打开关联练习已暂停，请主动重试。"}
+                finishHome();return
+            }
             do {
-                try await workspace.beginLinkedRoomPractice(object:object,task:task)
+                try await workspace.beginLinkedRoomPractice(object:object,task:task,permit:permit)
+                guard launchPermit===permit else{return}
                 UserDefaults.standard.set(true,forKey:"p42.formal.hasBookmark")
                 UserDefaults.standard.set(false,forKey:"p42.formal.roundFinished")
                 if lease==presentation, mounted, phase == .active, !wantsHome, opened?.objectID == object {transitionReady=true;opened=nil}
-            } catch {message="未替换已有练习。若已有未结束的词卡练习，请先从听力互动继续或返回原题。"}
-            launching=false;finishHome()
+                else if mounted && !wantsHome {message="关联练习已保存。可从听力互动继续或再次点同一项，未自动播放。"}
+            } catch {
+                guard launchPermit===permit else{return}
+                message="未替换已有练习。若已有未结束的词卡练习，请先从听力互动继续或返回原题。"
+            }
+            launchPermit=nil;launching=false;finishHome()
         }
     }
     private func record(_ event:Exposure) {

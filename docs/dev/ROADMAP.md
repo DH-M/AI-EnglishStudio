@@ -66,3 +66,5 @@ The user explicitly authorized V2.0 and 07G; the older accelerated brief is supe
 - [ ] P4.2.5: Windows offline v2, content/license review, independent engineering and teaching reviews, 07G T01–T16 and V2.0 V01–V14, legacy R1/R2 coverage, exact reviewed SHA macOS build and named tests; then one unsigned ARM64 iPhoneOS IPA and iPhone 12 checklist. Real device and professional listening remain distinct gates.
 
 Conditional: natural variants, fading prompts, next to only if validated; disclose omissions. No P4.3 implementation, cloud AI, new speech capture, actual user DB access, signing, paid construction or publishing. Mac free quota remains an external condition to verify before dispatch. [Acceptance matrix](P4.2-V20-ACCEPTANCE.md).
+
+**2026-12-23 V2.0 代码收尾：** 上述 .1–.4 授权功能代码已落地，.5 Windows 回归、离线交付与独立源审已完成。代码候选 `9c61342f447b76dea592c63acdc67b07db9aea82`；59/59 工程、24/24 浏览器/模型、108/108 白名单、75 音频技术解码、两组生产 SQL 合成验证通过。原生 100/51 项与 12 张截图、Release iPhoneOS、未签名 IPA、用户真机仍待验证，因此上述验收复选框保持未完成直到相应门禁通过。免费额度恢复后续跑，P4.3 不自动开始。详见 [V2 结果](P4.2-INTEGRATION-RESULTS.md)。

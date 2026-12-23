@@ -48,6 +48,8 @@ final class ListeningPersistenceTests: XCTestCase {
             let old=try StudioDatabase(readOnlyFileURL:path)
             XCTAssertNil(try old.listeningLoad())
             XCTAssertEqual(try old.listeningGrowth(sessionID:UUID(),day:"2025-06-15"),.empty)
+            XCTAssertTrue(try old.listeningReviewQueue(validTaskIDs:["S04a"]).isEmpty)
+            XCTAssertTrue(try old.listeningPracticedTaskIDs(validTaskIDs:["S04a"]).isEmpty)
             XCTAssertEqual(try old.queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") },4)
         }
         XCTAssertEqual(try Data(contentsOf:path),previousBytes)

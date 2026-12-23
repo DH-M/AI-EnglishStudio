@@ -35,6 +35,7 @@ extension StudioDatabase: ListeningRepository {
                   !f.zoneID.isEmpty, (1...96).contains(f.taskID.utf8.count),
                   (1...64).contains(f.kind.utf8.count), f.detail.utf8.count <= 4096,
                   !["completed","extensionCompleted"].contains(f.kind) || Self.personalResults.contains(f.detail),
+                  f.kind != "practiceCompleted" || (courseVersion >= 2 && (f.detail == "earlyAction" || Self.personalResults.contains(f.detail))),
                   f.kind != "completed" || Self.listeningCore.contains(f.taskID),
                   f.kind != "extensionCompleted" || !Self.listeningCore.contains(f.taskID)
             else { throw StoreError.invalidInput }
@@ -117,7 +118,8 @@ extension StudioDatabase: ListeningRepository {
                 """,arguments:[profileID]))
             record("deskSetup",try String.fetchOne(db,sql:"SELECT sessionID FROM listeningFacts WHERE profileID=? AND creditRule=1 AND taskID='S05' ORDER BY seq LIMIT 1",arguments:[profileID]))
             record("threeDays",try String.fetchOne(db,sql:"""
-                WITH practice AS (SELECT MIN(seq) AS seq FROM listeningFacts WHERE profileID=? AND creditRule=1
+                WITH practice AS (SELECT MIN(seq) AS seq FROM listeningFacts WHERE profileID=? AND
+                    (creditRule=1 OR (courseVersion>=2 AND kind IN ('extensionCompleted','practiceCompleted')))
                     GROUP BY localDay ORDER BY MIN(seq) LIMIT 1 OFFSET 2)
                 SELECT sessionID FROM listeningFacts JOIN practice USING(seq)
                 """,arguments:[profileID]))

@@ -17,14 +17,12 @@ enum P41LandingColors {
 struct TodayFeature: View {
     var page: P41LandingPage = .today
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("p42.formal.roundFinished") private var formalFinished = false
-    @AppStorage("p42.formal.hasBookmark") private var formalBookmark = false
     @State private var step: RoomStep?
     @State private var explaining = false
     @State private var confirmingReplay = false
     @State private var replayFrom: RoomCheckpoint?
     @State private var replayFailed = false
-    @State private var enterAfterReplay = false
+    @Environment(\.p42Navigate) private var push
 
     private var isToday: Bool { page == .today }
     private var actionTitle: String {
@@ -41,7 +39,7 @@ struct TodayFeature: View {
                 masthead
                 VStack(alignment: .leading, spacing: 5) {
                     eyebrow(isToday ? "THE EVERYDAY SERIES   /   第一课" : "THE SCENE INDEX   /   场景")
-                    Text(verbatim: isToday ? "My Room" : "Explore")
+                    Text(verbatim: isToday ? "Today" : "Explore")
                         .font(.custom("Georgia", size: 43, relativeTo: .largeTitle))
                         .tracking(-1.6)
                         .accessibilityAddTraits(.isHeader)
@@ -49,16 +47,14 @@ struct TodayFeature: View {
                 }
                 artwork
                 if isToday { todayIntroduction } else { exploreIntroduction }
-                if step == .finished || formalBookmark {
-                    formalEntry(primary:true)
-                    guidedControl
-                } else {
-                    guidedControl
-                    formalEntry(primary:false)
-                }
+                formalEntry(primary:true)
+                guidedControl
                 if !isToday {
+                    NavigationLink(value:StudioRoute.roomExploreSix) {
+                        actionLabel("自由探索 · 点物品查词",icon:"hand.tap",primary:false)
+                    }.buttonStyle(.plain).accessibilityIdentifier("p42h.explore.direct")
                     NavigationLink(value: StudioRoute.roomFree) {
-                        actionLabel("自由探索", icon: "hand.tap", primary: false)
+                        actionLabel("原书房导览 · 自由看看", icon: "hand.tap", primary: false)
                     }.buttonStyle(.plain)
                         .accessibilityIdentifier("p41.explore.free")
                     Divider().padding(.vertical, 1)
@@ -66,9 +62,12 @@ struct TodayFeature: View {
                         actionLabel("听音工作室 · 原型体验", icon: "headphones", primary: false)
                     }.buttonStyle(.plain).accessibilityIdentifier("p42.entry")
                     legacyDestinations
-                } else if step == nil {
+                } else {
+                    legacyDestinations
+                    if step == nil {
                     Text("先听再看，不必急着开口。")
                         .font(.footnote).foregroundStyle(P41LandingColors.quiet)
+                    }
                 }
             }
             .frame(maxWidth: 540, alignment: .leading)
@@ -84,9 +83,6 @@ struct TodayFeature: View {
         .toolbarColorScheme(.light, for: .tabBar)
         .onAppear { refresh() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refresh() } }
-        .navigationDestination(isPresented: $enterAfterReplay) {
-            RoomExperienceView(mode: .guided).toolbar(.hidden, for: .tabBar)
-        }
         .sheet(isPresented: $explaining) {
             NavigationStack {
                 ScrollView {
@@ -110,7 +106,7 @@ struct TodayFeature: View {
                     guard let replayFrom else { throw RoomCheckpointStore.Failure.changed }
                     try RoomCheckpointStore().startOver(replacing: replayFrom)
                     refresh()
-                    enterAfterReplay = true
+                    push(.roomGuided)
                 } catch { replayFailed = true }
             }
             Button("取消", role: .cancel) { replayFrom = nil }
@@ -216,8 +212,8 @@ struct TodayFeature: View {
     }
 
     private func formalEntry(primary: Bool) -> some View {
-        NavigationLink(value:StudioRoute.roomListening) {
-            actionLabel(formalBookmark ? (formalFinished ? "查看上次听力小结" : "继续上次的听力练习") : "听力互动 · 开始今日学习",icon:"ear",primary:primary)
+        NavigationLink(value:StudioRoute.roomModes) {
+            actionLabel("进入 My Room · 晨光里的书房",icon:"ear",primary:primary)
         }.buttonStyle(.plain).accessibilityIdentifier(isToday ? "p42f.entry" : "p42f.explore.entry")
     }
 

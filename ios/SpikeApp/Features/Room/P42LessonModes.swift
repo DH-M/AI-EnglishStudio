@@ -41,7 +41,7 @@ import StudioDomain
             Button {
                 if !expanded { model.stop("modeMenu") }
                 expanded.toggle()
-            } label:{ Label("听力互动 · 选练习",systemImage:"ear").frame(minHeight:44) }
+            } label:{ Label("本轮练习工具",systemImage:"ear").frame(minHeight:44) }
                 .accessibilityIdentifier("p42f.modes")
             if model.state?.group == "card", let parent = model.state?.parentMode {
                 Button("返回原来的练习") { choose(parent) }.accessibilityIdentifier("p42f.card.return")
@@ -91,7 +91,8 @@ import StudioDomain
     var close:()->Void = {}
     @State private var items:[ListeningReviewItem] = []
     @State private var refresh = 0
-    @State private var exploreSummary = false
+    @Environment(\.p42Navigate) private var push
+    @State private var pendingReview: [String]?
     @State private var status:String?
     var body: some View {
         VStack(alignment:.leading,spacing:9) {
@@ -111,25 +112,23 @@ import StudioDomain
                         Text(model.node == nil ? t.instruction : "待练项目 \((items.firstIndex(where:{$0.taskID == item.taskID}) ?? 0) + 1)")
                         Text(["marked":"你主动标记了这题","afterDemo":"看过示范后操作","correctedError":"答错后再次完成","assisted":"用过提示","repeatedReplay":"多次主动重听"][item.reason] ?? "已记录练习").font(.caption)
                         HStack {
-                            Button("练这项") { model.changeDeck("review",ids:[t.id],restart:true);close() }
+                            Button("练这项") { openReview([t.id]) }
                             Spacer()
                             Button("移出待练") { model.reviewMark(t.id,remove:true) { refresh += 1 } }
                         }
                     }.accessibilityElement(children:.contain)
                 }
             }
-            if !items.isEmpty { Button("再练这几项") { model.changeDeck("review",ids:items.map(\.taskID),restart:true);close() } }
+            if !items.isEmpty { Button("再练这几项") { openReview(items.map(\.taskID)) } }
             if model.node == nil {
-                Button("自由探索房间") {model.stop("summaryExplore"); exploreSummary=true}
+                Button("自由探索房间") {model.stop("summaryExplore");close();push(.roomExploreSix)}
                     .accessibilityIdentifier("p42f.summary.explore")
             }
-        }.sheet(isPresented:$exploreSummary,onDismiss:{ if model.ready {model.load()} }) {
-            NavigationStack {
-                P42FreeExploration(workspace:model.workspace).toolbar {
-                    ToolbarItem(placement:.confirmationAction) {Button("回到听力练习"){exploreSummary=false}}
-                }
-            }
-        }.task(id:"\(model.state?.session.uuidString ?? "")/\(model.state?.results.count ?? 0)/\(refresh)") {
+        }.alert("替换这组未完成的练习？",isPresented:Binding(get:{pendingReview != nil},set:{if !$0 {pendingReview=nil}}),presenting:pendingReview) { ids in
+            Button("取消",role:.cancel){pendingReview=nil}
+            Button("替换本组位置"){model.changeDeck("review",ids:ids,restart:true);pendingReview=nil;close()}
+        } message:{_ in Text("仅替换这组练习的当前位置，已完成记录保留。")}
+        .task(id:"\(model.state?.session.uuidString ?? "")/\(model.state?.results.count ?? 0)/\(refresh)") {
             let session = model.state?.session
             do {
                 let rows = try await model.workspace.listeningReviewQueue(validTaskIDs:Set(course.allNodes.map(\.id)))
@@ -138,6 +137,14 @@ import StudioDomain
             } catch { if !Task.isCancelled { items=[];status="暂时无法读取待练清单，原始记录保留。" } }
         }
     }
+    private func openReview(_ ids:[String]) {
+        guard let s=model.state,!ids.isEmpty else{return}
+        let old:P42FormalState? = s.group == "review" ? s : s.bookmarks?["review"].flatMap{try? JSONDecoder().decode(P42FormalState.self,from:$0)}
+        let live=old.map{$0.node(course) != nil || $0.feedback != nil} ?? false
+        if (s.group == "card" && (s.node(course) != nil || s.feedback != nil)) || (live && old?.order != ids) {pendingReview=ids}
+        else {model.changeDeck("review",ids:ids,restart:!(live && old?.order == ids));close()}
+    }
+
 }
 
 struct P42SummaryFacts: View {

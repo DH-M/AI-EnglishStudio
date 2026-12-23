@@ -23,7 +23,11 @@ final class P42FormalHostedTests: XCTestCase {
             let card = try XCTUnwrap(course.cards.first { $0.objectID == word })
             XCTAssertEqual(card.word.lowercased(), word); XCTAssertEqual(card.ipa.trimmingCharacters(in: CharacterSet(charactersIn: "/")), reference.0.trimmingCharacters(in: CharacterSet(charactersIn: "/")))
             let clip = try XCTUnwrap(course.clip(card.wordAudioID))
-            XCTAssertEqual(clip.text.lowercased(), word)
+            // A single authored word with exactly one sentence terminator; extra
+            // words or punctuation may not pass. The approved IPA and bytes remain pinned.
+            XCTAssertEqual(clip.text,word.prefix(1).uppercased()+String(word.dropFirst())+".")
+            XCTAssertEqual(clip.voice,"Kristin")
+            XCTAssertEqual(course.wordTasks.first(where:{$0.target == word})?.audioID,clip.id)
             let approved = try XCTUnwrap(course.bytes(for: clip))
             XCTAssertEqual(SHA256.hash(data: approved).map { String(format: "%02x", $0) }.joined(), reference.1)
         }

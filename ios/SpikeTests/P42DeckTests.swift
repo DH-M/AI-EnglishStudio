@@ -11,7 +11,8 @@ final class P42DeckTests: XCTestCase {
     }
 
     func testWordDeckContainsSixDistinctSamPromptsAndRestoresParentAttempt() throws {
-        let c=try P42FormalCourse.load()
+        // Historical v2 regression, never used as the current playable pack.
+        let c=try P42FormalCourse.archivedV2()
         var s=P42FormalState(version:c.version)
         let starter = s
         XCTAssertTrue(s.switchMode("words",course:c))
@@ -79,7 +80,7 @@ final class P42DeckTests: XCTestCase {
         let data=try JSONSerialization.data(withJSONObject:obj)
         let old=try JSONDecoder().decode(P42FormalState.self,from:data)
         let new=try old.upgraded(to:c)
-        XCTAssertEqual(old.courseVersion,1); XCTAssertEqual(new.courseVersion,2)
+        XCTAssertEqual(old.courseVersion,1); XCTAssertEqual(new.courseVersion,3)
         XCTAssertEqual(new.session,sid); XCTAssertEqual(new.attempt.id,aid)
         XCTAssertEqual(new.attempt.help,["chinese"]); XCTAssertNil(new.engagedSeconds)
         XCTAssertTrue(new.valid(for:c))

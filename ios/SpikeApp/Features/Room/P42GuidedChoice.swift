@@ -24,7 +24,8 @@ import SwiftUI
             }
         }
     }
-    private struct Guide:View {
+    static func guideClipIDs(for node:P42FormalCourse.Node)->[String] { ["word-book","lift-book","on-desk",node.audioID] }
+    @MainActor private struct Guide:View {
         let course:P42FormalCourse
         @ObservedObject var model:P42ListeningModel
         let node:P42FormalCourse.Node,initial:P42FormalState
@@ -34,7 +35,7 @@ import SwiftUI
         @State private var lifted = false
         @State private var message:String?
 
-        private var clips:[String] { ["sam-word-book","lift-book","on-desk",node.audioID] }
+        private var clips:[String] { P42GuidedChoice.guideClipIDs(for:node) }
         private var preview:P42FormalState {
             var s = initial
             if stage == 1 && (shown || lifted) { s.positions["book"]="held" }

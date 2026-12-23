@@ -17,15 +17,19 @@ extension StudioWorkspace {
             guard saved.session==prior.sessionID,saved.courseVersion==prior.courseVersion else {throw Issue.fixture}
             s=try saved.upgraded(to:c)
             guard s.valid(for:c) else {throw Issue.fixture}
+            if s.group == "card", s.order == [task], s.node(c) != nil || s.feedback != nil { return }
+            if s.group == "card", s.node(c) != nil || s.feedback != nil { throw Issue.conflictingCopy }
+            // Record stale output with the ORIGINAL session/attempt, not the new card's
+            // session. Retry after a later failure cannot close or credit it a second time.
+            if let interrupted=s.consumeInterruptedPlayback(reason:"linkedPractice") {
+                rev=try listeningSave(expected:rev,sessionID:s.session,courseVersion:s.courseVersion,
+                    payload:JSONEncoder().encode(s),facts:[interrupted])
+            }
             if s.group == "card" {
-                if s.order == [task], s.node(c) != nil || s.feedback != nil {return}
-                // Never discard a different unfinished card challenge on a second tap.
-                guard s.node(c) == nil,s.feedback == nil,let parent=s.parentMode,
-                      s.switchMode(parent,course:c) else {throw Issue.conflictingCopy}
+                guard let parent=s.parentMode,s.switchMode(parent,course:c) else {throw Issue.conflictingCopy}
             }
             if let n=s.node(c), s.feedback == nil, c.cardApplies(object,to:n), !s.attempt.help.contains("card") {
                 s.attempt.help.insert("card");s.attempt.permits.insert("card")
-                s.attempt.active=nil
                 rev=try listeningSave(expected:rev,sessionID:s.session,courseVersion:c.version,
                                       payload:JSONEncoder().encode(s),facts:[.init(attemptID:s.attempt.id,
                                         taskID:n.id,kind:"helpPresented",detail:"card")])

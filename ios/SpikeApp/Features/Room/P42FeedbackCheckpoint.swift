@@ -111,7 +111,7 @@ extension P42ListeningModel {
         if explicit { stop("explicitContinue") }
         let intent = paceIntent
         submit({ s,f in
-            guard let gate = s.feedback, gate.completedAttempt == g.completedAttempt, gate.nextAttempt == s.attempt.id,
+            guard self.visible, self.paceIntent == intent, let gate = s.feedback, gate.completedAttempt == g.completedAttempt, gate.nextAttempt == s.attempt.id,
                   explicit || gate.phase == .waiting else { return }
             s.feedback = nil
             if s.prepareNext(in:course), let next = s.node(course) {

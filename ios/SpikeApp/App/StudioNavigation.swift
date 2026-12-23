@@ -30,6 +30,8 @@ enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
 
 enum StudioRoute: Hashable {
     case feature(StudioFeature), interactionProbe, audioProbe, resources, dataValidation
+    case archivedRecap(String, UUID)
+    case roomModes, listeningMenu, listeningRecords, listeningQueue, listeningPreferences, roomPractice(P42PracticeEntry)
     case roomGuided, roomFree, recordingDiagnostics, listeningLab, listeningDiagnostics, roomListening, roomExploreSix
 }
 
@@ -48,15 +50,56 @@ struct StudioShell: View {
     }
 
     private func landing(_ page: P41LandingPage) -> some View {
-        NavigationStack {
-            TodayFeature(page: page)
-                .navigationDestination(for: StudioRoute.self) { route in destination(route) }
+        P42TabNavigator(container:container,page:page)
+    }
+}
+
+enum P42PracticeEntry:Hashable { case resume,words,core,extensions,random,review([String]) }
+
+private struct P42HomeKey:EnvironmentKey { static let defaultValue:()->Void = {} }
+private struct P42PushKey:EnvironmentKey { static let defaultValue:(StudioRoute)->Void = {_ in} }
+extension EnvironmentValues {
+    var p42GoHome:()->Void { get { self[P42HomeKey.self] } set { self[P42HomeKey.self]=newValue } }
+    var p42Navigate:(StudioRoute)->Void { get { self[P42PushKey.self] } set { self[P42PushKey.self]=newValue } }
+}
+
+extension StudioRoute {
+    static func pathToRoomHome(_ path:[Self]) -> [Self] {
+        if let i=path.firstIndex(of:.roomModes) { return Array(path.prefix(through:i)) }
+        return [.roomModes]
+    }
+}
+
+@MainActor private struct P42TabNavigator:View {
+    let container:AppContainer,page:P41LandingPage
+    @State private var path:[StudioRoute]=[]
+    var body:some View {
+        NavigationStack(path:$path) {
+            TodayFeature(page:page)
+                .navigationDestination(for:StudioRoute.self){StudioShell(container:container).destination($0)}
         }
+        .environment(\.p42GoHome,{path=StudioRoute.pathToRoomHome(path)})
+        .environment(\.p42Navigate,{ r in if let seen=path.firstIndex(of:r) { path=Array(path.prefix(through:seen)) } else {path.append(r)} })
     }
 
+}
+
+@MainActor extension StudioShell {
     @ViewBuilder
     func destination(_ route: StudioRoute) -> some View {
         switch route {
+        case .archivedRecap(let group,let session):
+            P42ArchivedRecap(workspace:container.workspace,group:group,session:session).toolbar(.hidden,for:.tabBar)
+        case .roomModes:
+            P42ModeHub(workspace:container.workspace).toolbar(.hidden,for:.tabBar)
+        case .listeningMenu:
+            P42ListeningMenu(workspace:container.workspace).toolbar(.hidden,for:.tabBar)
+        case .listeningRecords, .listeningQueue:
+            P42ListeningHistory(workspace:container.workspace,queueOnly:route == .listeningQueue).toolbar(.hidden,for:.tabBar)
+        case .listeningPreferences:
+            P42ListeningPreferences().toolbar(.hidden,for:.tabBar)
+        case .roomPractice(let entry):
+            P42ListeningView(workspace:container.workspace,entry:entry).toolbar(.hidden,for:.tabBar)
         case .roomExploreSix:
             P42FreeExploration(workspace:container.workspace).toolbar(.hidden,for:.tabBar)
         case .roomListening:

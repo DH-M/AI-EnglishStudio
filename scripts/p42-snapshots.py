@@ -7,7 +7,14 @@ NAMES = {
     "Listen", "PlaceA", "PlaceA1", "Help", "WordCard", "CloseListening", "Summary",
     "FormalListen", "FormalPlace", "FormalHelp", "FormalSummary", "FormalLarge",
 }
-LABEL = re.compile(r"P42-(" + "|".join(sorted(NAMES, key=lambda n: (-len(n), n))) + r")(?:[^A-Za-z]|$)")
+# Preserve all 12 historical artifact filenames; the H-series adds distinct production
+# views at named points in the real UI tests. Four-card design preview is not evidence
+# that either speaking route is live, and must not satisfy a production screenshot.
+NAMES = {"P42-" + name for name in NAMES} | {
+    "P42H-Home-Fresh", "P42H-Home-Resume", "P42H-Home-Large", "P42H-Listening-Menu",
+    "P42H-Word", "P42H-ExploreCard", "P42H-SummaryHome",
+}
+LABEL = re.compile(r"(" + "|".join(sorted(NAMES, key=lambda n: (-len(n), n))) + r")(?:[^A-Za-z0-9]|$)")
 PNG = bytes.fromhex("89504e470d0a1a0a")
 
 def entries(node):
@@ -57,7 +64,7 @@ def main():
         screenshot_dir.mkdir()
         dimensions = {}
         for name, (data,w,h) in sorted(validated.items()):
-            filename = f"P42-{name}.png"
+            filename = f"{name}.png"
             (screenshot_dir / filename).write_bytes(data)
             dimensions[filename] = [w,h]
         (screenshot_dir / "metadata.json").write_text(json.dumps({

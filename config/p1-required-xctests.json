@@ -98,5 +98,18 @@
   "P42DeckTests/testShadowLayoutMakesDependentMoveReachableAndReportsPresetAfterSkip",
   "P42ContinuityTests/testStandaloneExplorationPlaybackNeverCreatesFormalCheckpoint",
   "P42FormalUITests/testSixWordEntryLinkedCardReturnAndRandomRemainSeparateFromCore",
-  "P42DeckTests/testFreshFreeExplorationDoesNotCreateCoreAttemptAndOnlyExplicitLinkStartsCard"
+  "P42DeckTests/testFreshFreeExplorationDoesNotCreateCoreAttemptAndOnlyExplicitLinkStartsCard",
+  "H07HCompatibilityTests/testMalformedParkedV2CheckpointIsNotReplacedOnUpgrade",
+  "H07HCompatibilityTests/testSixCurrentKristinWordsAndVersionBoundHistoricalAssets",
+  "H07HCompatibilityTests/testV2WordAndParkedDeckKeepIdentityWithoutCompletingStaleSamToken",
+  "P42FormalUITests/testHomeExploreResumeAndColdOpenKeepThirdWordQuiet",
+  "P42HomeContinuityTests/testExitDuringRealFeedbackAndWaitFreezesOneDurableResult",
+  "P42HomeContinuityTests/testWordAndSentencePlaybackUseBoundRolesAtActualStart",
+  "P42ModeHubUITests/testExploreSystemBackAndExplicitHomeDoNotStack",
+  "P42ModeHubUITests/testFreshHomeOnlyShowsOpenModesAndReadOnlyRecords",
+  "P42ModeHubUITests/testHomeAndIndependentMenuAtAccessibilitySize",
+  "P42ModeHubUITests/testThirdCoreTaskSurvivesExploreAndColdLaunchWithoutAutoPlayback",
+  "P42HomeContinuityTests/testClosingCardAndLoopPreservesExplicitPauseWithoutGrantingReceipt",
+  "P42ModeHubRecoveryTests/testCompletedCardOffersActualParkedParentNotCurrentSummary",
+  "P42ModeHubRecoveryTests/testExplicitHomeTruncatesOnlyToOneModePage"
 ]

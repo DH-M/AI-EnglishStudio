@@ -73,7 +73,7 @@ extension P42ListeningModel {
             return
         }
         guard canAct else {
-            if state?.feedback == nil { notice = "先播放 Sam 的话，或主动打开文字帮助。"; fact("beforePromptStarted",object) }
+            if state?.feedback == nil { notice = "先播放这道题，或主动打开文字帮助。"; fact("beforePromptStarted",object) }
             return
         }
         if t.action == "place" {

@@ -6,13 +6,21 @@ import StudioDomain
 struct P42ListeningView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.p42GoHome) private var goHome
+    let entry:P42PracticeEntry
+    @State private var entryReady = false
+    @State private var entryResult:P42EntryResult?
+    @State private var leaving=false
+    @State private var abandon=false
+    @State private var homeTicket:UUID?
+    @State private var applyingEntry=false
     @StateObject private var model: P42ListeningModel
     @State private var panel: Panel?
     @State private var skipConfirm = false
     @AppStorage("p42.formal.goal.v1") private var goal = 2
     @AppStorage("p42.formal.showGrowth.v1") private var showGrowth = true
     private enum Panel: String, Identifiable { case help, listen, cards; var id:Self { self } }
-    init(workspace:StudioWorkspace) { _model = StateObject(wrappedValue:P42ListeningModel(workspace:workspace)) }
+    init(workspace:StudioWorkspace,entry:P42PracticeEntry = .resume) { self.entry=entry; _model = StateObject(wrappedValue:P42ListeningModel(workspace:workspace)) }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -24,6 +32,8 @@ struct P42ListeningView: View {
                         Text(failure)
                         if model.pending != nil { button("重试保存","p42f.retrySave") { model.retry() } }
                         button("重新读取","p42f.reload") { model.load() }
+                    } else if model.state != nil && !entryReady {
+                        entryStatus
                     } else if let c = model.course, let s = model.state {
                         Group {
                             scene(c,s)
@@ -45,23 +55,29 @@ struct P42ListeningView: View {
                 if prior != nil && now == nil { panel = nil; scroll.scrollTo("top",anchor:.top) }
             }
         }.background(P41Ink.paper.ignoresSafeArea()).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
-            .navigationTitle("My Room").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("听力互动").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.topBarTrailing) { homeButton } }
             .task { if model.state == nil && !model.loading && model.failure == nil { model.load() } }
+            .task(id:model.state != nil) {
+                if model.state != nil && !entryReady { await startEntry(false) }
+            }
             .onAppear { model.mounted = true; model.visible = phase == .active }
-            .onDisappear { model.mounted = false; model.visible = false; model.stop("leavingView") }
-            .onChange(of:phase) { _,p in model.visible = model.mounted && p == .active; if p != .active { model.stop("background") } }
+            .onDisappear { homeTicket=nil; leaving=false; model.leavePresentation("leavingView") }
+            .onChange(of:phase) { _,p in if p != .active {
+                    if leaving { model.mounted=true }; homeTicket=nil; leaving=false; model.leavePresentation("background")
+                } else { model.visible=model.mounted } }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
                 guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                       AVAudioSession.InterruptionType(rawValue:raw) == .began else { return }
-                model.stop("systemInterruption")
+                model.systemStop("systemInterruption")
             }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { n in
                 if let raw = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                   AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable { model.stop("routeLost") }
+                   AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable { model.systemStop("routeLost") }
             }
             .sheet(item:$panel,onDismiss:{
                 // Help tap dismisses the menu before showing an inline hint. Stop only sheet-owned audio.
-                if ["card","intensive"].contains(model.playingEntry ?? "") || model.looping { model.stop("sheetClosed") }
+                if ["card","intensive"].contains(model.playingEntry ?? "") || model.looping || model.hasPausedLine || model.hasReferenceOutput { model.stop("sheetClosed") }
             }) { p in
                 if let c = model.course {
                     NavigationStack {
@@ -73,23 +89,60 @@ struct P42ListeningView: View {
                             }.padding().disabled(model.busy)
                         }.background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
                             .navigationBarTitleDisplayMode(.inline)
-                            .toolbar { ToolbarItem(placement:.confirmationAction) {
+                            .toolbar { ToolbarItem(placement:.cancellationAction) { homeButton }; ToolbarItem(placement:.confirmationAction) {
                                 Button("关闭") { model.stop("sheetClosed"); panel = nil }.accessibilityIdentifier("p42f.closeHelp")
                             } }
                     }.presentationDetents([.medium,.large])
                 }
             }
+            .alert("这一步尚未保存",isPresented:$abandon) {
+                Button("留在这里重试",role:.cancel) {}
+                Button("按已保存位置回首页") { model.leavePresentation("home");goHome() }
+            } message:{Text("离开只保留上一次保存成功的进度，不会把失败的操作算作完成。")}
             .alert("跳过这条指令？",isPresented:$skipConfirm) {
                 Button("跳过") { if let t = model.node { model.finish(t,skip:true) } }
                 Button("留在这里",role:.cancel) {}
             } message:{ Text("保留已做的事情，不计作完成，也不移动物品。") }
+    }
+    @ViewBuilder private var entryStatus:some View {
+        switch entryResult {
+        case .confirmReplace(let why):
+            Text(why)
+            button("保留原练习","p42h.keep") { entryReady=true }
+            button("确认切换","p42h.replace") { Task { await startEntry(true) } }
+        case .unavailable(let why):
+            Text(why); button("重试","p42h.retryEntry") { Task { await startEntry(false) } }
+        default: ProgressView("正在打开练习…")
+        }
+    }
+    private func startEntry(_ replace:Bool) async {
+        guard !applyingEntry else { return }
+        applyingEntry=true; defer { applyingEntry=false }
+        let result=await model.applyEntry(entry,replace:replace)
+        guard !Task.isCancelled else { return }
+        entryResult=result; entryReady=result == .ready
+    }
+    private var homeButton:some View {
+        Button("首页") {
+            guard !leaving else { return }
+            let ticket=UUID();homeTicket=ticket;leaving=true
+            // Invalidate synchronously, not when a later SwiftUI disappearance is delivered.
+            model.leavePresentation("home")
+            Task {
+                let settled=await model.settleForHome()
+                guard homeTicket==ticket else { return }
+                if settled { panel=nil; goHome() }
+                else { panel=nil; model.mounted=true; model.visible=phase == .active; abandon=true }
+                leaving=false
+            }
+        }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.home")
     }
     private var title: some View {
         HStack(spacing:10) {
             P41SamPortrait().frame(width:42,height:42)
             VStack(alignment:.leading,spacing:2) {
                 Text("FIELD LESSON  /  01").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(P41Ink.brass)
-                Text(model.exploring ? "随意探索" : "跟 Sam 一起听").font(.system(.title2,design:.serif).weight(.semibold))
+                Text(model.exploring ? "随意探索" : (model.node == nil ? "练习小结" : (isWord ? "听单词，点物品" : "听句子，做动作"))).font(.system(.title2,design:.serif).weight(.semibold))
             }
             Spacer()
         }
@@ -113,7 +166,7 @@ struct P42ListeningView: View {
         } else {
             P42GuidedChoice(course:c,model:model,node:t)
             Text(t.action == "place" ? "听完后，拖动物品；也可以先点物品，再点位置。" :
-                (t.action == "pickup" ? "听完后，点一下你想拿起的物品。" : "听 Sam 说完，再点房间里的物品。"))
+                (t.action == "pickup" ? "听完后，点一下你想拿起的物品。" : (isWord ? "先听单词，再点房间里的物品。" : "先听指令，再点房间里的物品。")))
                 .font(.subheadline).fixedSize(horizontal:false,vertical:true)
             Button {
                 if model.playingEntry == "prompt" && (model.playing == "playing" || model.playing == "preparing") { model.stop("userStop") }
@@ -217,11 +270,13 @@ struct P42ListeningView: View {
             }
         }.id(gate.completedAttempt)
     }
+    private var isWord:Bool { model.node?.group == "word" }
+    private var voicePrompt:String { isWord ? "听单词" : "听 Sam 说" }
     private var playTitle:String {
-        if model.playingEntry != "prompt" { return (model.state?.attempt.receiptCount ?? 0) > 0 ? "再听一次" : "听 Sam 说" }
+        if model.playingEntry != "prompt" { return (model.state?.attempt.receiptCount ?? 0) > 0 ? "再听一次" : voicePrompt }
         switch model.playing { case "preparing","playing": return "停止"
         case "failed": return "重试播放"; case "paused","stopped": return "重新播放"
-        default: return model.state?.attempt.receiptCount ?? 0 > 0 ? "再听一次" : "听 Sam 说" }
+        default: return model.state?.attempt.receiptCount ?? 0 > 0 ? "再听一次" : voicePrompt }
     }
     private var playStatus:String {
         if model.playingEntry != "prompt" && model.playing != "stopped" { return "待播放" }

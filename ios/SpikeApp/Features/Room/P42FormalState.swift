@@ -6,12 +6,14 @@ struct P42FormalState: Codable, Equatable {
         let token: UUID, taskID: String, attempt: UUID
         let clipID, entry, trigger: String
         let requestedRate: Double
+        var originCourseVersion: Int? = nil // stale, interrupted playback retains its original resource version
         var source: String? = nil
         var actualRate: Double? = nil
         var originAttempt: UUID? = nil // feedback/review belongs to the completed item, not the new prompt.
     }
     struct Attempt: Codable, Equatable {
         var id = UUID()
+        var v2WordReceiptCount: Int? = nil // subset of receiptCount observed under the v2 word prompt
         var earlyAction: Bool? = nil
         var previewContext: String? = nil
         var receiptCount = 0, errors = 0
@@ -58,11 +60,21 @@ struct P42FormalState: Codable, Equatable {
               (0...list.count).contains(index), results.map(\.taskID) == Array(list.prefix(index)).map(\.id),
               positions.allSatisfy({ key, pos in c.item(key)?.movable == true && (pos == "held" || c.zones.contains { $0.id == pos }) })
         else { return false }
+        // A parked mode is one bounded, nonrecursive snapshot. Validate even the
+        // unopened decks before allowing their containing checkpoint to be saved.
+        if let parked=bookmarks {
+            for (key,bytes) in parked {
+                guard let snapshot=try? JSONDecoder().decode(Self.self,from:bytes),
+                      snapshot.group==key, snapshot.bookmarks==nil, snapshot.attempt.active==nil,
+                      snapshot.valid(for:c) else { return false }
+            }
+        }
         let allowed = Set(["english","chinese","keyword","range","demo","card","reading","chunk","explore"])
         func sane(_ a:Attempt) -> Bool {
             (0...10_000_000).contains(a.receiptCount) && (0...10_000_000).contains(a.errors) && a.help.isSubset(of:allowed) && a.permits.isSubset(of:allowed)
                 && (a.receiptCount > 0) == (a.normalHeard || a.slowHeard)
                 && (a.previewContext == nil || ["card","review"].contains(a.previewContext ?? ""))
+                && (a.v2WordReceiptCount.map { courseVersion >= 3 && $0 > 0 && $0 <= a.receiptCount } ?? true)
                 && (!a.demoFinished || a.help.contains("demo"))
                 && (a.pendingWrong == nil || c.item(a.pendingWrong ?? "") != nil)
         }
@@ -78,7 +90,9 @@ struct P42FormalState: Codable, Equatable {
         }
         if let h = attempt.active {
             return h.attempt == attempt.id && c.clip(h.clipID) != nil &&
-                (h.entry == "prompt" ? h.taskID == node(c)?.id : c.allNodes.contains { $0.id == h.taskID }) &&
+                (h.entry == "prompt" ? (h.taskID == node(c)?.id && (h.clipID == node(c)?.audioID ||
+                    (c.version == 3 && h.originCourseVersion == 2 && node(c)?.group == "word" &&
+                     h.clipID == "sam-word-"+(node(c)?.target ?? "")))) : c.allNodes.contains { $0.id == h.taskID }) &&
                 [0.8,1.0].contains(h.requestedRate)
         }
         return true
@@ -90,7 +104,8 @@ struct P42FormalState: Codable, Equatable {
                               token: UUID, course: P42FormalCourse) -> Bool {
         guard session == expectedSession, attempt.id == expectedAttempt,
               let h = attempt.active, h.attempt == expectedAttempt, h.taskID == taskID,
-              h.token == token, h.source != nil, h.actualRate != nil else { return false }
+              h.token == token, h.source != nil, h.actualRate != nil,
+              h.originCourseVersion == nil || h.originCourseVersion == course.version else { return false }
         if h.entry == "prompt" {
             guard let n = node(course), n.id == taskID, n.audioID == h.clipID else { return false }
             if attempt.receiptCount > 0 && h.trigger == "user" { attempt.voluntaryReplay = true }

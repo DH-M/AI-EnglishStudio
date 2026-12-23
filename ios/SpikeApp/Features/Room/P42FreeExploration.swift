@@ -5,6 +5,12 @@ import AVFoundation
 /// hint. The explicit in-lesson exploration route, not this independent mode, records task help.
 @MainActor struct P42FreeExploration: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.p42GoHome) private var goHome
+    @State private var presentation=UUID()
+    @State private var mounted=true
+    @State private var wantsHome=false
+    @State private var confirmDiscard=false
+    @State private var audioStatus:String?
     let workspace:StudioWorkspace
     @StateObject private var voice=CourseVoice()
     @State private var course:P42FormalCourse?
@@ -12,7 +18,10 @@ import AVFoundation
     @State private var opened:P42FormalCourse.Card?
     @State private var message:String?
     @State private var pending:Exposure?
-    @State private var saving=false, launching=false, go=false, transitionReady=false
+    @State private var saving=false
+    @State private var launching=false
+    @State private var go=false
+    @State private var transitionReady=false
     private struct Exposure { let id=UUID(), at=Date(), object:String, version:Int }
     var body:some View {
         ScrollView {
@@ -22,7 +31,7 @@ import AVFoundation
                     P42FormalScene(course:c,state:s,node:nil,selected:opened?.objectID,demo:nil,
                         exploring:true,broad:false,choose:{ id in
                             guard !saving, pending == nil, let card=c.cards.first(where:{$0.objectID==id}) else { return }
-                            voice.stop(); opened=card
+                            voice.stop(); audioStatus=nil; opened=card
                             record(Exposure(object:id,version:c.version))
                         },drop:{_,_,_ in},blank:{})
                 } else {ProgressView()}
@@ -33,6 +42,7 @@ import AVFoundation
                 }
             }.padding()
         }.navigationTitle("自由探索 · 六个物品")
+            .toolbar { ToolbarItem(placement:.topBarTrailing) { home } }
             .task {
                 do {
                     let c=try P42FormalCourse.load()
@@ -49,23 +59,35 @@ import AVFoundation
                     course=c;scene=snapshot
                 } catch {message="暂时无法读取离线房间，原记录已保留。"}
             }
-            .onDisappear{voice.stop()}
-            .onChange(of:phase){ _,new in if new != .active {voice.stop()} }
-            .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { _ in voice.stop() }
+            .onAppear{mounted=true}
+            .onDisappear{mounted=false;invalidate()}
+            .onChange(of:phase){ _,new in if new != .active {invalidate()} }
+            .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
+                if let raw=n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, AVAudioSession.InterruptionType(rawValue:raw) == .began { invalidate() }
+            }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { n in
                 if let raw=n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                   AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable { voice.stop() }
+                   AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable { invalidate() }
             }
+            .alert("这次探索记录还没保存",isPresented:$confirmDiscard) {
+                Button("留在这里重试",role:.cancel){wantsHome=false}
+                Button("不保存这次，回首页"){wantsHome=false;pending=nil;goHome()}
+            } message:{Text("不会修改听力练习或奖励。")}
             .navigationDestination(isPresented:$go) { P42ListeningView(workspace:workspace) }
-            .sheet(item:$opened,onDismiss:{voice.stop();if transitionReady {transitionReady=false;go=true}}) { card in
+            .sheet(item:$opened,onDismiss:{voice.stop();if wantsHome {finishHome()} else if mounted && phase == .active && transitionReady {transitionReady=false;go=true}}) { card in
                 if let c=course {
                     NavigationStack {
                         ScrollView {
                             VStack(alignment:.leading,spacing:12) {
                             P42WordMaterial(course:c,card:card,play:{ id,slow in
-                                guard let clip=c.clip(id) else {return}
-                                _ = voice.playLine(clip.text,accent:"en-US",clip:c.bytes(for:clip),rate:slow ? 0.8:1,onFinished:nil,onFailure:nil)
+                                guard mounted, phase == .active, !wantsHome, let clip=c.clip(id) else {return}
+                                let ticket=presentation
+                                let actual=voice.playLine(clip.text,accent:"en-US",clip:c.bytes(for:clip),rate:slow ? 0.8:1,
+                                    onStarted:{source,_ in if ticket==presentation {audioStatus=source == .bundled ? "随包示范 · "+clip.voice : "设备离线示范（非原声）"}},
+                                    onFinished:nil,onFailure:{if ticket==presentation {audioStatus="未能播放完整，可以重试。"}})
+                                if actual==nil {audioStatus="没有可用的本地示范，可以阅读或稍后重试。"}
                             },stop:{voice.stop()},reveal:{_ in})
+                            if let audioStatus { Text(audioStatus).font(.caption) }
                             Divider(); Text("用这个物品练一项").font(.headline)
                             ForEach(c.allNodes.filter{$0.target == card.objectID && ($0.action == "find" || c.item(card.objectID)?.movable == true)}) { t in
                                 Button(t.group == "word" ? "听单词，点物品" : t.instruction) { launch(object:card.objectID,task:t.id) }
@@ -74,23 +96,37 @@ import AVFoundation
                             if let message {Text(message).font(.footnote)}
                             }.padding()
                         }.navigationTitle(card.word).toolbar {
+                            ToolbarItem(placement:.cancellationAction){home}
                             ToolbarItem(placement:.confirmationAction){Button("关闭"){voice.stop();opened=nil}}
                         }
                     }
                 }
             }
     }
+    private func invalidate() { presentation=UUID();transitionReady=false;audioStatus=nil;voice.stop() }
+    private var home:some View {
+        Button("首页") {
+            invalidate();wantsHome=true
+            if opened != nil { opened=nil } else { finishHome() }
+        }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.home")
+    }
+    private func finishHome() {
+        guard wantsHome, mounted, opened == nil, !saving, !launching else { return }
+        if pending != nil { confirmDiscard=true;return }
+        wantsHome=false;goHome()
+    }
     private func launch(object:String, task:String) {
-        guard !launching,!saving else{return}
+        guard mounted, phase == .active, !wantsHome, !launching,!saving else{return}
+        let lease=presentation
         voice.stop();launching=true
         Task {
             do {
                 try await workspace.beginLinkedRoomPractice(object:object,task:task)
                 UserDefaults.standard.set(true,forKey:"p42.formal.hasBookmark")
                 UserDefaults.standard.set(false,forKey:"p42.formal.roundFinished")
-                if opened?.objectID == object {transitionReady=true;opened=nil}
+                if lease==presentation, mounted, phase == .active, !wantsHome, opened?.objectID == object {transitionReady=true;opened=nil}
             } catch {message="未替换已有练习。若已有未结束的词卡练习，请先从听力互动继续或返回原题。"}
-            launching=false
+            launching=false;finishHome()
         }
     }
     private func record(_ event:Exposure) {
@@ -100,7 +136,7 @@ import AVFoundation
             do { try await workspace.recordRoomExploration(objectID:event.object,courseVersion:event.version,at:event.at,eventID:event.id)
                 pending=nil; message=nil
             } catch {pending=event;message="刚才的探索记录未能保存。可以重试，不影响原有听力进度。"}
-            saving=false
+            saving=false;finishHome()
         }
     }
 }

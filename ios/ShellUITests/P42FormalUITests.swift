@@ -23,7 +23,8 @@ final class P42FormalUITests: XCTestCase {
 
     @MainActor private func reachable(_ app: XCUIApplication, _ id: String,
                                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        let item = e(app, id)
+        let matches=app.descendants(matching:.any).matching(identifier:id)
+        let item = matches.allElementsBoundByIndex.first(where:{$0.isHittable}) ?? e(app,id)
         if !item.waitForExistence(timeout: 1) || !item.isHittable {
             // Scroll on the margin. Swiping through the illustration may be a valid placement gesture.
             let top = app.coordinate(withNormalizedOffset: .init(dx: 0.035, dy: 0.34))
@@ -50,12 +51,19 @@ final class P42FormalUITests: XCTestCase {
         item.tap()
     }
 
-    @MainActor private func open(_ app: XCUIApplication) {
+    @MainActor private func open(_ app: XCUIApplication, summary:Bool=false) {
         app.launch()
         let explore = app.tabBars.buttons["探索"]
         XCTAssertTrue(explore.waitForExistence(timeout: 15))
         explore.tap()
         tap(app, "p42f.explore.entry")
+        if summary {
+            tap(app,"p42h.quick.records"); tap(app,"p42h.records.summary")
+        } else if e(app,"p42h.resume").waitForExistence(timeout:2) {
+            tap(app,"p42h.resume")
+        } else {
+            tap(app,"p42h.mode.listening"); tap(app,"p42h.menu.core")
+        }
     }
 
     @MainActor private func state(_ app: XCUIApplication, _ step: String,
@@ -199,8 +207,8 @@ final class P42FormalUITests: XCTestCase {
         open(app); firstThree(app, assisted: true)
         snap(app, "P42-FormalPlace")
         hear(app); tap(app, "p42f.object.book"); tap(app, "p42f.object.desk")
-        awaitView(app, "p42f.summary"); snap(app, "P42-FormalSummary")
-        app.terminate(); open(app); awaitView(app, "p42f.summary")
+        awaitView(app, "p42f.summary"); snap(app, "P42-FormalSummary"); snap(app,"P42H-SummaryHome")
+        app.terminate(); open(app,summary:true); awaitView(app, "p42f.summary")
         awaitView(app, "p42f.growth")
         xp(app, "round", 20); xp(app, "day", 20); xp(app, "total", 20)
         tap(app, "p42f.repractice")
@@ -215,12 +223,12 @@ final class P42FormalUITests: XCTestCase {
     @MainActor func testSixWordEntryLinkedCardReturnAndRandomRemainSeparateFromCore() {
         let app = fixture()
         app.launch(); app.tabBars.buttons["探索"].tap()
-        tap(app,"p41.explore.free"); tap(app,"p42f.free.sixObjects"); tap(app,"p42f.object.book")
+        tap(app,"p42h.explore.direct"); tap(app,"p42f.object.book")
         awaitView(app,"p42f.explore.practice.W-book")
         XCTAssertTrue(app.buttons["听整词 · Kristin"].exists)
         app.terminate(); open(app); state(app,"S04a")
         noAnswer(app,["Find the book","找到那本书"])
-        tap(app,"p42f.modes"); tap(app,"p42f.mode.words")
+        tap(app,"p42h.home"); tap(app,"p42h.quick.words")
         let words = ["book","cup","desk","chair","window","picture"]
         @MainActor func currentWord(excluding seen:Set<String>) -> String? {
             let available = words.filter { !seen.contains($0) }
@@ -247,11 +255,47 @@ final class P42FormalUITests: XCTestCase {
         let hidden = (reachable(app,"p42f.growthToggle").value as? String) != "1"
         if hidden { tap(app,"p42f.growthToggle") }; xp(app,"day",0)
         if hidden { tap(app,"p42f.growthToggle") }
-        tap(app,"p42f.modes"); tap(app,"p42f.mode.random")
+        tap(app,"p42h.home");tap(app,"p42h.mode.listening");tap(app,"p42h.menu.random")
         guard let saved = currentWord(excluding:[]) else { return XCTFail("No eligible practiced-word challenge") }
         app.terminate();open(app);state(app,"W-"+saved)
         XCTAssertNotEqual(e(app,"p42f.play").value as? String,"正在播放")
         XCTAssertNotEqual(e(app,"p42f.play").value as? String,"已完整播放")
+    }
+
+    @MainActor func testHomeExploreResumeAndColdOpenKeepThirdWordQuiet() {
+        let app=fixture()
+        app.launch()
+        tap(app,"p42f.entry");tap(app,"p42h.quick.words")
+        let words=["book","cup","desk","chair","window","picture"]
+        @MainActor func step(excluding used:Set<String>)->String? {
+            let names=words.filter{ !used.contains($0) }
+            let ids=names.map{"p42f.step.W-"+$0}
+            let element=app.descendants(matching:.any).matching(NSPredicate(format:"identifier IN %@",ids)).firstMatch
+            guard element.waitForExistence(timeout:12) else {return nil}
+            return names.first{"p42f.step.W-"+$0==element.identifier}
+        }
+        var seen=Set<String>()
+        guard let first=step(excluding:seen) else {return XCTFail("Shortcut didn't open a real isolated word")}
+        XCTAssertTrue(e(app,"p42f.play").label.contains("听单词"))
+        snap(app,"P42H-Word")
+        for _ in 0..<2 {
+            guard let w=step(excluding:seen) else {return XCTFail("A new word was not presented")}
+            hear(app,slow:seen.isEmpty);tap(app,"p42f.object."+w);seen.insert(w)
+        }
+        XCTAssertTrue(seen.contains(first))
+        guard let third=step(excluding:seen) else {return XCTFail("No third word")}
+        tap(app,"p42h.home");awaitView(app,"p42h.resume")
+        XCTAssertTrue(e(app,"p42h.resume").label.contains("3"))
+        tap(app,"p42h.mode.explore");tap(app,"p42f.object.cup")
+        awaitView(app,"p42f.explore.practice.W-cup")
+        snap(app,"P42H-ExploreCard")
+        tap(app,"p42h.home");tap(app,"p42h.resume")
+        state(app,"W-"+third)
+        XCTAssertEqual(e(app,"p42f.play").value as? String,"待播放")
+        XCTAssertFalse(e(app,"p42f.feedback").exists)
+        app.terminate();app.launch();tap(app,"p42f.entry");tap(app,"p42h.resume")
+        state(app,"W-"+third);XCTAssertEqual(e(app,"p42f.play").value as? String,"待播放")
+        XCTAssertFalse(e(app,"p42f.caption").exists)
     }
 
     @MainActor private func blueCoverFraction(_ screenshot: XCUIScreenshot, in rect: CGRect,
@@ -291,7 +335,7 @@ final class P42FormalUITests: XCTestCase {
         XCTAssertTrue(large.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(large.frame.height, before * 1.1, "Prove larger type took effect")
         app.tabBars.buttons["探索"].tap()
-        tap(app, "p42f.explore.entry")
+        tap(app, "p42f.explore.entry");tap(app,"p42h.mode.listening");tap(app,"p42h.menu.core")
         for step in ["S04a", "S04b", "S04c"] { state(app, step); skip(app) }
         state(app, "S05")
         noAnswer(app, ["Put the book on the desk", "把书放在书桌上", "把书放到书桌上"])
@@ -322,7 +366,7 @@ final class P42FormalUITests: XCTestCase {
         let image = app.screenshot()
         XCTAssertGreaterThan(try blueCoverFraction(image, in: visible.frame, screen: app.frame), 0.035)
         XCTAssertLessThan(try blueCoverFraction(image, in: oldChair, screen: app.frame), blueBefore * 0.15)
-        app.terminate(); open(app); awaitView(app, "p42f.summary")
+        app.terminate(); open(app,summary:true); awaitView(app, "p42f.summary")
         XCTAssertEqual(e(app, "p42f.object.book").value as? String, "在书桌上")
         tap(app, "p42f.repractice")
         for step in ["S04a", "S04b", "S04c", "S05"] { state(app, step); skip(app) }
@@ -368,7 +412,7 @@ final class P42FormalUITests: XCTestCase {
         let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
                                                object: e(app, "p42f.xp.total"))
         XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed)
-        app.terminate(); open(app)
+        app.terminate(); open(app,summary:true)
         awaitView(app, "p42f.summary"); XCTAssertTrue(e(app, "p42f.goal.4").isSelected)
         XCTAssertFalse(e(app, "p42f.xp.total").exists)
         // Restore original preferences before the next fixture so test order is irrelevant.

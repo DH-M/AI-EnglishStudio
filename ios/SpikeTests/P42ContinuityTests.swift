@@ -98,7 +98,7 @@ final class P42ContinuityTests: XCTestCase {
         m.visible=true; m.playPrompt()
         try await until("new real hearing"){m.ready && m.state?.attempt.receiptCount == 1}
         let updated = try await ws.listeningLoad()
-        XCTAssertEqual(updated?.sessionID,session); XCTAssertEqual(updated?.courseVersion,2)
+        XCTAssertEqual(updated?.sessionID,session); XCTAssertEqual(updated?.courseVersion,3)
         XCTAssertEqual(m.state?.results.count,0)
     }
 
@@ -162,7 +162,12 @@ final class P42ContinuityTests: XCTestCase {
         let course = try P42FormalCourse.load()
         let voice = CourseVoice(availableVoices:{[]})
         defer { voice.stop() }
-        let ids = course.wordTasks.map(\.audioID) + course.cards.map(\.wordAudioID) + [try XCTUnwrap(course.core.last).audioID]
+        let words=Set(course.wordTasks.map(\.audioID))
+        XCTAssertEqual(words,Set(course.cards.map(\.wordAudioID)))
+        XCTAssertEqual(words.count,6); XCTAssertTrue(words.allSatisfy { course.clip($0)?.voice == "Kristin" })
+        let feedbacks=Set(course.wordTasks.map(\.correctFeedbackAudioID))
+        XCTAssertEqual(feedbacks.count,6); XCTAssertTrue(feedbacks.allSatisfy { course.clip($0)?.voice == "Sam" })
+        let ids=Array(words.union(feedbacks)).sorted() + [try XCTUnwrap(course.core.last).audioID]
         XCTAssertEqual(Set(ids).count,13)
         var lines = [String](), placeRatios = [Double]()
         for id in ids {

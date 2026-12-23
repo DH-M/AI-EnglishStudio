@@ -50,8 +50,14 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         return false
     }
     func continueActiveLine() -> Bool {
-        if let a = audio, !a.isPlaying { return a.play() }
-        if utterance != nil && synth.isPaused { return synth.continueSpeaking() }
+        if let a = audio, !a.isPlaying {
+            // An optional reference player may have deactivated the shared session.
+            do { try AVAudioSession.sharedInstance().setActive(true) } catch { return false }
+            return a.play()
+        }
+        if utterance != nil && synth.isPaused {
+            do { try AVAudioSession.sharedInstance().setActive(true) } catch { return false }; return synth.continueSpeaking()
+        }
         return false
     }
     private func releaseSession() {

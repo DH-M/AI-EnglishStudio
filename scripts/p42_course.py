@@ -75,7 +75,7 @@ def validate(doc, *, bundled=None):
         check(isinstance(path,str) and re.fullmatch(r'(?:p42-formal/audio|p420-listening|p41-room|starter-en/assets/audio)/[a-z0-9][a-z0-9-]*\.m4a',path),'not a local offline audio path: '+id)
         check(re.fullmatch(r'[a-f0-9]{64}',a['sha256']) and a['sourceID'] in sources and a['license']=='Public-Domain-US' and a['voice'] in {'Sam','Kristin'} and a['author']=='AI English Studio' and a['rate']==1 and a['bytes']>0 and bool(a['audition']) and bool(a['uses']),'missing review, rights or digest: '+id)
         check((a['voice']=='Kristin')==('isolatedWord' in a['uses']) and sources[a['sourceID']]['voice']==a['voice'],'inconsistent voice usage: '+id)
-        check(a['source'] in {'kristin-selected','sam-existing','sam-new','sam-p40-index'},'unknown provenance: '+id)
+        check(a['source'] in {'kristin-selected','kristin-new','sam-existing','sam-new','sam-p40-index'},'unknown provenance: '+id)
         if bundled is not None:check(bundled.get(path)==a['sha256'],'audio missing or digest mismatch: '+path)
     check(len({a['path'].casefold() for a in audio.values()})==len(audio),'ambiguous duplicate audio path')
     def reference(aid,kind,txt=None):
@@ -106,6 +106,56 @@ def validate(doc, *, bundled=None):
         if action!='find':check(objects[target]['movable'],'non-movable target')
         if action=='place':check((t.get('relation'),t.get('destination')) in allowed_places,'no legal drop zone')
         else:check('relation' not in t and 'destination' not in t,'unexpected destination')
+    if doc['version'] >= 2:
+        words=index(doc.get('wordTasks'),'word task')
+        check(len(words)==len(objects) and set(words)=={'W-'+k for k in objects}
+              and not set(words)&set(chapters),'six distinct word prompts are required')
+        check(set(c['objectID'] for c in cards.values())==set(objects)
+              and len(cards)==len(objects),'six distinct cards are required')
+        card_for={c['objectID']:c for c in cards.values()}
+        for id,t in words.items():
+            obj=t.get('target')
+            check(set(t)<=TASK_KEYS and t.get('stage')==t.get('group')=='word'
+                  and t.get('action')=='find' and id=='W-'+str(obj) and obj in objects
+                  and not (set(t)&{'relation','destination'}),'invalid isolated-word target or answer-bearing metadata')
+            card=card_for[obj]
+            check(clean(t['instruction'])==clean(objects[obj]['english'])==clean(card['word'])
+                  and t['englishHelp']==t['instruction'] and t['chineseHelp']==card['chinese']
+                  and t['chunkIDs'] and all(c in chunks for c in t['chunkIDs']),
+                  'word text or help mismatch')
+            reference(t['audioID'],'singleWordPrompt',t['instruction'])
+            check(audio[t['audioID']]['voice']=='Sam' and 'prompt' in audio[t['audioID']]['uses']
+                  and audio[card['wordAudioID']]['voice']=='Kristin'
+                  and audio[t['audioID']]['sha256']!=audio[card['wordAudioID']]['sha256'],
+                  'isolated prompt and card must use distinct approved voice assets')
+            check(t['correctFeedbackAudioID']==objects[obj]['feedbackAudioID']
+                  and t.get('skipBehavior')=='advanceWithoutPlacementOrAward'
+                  and t.get('resumeBehavior')=='restoreSameAttempt'
+                  and t.get('wrongFeedback')=='selectedObjectThenOfferReplay','incorrect word feedback or progression')
+            reference(t['correctFeedbackAudioID'],'confirmation',t['correctFeedback'])
+        seen=set();curr=doc['entry'].get('word')
+        while curr is not None:
+            check(curr in words and curr not in seen,'word script cycle, unknown or cross-track edge')
+            seen.add(curr);curr=words[curr].get('next')
+        check(seen==set(words),'unreachable word task')
+        m=doc.get('placementFeedback',{})
+        check(set(m)==moves and all(set(v)==set(zones) for v in m.values()),'incomplete placement feedback table')
+        for target,options in m.items():
+            for zid,aid in options.items():
+                z=zones[zid]
+                reference(aid,'completedAction',f"The {objects[target]['english']} is {z['relation']} the {objects[z['destination']]['english']}.")
+        for t in chapters.values():
+            if t['action']=='place':
+                zid=allowed_places[(t['relation'],t['destination'])]['id']
+                check(t['correctFeedbackAudioID']==m[t['target']][zid],'actual placement feedback mismatch')
+        zh=doc.get('translations',{})
+        check(set(zh)==set(audio) and all(isinstance(v,str) and re.search(r'[\u4e00-\u9fff]',v) for v in zh.values()),'missing local Chinese translation')
+        for t in list(chapters.values())+list(words.values()):
+            check(zh[t['audioID']]==t['chineseHelp'],'prompt translation mismatch')
+        for c in chunks.values():
+            check(zh[c['audioID']]==c['chinese'],'chunk translation mismatch')
+        for c in cards.values():
+            check(zh[c['wordAudioID']]==c['chinese'],'word translation mismatch')
     check(used==set(audio),'orphaned audio entry: '+str(set(audio)-used))
     check(groups['core']==[x[0] for x in CORE],'core order/identity changed')
     for id,act,obj,txt in CORE:
@@ -118,7 +168,7 @@ def validate(doc, *, bundled=None):
             seen.add(curr);curr=chapters[curr].get('next')
         check(seen==set(ids),'unreachable '+group+' task')
     check(len({clean(t['instruction']) for t in chapters.values()})==len(chapters),'duplicated wording in command inventory')
-    return {'tasks':len(chapters),'core':len(groups['core']),'extensions':len(groups['extension']),'objects':len(objects),'zones':len(zones),'chunks':len(chunks),'cards':len(cards),'audio':len(audio)}
+    return {'wordTasks':len(doc.get('wordTasks',[])),'tasks':len(chapters),'core':len(groups['core']),'extensions':len(groups['extension']),'objects':len(objects),'zones':len(zones),'chunks':len(chunks),'cards':len(cards),'audio':len(audio)}
 
 def audit(root):
     course_root=root/'ios/Resources/Courses';formal=parse((root/ALLOW).read_bytes())['files']
@@ -130,8 +180,10 @@ def audit(root):
     check(expected==set(formal),'reviewed formal asset inventory differs')
     merged=baseline|formal
     counts=validate(c,bundled=merged)
+    check(c['version']==2 and counts['extensions']==16 and counts['wordTasks']==6,'unexpected production inventory')
     for p in {COURSE}|{a['path'] for a in c['audio']}:
         b=(course_root/p).read_bytes();check(hashlib.sha256(b).hexdigest()==merged[p],'digest mismatch on disk: '+p)
+        if p!=COURSE:check(len(b)==next(a['bytes'] for a in c['audio'] if a['path']==p),'file size mismatch: '+p)
     return counts
 
 if __name__=='__main__':

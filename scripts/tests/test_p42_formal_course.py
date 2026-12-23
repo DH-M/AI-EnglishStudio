@@ -15,7 +15,7 @@ class FormalCourseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,match):v.validate(self.doc,bundled=self.allow)
     def test_authorized_pack_reuses_historical_50_and_kristin_digests(self):
         counts=v.audit(ROOT)
-        self.assertEqual((counts['core'],counts['objects'],counts['cards']),(4,6,3))
+        self.assertEqual((counts['core'],counts['objects'],counts['cards']),(4,6,6))
         self.assertGreaterEqual(counts['extensions'],6)
         self.assertEqual(sum(not p.startswith('p42-formal/') for p in self.allow),50)
         prior=v.parse((ROOT/'config/p420-r2-kristin-provenance.json').read_bytes())
@@ -71,6 +71,7 @@ class FormalCourseTests(unittest.TestCase):
         new.update(id='alt-book',source='sam-p40-index',text=key,path='p42-formal/audio/alt-book.m4a',bytes=len(data),sha256=record['sha256'])
         self.doc['tasks'][-1]['next']=alt['id'];self.doc['tasks'].append(alt);self.doc['audio'].append(new)
         self.allow[new['path']]=new['sha256']
+        self.doc['translations']['alt-book']=alt['chineseHelp']='你能找到那本书吗？'
         self.assertEqual(v.validate(self.doc,bundled=self.allow)['extensions'],17)
     def test_s05_uses_separately_recorded_chunks_not_arbitrary_slices(self):
         t=self.doc['tasks'][3]
@@ -78,6 +79,57 @@ class FormalCourseTests(unittest.TestCase):
         a={x['id']:x for x in self.doc['audio']}; c={x['id']:x for x in self.doc['chunks']}
         self.assertTrue(all(c[id]['kind']=='independentExample' for id in t['chunkIDs']))
         self.assertEqual(len({a[t['audioID']]['sha256'],*(a[c[k]['audioID']]['sha256'] for k in t['chunkIDs'])}),3)
+    def test_word_inventory_feedback_and_dual_voices(self):
+        by_id={x['id']:x for x in self.doc['audio']}
+        cards={x['objectID']:x for x in self.doc['cards']}
+        words=self.doc['wordTasks']
+        self.assertEqual({x['target'] for x in words},set('cup book desk chair window picture'.split()))
+        self.assertEqual(len(words),6)
+        for w in words:
+            target=w['target']
+            self.assertEqual(by_id[w['audioID']]['text'],target.capitalize()+'.')
+            self.assertEqual(by_id[w['audioID']]['voice'],'Sam')
+            self.assertEqual(by_id[cards[target]['wordAudioID']]['voice'],'Kristin')
+            self.assertEqual(by_id[w['correctFeedbackAudioID']]['text'],"That’s a "+target+".")
+    def test_rejects_replacing_isolated_prompt_with_card_or_phrase(self):
+        for aid in ['word-cup','find-cup','sam-word-book']:
+            with self.subTest(aid=aid):
+                self.setUp()
+                self.reject('singleWordPrompt',lambda d:d['wordTasks'][0].update(audioID=aid))
+    def test_rejects_missing_translation_and_feedback_for_old_layout(self):
+        self.reject('translation',lambda d:d['translations'].pop('sam-word-chair'))
+        self.setUp();self.reject('differs from completedAction',lambda d:d['placementFeedback']['book'].update({'on-chair':'book-is-on-desk'}))
+    def test_word_recovery_and_card_references_do_not_silently_drop_targets(self):
+        self.reject('unreachable word',lambda d:d['wordTasks'][0].pop('next'))
+        self.setUp();self.reject('six distinct cards',lambda d:d['cards'].pop())
+    def test_known_scope_facts_and_noncore_statistical_boundaries(self):
+        self.assertEqual(len(self.doc['tasks']),20)
+        self.assertEqual(len(self.doc['chunks']),19)
+        self.assertTrue(set(t['id'] for t in self.doc['tasks']).isdisjoint({t['id'] for t in self.doc['wordTasks']}))
+        self.assertEqual(len(self.doc['placementFeedback']['book']),3)
+        self.assertEqual(len(self.doc['placementFeedback']['cup']),3)
+    def test_historical_v1_audio_bindings_and_task_identities_are_unchanged(self):
+        # Frozen from integration 1a19d98; do not derive this oracle from current data.
+        ids = (
+            'a-book a-cup a-desk at-desk blue-book book-is-on-desk by-window cup-water find-art '
+            'find-book find-chair find-cup find-daylight find-picture find-seat find-work i-see-cup '
+            'lift-book lift-cup move-cup-chair move-the-cup on-chair on-desk on-wall pick-it-up '
+            'put-book put-book-chair put-book-under put-cup-desk put-cup-under put-the-book put-the-cup '
+            'see-book see-desk show-desk show-drink show-me show-read show-window thats-a-book '
+            'thats-a-chair thats-a-cup thats-a-desk thats-a-picture thats-a-window thats-the-desk '
+            'the-chair the-picture the-window there-it-is under-desk word-book word-cup word-desk '
+            'yes-book yes-cup '
+        ).split()
+        by_id={a['id']:a for a in self.doc['audio']}
+        def digest(rows):
+            wire=json.dumps(sorted(rows),ensure_ascii=True,separators=(',',':')).encode('ascii')
+            return hashlib.sha256(wire).hexdigest()
+        self.assertEqual(len(ids),56)
+        self.assertEqual(digest([[k,by_id[k]['path'],by_id[k]['sha256']] for k in ids]),
+                         '3c1c7283bdb899aa327bb7566ee440984622996b1c85525efffe71a660acd4c3')
+        keys=['id', 'group', 'instruction', 'action', 'target', 'relation', 'destination']
+        self.assertEqual(digest([[x.get(k) for k in keys] for x in self.doc['tasks']]),
+                         'e9ace8ba19a5dca471608de137ad890872b394136cedabbc107a25832fdbc049')
     def test_reject_duplicate_json_keys(self):
         with self.assertRaisesRegex(ValueError,'duplicate JSON key'):v.parse(b'{"version":1,"version":2}')
 if __name__=='__main__':unittest.main()

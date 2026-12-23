@@ -24,9 +24,49 @@
  const setNote=x=>{note=x;$('live').textContent=x;};
  function clearLocal(){sheet='';disclosed='';range=false;lastWord='';focusObject='';loop=false;clearDemo();}
  function clearDemo(){const interrupted=demo!==null;clearTimeout(demoTimer);demoTimer=0;demo=null;if(interrupted&&view==='run'&&t()&&!t().outcome)persist(s=>M.add(s.session.task,'demo.interrupted'));}
- function resetMedia(reason){loop=false;player.stop(reason);clearDemo();}
+ // Only a live, saved answer may advance. Restored results wait for the learner.
+ let follow=null;
+ function cancelFollow(){
+  if(follow)clearTimeout(follow.timer);
+  follow=null;
+ }
+ function canFollow(step){
+  return step&&step===follow&&step.key===token()&&view==='run'&&!sheet&&!document.hidden&&
+   !blockedSave&&!locked&&!a().done&&t().outcome?.kind==='completed';
+ }
+ function queueNext(){
+  const step=follow;
+  if(!canFollow(step)){cancelFollow();render();return;}
+  step.phase='gap';
+  step.timer=setTimeout(()=>{
+   if(canFollow(step)&&step.phase==='gap')advance(true);
+  },800);
+  render();
+ }
+ function toggleFollow(){
+  const step=follow;
+  if(!canFollow(step))return;
+  if(step.phase==='gap'){clearTimeout(step.timer);step.phase='held';}
+  else if(step.phase==='held')return queueNext();
+  else if(step.phase==='audio'&&player.pause())step.phase='paused';
+  else if(step.phase==='paused'&&player.resume())step.phase='audio';
+  render();
+ }
+ function resultControls(){
+  const last=a().index===a().ids.length-1;
+  if(!follow)return '<p>'+e(note||tag(t().outcome.condition))+'</p>'+btn('next',last?'查看本轮小结':'继续下一步','primary');
+  const paused=['paused','held'].includes(follow.phase);
+  return '<p role="status">'+(paused?'已暂停，准备好后再继续。':last?'即将查看本轮小结。':'稍后自动播放下一题。')+'</p>'+btn('toggleFollow',paused?'继续练习':'暂停','primary');
+ }
+ function resetMedia(reason){cancelFollow();loop=false;player.stop(reason);clearDemo();}
  function closeHelp(){resetMedia('sheet.closed');sheet='';disclosed='';range=false;render();}
  const player=new P42Media(MEDIA,(kind,p,reason)=>{
+  if(p.scope==='feedback'&&follow?.key===p.token){
+   if(kind==='finished')return queueNext();
+   if(kind==='failed'||kind==='interrupted'){
+    cancelFollow();note=kind==='failed'?'反馈音频未能播完，仍可继续。':'';render();return;
+   }
+  }
   const match=view==='run'&&t()&&p.token===token()&&!a().done&&!t().outcome;
   if(match){persist(s=>{const q=s.session.task;M.add(q,'audio.'+kind,{id:p.id,scope:p.scope,source:p.source,rate:p.rate,reason:reason||undefined});
     if(kind==='finished'&&p.scope==='instruction'){
@@ -52,10 +92,15 @@
  function page(next){freeze('navigation');view=next;note='';render();}
  function begin(ids,mode,preset='morning'){freeze('restart');if(!ids.length)return;if(!persist(s=>{M.begin(s,ids,mode);s.session.preset=preset;if(preset!=='morning'){for(const [id,zid] of Object.entries(CFG.layoutPresets.find(q=>q.id===preset)?.placements||{})){const z=zones.find(q=>q.id===zid);if(z)s.session.positions[id]={destination:z.destination,relation:z.relation};}}}))return;view='run';note='';render();}
  function summary(){page('summary');}
- function advance(){resetMedia('advance');if(!persist(s=>M.next(s)))return;clearLocal();note='';view=a().done?'summary':'run';render();}
+ function advance(autoplay=false){if(view!=='run'||!t()?.outcome||a().done)return;resetMedia('advance');if(!persist(s=>M.next(s)))return;clearLocal();note='';view=a().done?'summary':'run';render();if(autoplay&&!a().done&&!document.hidden)playInstruction(1,'system');}
  function settle(kind,detail){
   if(!t()||t().outcome||a().done||blockedSave)return;player.stop('answered');
-  const k=task();if(!persist(s=>M.settle(s,k,kind,detail)))return;clearLocal();note='';render();if(kind==='completed'&&k.correctFeedbackAudioID)player.play(k.correctFeedbackAudioID,1,'feedback',token(),'system');
+  const k=task();if(!persist(s=>M.settle(s,k,kind,detail)))return;clearLocal();setNote('');
+  if(kind!=='completed'||document.hidden){render();return;}
+  follow={key:token(),phase:'audio'};
+  render();
+  if(k.correctFeedbackAudioID)player.play(k.correctFeedbackAudioID,1,'feedback',token(),'system');
+  else queueNext();
  }
  function rememberHelp(kind){
   if(view!=='run'||!t()||t().outcome)return true;
@@ -151,9 +196,9 @@
  }
  function showRun(){const q=t(),k=task();if(!q||!k)return '';
   const playing=player.current?.scope==='instruction',paused=playing&&player.current?.status==='paused',progress=(a().index+1)+' / '+a().ids.length;
-  const body=q.outcome?('<p>'+e(tag(q.outcome.condition))+'</p>'+btn('next',a().index===a().ids.length-1?'查看本轮小结':'继续下一步','primary')):('<div class="row">'+btn('hear',playing?(paused?'继续播放':'停止播放'):(q.heard?'再听一次':note.includes('未能播放')?'重试播放':'听 Sam 说'),'primary')+btn('slow','0.8× 慢速')+btn('pause','暂停','',playing&&!paused?'':'hidden')+'</div><p class="muted">'+e(note||'听完后操作房间中的物品。也可以随时找 Sam 帮忙。')+'</p>'+
+  const body=q.outcome?resultControls():('<div class="row">'+btn('hear',playing?(paused?'继续播放':'停止播放'):(q.heard?'再听一次':note.includes('未能播放')?'重试播放':'听 Sam 说'),'primary')+btn('slow','0.8× 慢速')+btn('pause','暂停','',playing&&!paused?'':'hidden')+'</div><p class="muted">'+e(note||'听完后操作房间中的物品。也可以随时找 Sam 帮忙。')+'</p>'+
    (q.needsSetup?btn('restage','换个起点再试'):'')+(q.lastWrong?btn('undo','刚才是误触','quiet'):'')+'<div class="pair">'+btn('help','找 Sam 帮忙')+btn('cards','词卡')+btn('listen','分段精听')+'</div>');
-  return '<div class="bar">'+btn('home','返回 Today','quiet')+'<small>MY ROOM &nbsp;/&nbsp; '+progress+'</small>'+btn('explore','自由探索','quiet')+'</div>'+room(!q.outcome)+'<div class="pad"><span class="eyebrow">'+(k.group==='core'?'GUIDED LISTENING':'ONE MORE MOMENT')+'</span><h2>'+(q.outcome?'这一步':'Listen to Sam')+'</h2>'+body+'</div>'+(!q.outcome?'<div class="strip">'+btn('skip','跳过这一步','quiet')+'</div>':'');
+  return '<div class="bar">'+btn('home','返回 Today','quiet')+'<small>MY ROOM &nbsp;/&nbsp; '+progress+'</small>'+btn('explore','自由探索','quiet')+'</div>'+room(!q.outcome)+'<div class="pad"><span class="eyebrow">'+(k.group==='core'?'GUIDED LISTENING':'ONE MORE MOMENT')+'</span><h2>'+(q.outcome?(q.outcome.kind==='completed'?'✓  做到了！':'已跳过'):'Listen to Sam')+'</h2>'+body+'</div>'+(!q.outcome?'<div class="strip">'+btn('skip','跳过这一步','quiet')+'</div>':'');
  }
  function render(){
   if(!$('screen'))return;const old=document.activeElement,field=old?.dataset?.cmd?'cmd':old?.dataset?.object?'object':null,focus=field&&old.dataset[field];
@@ -180,7 +225,7 @@
   if(x==='settings'||x==='explore'){from=view;page(x);return;}if(x==='back')return page(from||'home');
   if(x==='continue')return page(a()?.done?'summary':'run');if(x==='core'||x==='restart')return begin(core.map(q=>q.id),'core');
   if(x==='segment')return begin((v==='core'?core:ext.filter(q=>q.stage===v)).map(q=>q.id),v==='core'?'core':'extension',v==='transfer'?'afternoon':'morning');
-  if(x==='next')return advance();if(x==='skip')return settle('skipped');
+  if(x==='toggleFollow')return toggleFollow();if(x==='next')return advance(t()?.outcome?.kind==='completed');if(x==='skip')return settle('skipped');
   if(x==='hear'){if(player.current?.scope==='instruction'){if(player.current.status==='paused')player.resume();else player.stop('user.stop');}else playInstruction();return;}if(x==='slow')return playInstruction(.8);
   if(x==='pause')return player.pause();if(x==='review'){player.play(v,1,'review','summary');return;}
   if(x==='help'||x==='cards'||x==='listen'){
@@ -210,6 +255,6 @@
   if(!gate())return;if(!persist(s=>{s.session.task.picked=d.id;M.add(s.session.task,'drag.selected',{choice:d.id});}))return;choose(null,z.id);
  }
  document.addEventListener('pointerup',ev=>release(ev,false));document.addEventListener('pointercancel',ev=>release(ev,true));
- window.addEventListener('pagehide',()=>freeze('page.hidden'));document.addEventListener('visibilitychange',()=>{if(document.hidden)resetMedia('visibility.hidden');});
+ window.addEventListener('pagehide',()=>{freeze('page.hidden');render();});document.addEventListener('visibilitychange',()=>{if(document.hidden){resetMedia('visibility.hidden');if(view==='run'&&t()?.outcome)render();}});
  render();
 })();

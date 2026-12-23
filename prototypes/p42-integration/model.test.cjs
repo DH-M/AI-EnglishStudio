@@ -8,7 +8,7 @@ test('same day, stable task; explicit visual assisted action rewarded, listening
  assert.equal(run(s,ext[0]).xp,0);assert.equal(run(s,core[3],{skip:true}).xp,0);assert.equal(s.awards['2026-12-19'].length,4);assert.ok(s.badges['整理书桌']);
 });
 test('slow first, wrong, assistance do not grant first-independent; practice days need not be consecutive',()=>{
- const s=M.fresh(c);run(s,core[0],{slow:true});assert.equal(Object.keys(s.badges).length,0);
+ const s=M.fresh(c);run(s,core[0],{slow:true});assert.equal(Object.keys(s.badges).length,0);assert.equal(M.reviewList(s,c)[0].reason,'help');
  run(s,core[1],{wrong:1,date:new Date(2026,11,23,10)});assert.equal(Object.keys(s.badges).length,0);
  run(s,core[1],{help:['demo'],date:new Date(2026,11,31,10)});assert.deepEqual(Object.keys(s.badges),['坚持练习']);
 });

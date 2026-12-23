@@ -33,7 +33,7 @@ const P42Model=(()=>{
   t.outcome={id:task.id,kind,condition,action:detail||null,wrong:t.wrong,assists:[...t.assists],heard:t.heard,replays:t.replays,slow:t.slow,corrected:t.corrected,day,zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'unknown',xp:earn?5:0,newBadges:won,repeat:wasDone,attempt:t.attempt,early:!!t.earlyAct};
   a.outcomes.push(t.outcome);if(kind==='completed'&&task.action==='place')a.positions[task.target]={destination:task.destination,relation:task.relation};
   if(kind==='completed'&&task.action==='pickup')a.positions[task.target]={held:true,prior:a.positions[task.target]?.held?a.positions[task.target].prior||null:a.positions[task.target]||null};
-  if(kind==='completed'){const reason=t.facts.some(f=>f.kind==='demo.finished')?'demo':t.wrong?'correction':t.assists.some(h=>!['knownCardTarget','knownReviewTarget'].includes(h))?'help':t.replays>=2?'replay':null;if(reason)mark(s,task.id,reason,t.attempt);}
+  if(kind==='completed'&&!t.earlyAct){const reason=t.facts.some(f=>f.kind==='demo.finished')?'demo':t.wrong?'correction':(t.slow||t.assists.some(h=>!['knownCardTarget','knownReviewTarget'].includes(h)))?'help':t.replays>=2?'replay':null;if(reason)mark(s,task.id,reason,t.attempt);}
   add(t,kind);return true;
  }
  function next(s){const a=s.session;if(a.done||!a.task.outcome)return false;finalizeFacts(a);if(a.index+1<a.ids.length){a.index++;a.task=blank(a.ids[a.index]);if(a.mode==='review')help(a.task,'knownReviewTarget');if(a.mode==='card')help(a.task,'knownCardTarget');return true;}

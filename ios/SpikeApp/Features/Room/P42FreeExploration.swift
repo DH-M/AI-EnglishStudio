@@ -65,10 +65,7 @@ import AVFoundation
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
                 if let raw=n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, AVAudioSession.InterruptionType(rawValue:raw) == .began { invalidate() }
             }
-            .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { n in
-                if let raw=n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                   AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable { invalidate() }
-            }
+            .onP42OutputChange { invalidate() }
             .alert("这次探索记录还没保存",isPresented:$confirmDiscard) {
                 Button("留在这里重试",role:.cancel){wantsHome=false}
                 Button("不保存这次，回首页"){wantsHome=false;pending=nil;goHome()}

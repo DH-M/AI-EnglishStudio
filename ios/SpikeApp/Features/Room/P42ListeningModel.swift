@@ -9,6 +9,7 @@ final class P42ListeningModel: ObservableObject {
     struct Transaction { let next: P42FormalState, facts: [ListeningFact], bytes: Data; let expected: Int; let after: () -> Void; let presentation:UUID }
     struct Help: Equatable { let attempt: UUID; let kind, text: String }
     @Published private(set) var course: P42FormalCourse?
+    @Published var returnSync=P42ReturnSync()
     @Published private(set) var state: P42FormalState?
     @Published private(set) var growth: ListeningGrowth?
     @Published private(set) var failure: String?
@@ -42,19 +43,21 @@ final class P42ListeningModel: ObservableObject {
     var loadToken = UUID()
     var deferredRecovery: (fact:ListeningFact, when:Date, zone:TimeZone)?
     var faultConsumed = false
+    var rejectedSave=false // An unacknowledged CAS rejection is not a successful Home settlement.
     init(workspace:StudioWorkspace) { self.workspace = workspace }
     var node: Node? { guard let course else { return nil }; return feedbackNode ?? state?.node(course) }
-    var ready: Bool { !busy && !loading && failure == nil && state != nil }
+    var ready: Bool { !returnSync.blocksActions && !busy && !loading && failure == nil && state != nil }
     var displayedHelp: Help? { help?.attempt == state?.attempt.id ? help : nil }
-    func load() {
+    func load() { load(readCurrent:{ try await self.workspace.listeningLoad() }) }
+    func load(readCurrent:@escaping @MainActor () async throws->ListeningCheckpoint?) {
         guard !busy, !loading else { return }
         paceIntent = UUID(); engagedSince = nil; deferredRecovery = nil; cancelOutput(); clearPresentation()
-        let token = UUID(); loadToken = token
+        let token = UUID(), originalPresentation=presentation; loadToken = token
         pending = nil; failure = nil; state = nil; course = nil; growth = nil; loading = true
         Task {
             do {
                 let c = try P42FormalCourse.load()
-                let existing = try await workspace.listeningLoad()
+                let existing = try await readCurrent()
                 let s: P42FormalState
                 if let existing {
                     let saved = try JSONDecoder().decode(P42FormalState.self, from:existing.payload)
@@ -71,12 +74,25 @@ final class P42ListeningModel: ObservableObject {
                 // Loading an existing store is read-only. Close the stale receipt in memory;
                 // the first deliberate action writes its interruption in the original session.
                 revision = existing?.revision ?? 0; course = c; state = recovered; loading = false
+                let crossedBoundary = !mounted || !visible || originalPresentation != presentation || returnSync.blocksActions
+                rejectedSave=false;returnSync=P42ReturnSync()
+                if crossedBoundary { flagReturnCheck();checkReturnIfNeeded() }
                 refreshGrowth()
             } catch {
                 guard loadToken == token else { return }
                 loading = false; failure = "暂时不能打开学习记录或这版课程。原数据保留，请重新读取，不必卸载。"
             }
         }
+    }
+    /// Only the read-only return validator calls this after schema, session and revision checks.
+    /// No persistence or playback on install; surviving interrupted audio is logged later.
+    func installRevalidatedSnapshot(_ validated:P42FormalState, revision newRevision:Int) {
+        cancelOutput();engagedSince=nil;clearPresentation();deferredRecovery=nil
+        var recovered=validated
+        if let fact=recovered.consumeInterruptedPlayback(reason:"restored") {
+            deferredRecovery=(fact,Date(),.current)
+        }
+        revision=newRevision;state=recovered;growth=nil;refreshGrowth()
     }
     func refreshGrowth() {
         guard let s = state else { return }
@@ -87,6 +103,10 @@ final class P42ListeningModel: ObservableObject {
         }
     }
     func submit(_ op: @escaping Mutation, after: @escaping () -> Void = {}) {
+        guard !returnSync.blocksActions else {return}
+        enqueue(op,after:after)
+    }
+    private func enqueue(_ op:@escaping Mutation,after:@escaping ()->Void = {}) {
         guard failure == nil, state != nil else { return }
         if let d = deferredRecovery {
             deferredRecovery = nil
@@ -143,10 +163,15 @@ final class P42ListeningModel: ObservableObject {
                 if !retrying && visible && presentation == tx.presentation { tx.after() } else { recoverInterrupted() }
                 if changed { refreshGrowth() }
                 drain()
+                if retrying { checkReturnIfNeeded() }
             } catch {
                 // Never publish the proposed next item/position or keep its English caption on failure.
                 queue.removeAll(); engagedSince = nil; cancelBeat(); paceIntent = UUID(); cancelOutput(); clearPresentation(); pending = tx
-                busy = false; failure = "这一步没有确认保存。重试同一步，或重新读取已保存的位置；不会重复计分。"
+                busy = false
+                if let storeError=error as? StoreError, storeError == .conflict {
+                    pending=nil; failure=nil; rejectedSave=true;noteReturnConflict();return
+                }
+                failure = "这一步没有确认保存。重试同一步，或重新读取已保存的位置；不会重复计分。"
             }
         }
     }
@@ -159,8 +184,13 @@ final class P42ListeningModel: ObservableObject {
         demoTask?.cancel(); demoTask = nil
     }
     func recoverInterrupted() {
-        guard let token = state?.attempt.active else { return }
-        markInterrupt(token:token.token,reason:"restored")
+        guard let old = state?.attempt.active else { return }
+        // A delayed/retried write can contain an audio request that never ran.
+        // Only this same-token housekeeping is allowed while the return gate is closed.
+        enqueue { s,f in
+            guard let record=s.attempt.active,record.token==old.token else {return}
+            f.append(Self.playFact(record,"audioInterrupted","restored"));s.attempt.active=nil
+        }
     }
     func cancelOutput() {
         clearReference(); cancelBeat(); lastPhysicalEnd = nil
@@ -194,7 +224,7 @@ final class P42ListeningModel: ObservableObject {
             return
         }
         if reason != "replaced" { holdPace() }
-        if ["home","leavingView","background","routeLost","systemInterruption","userStop","pause","modeMenu","modeChanged","newRound"].contains(reason), engagedSince != nil {
+        if ["home","leavingView","background","routeLost","outputChanged","systemInterruption","userStop","pause","modeMenu","modeChanged","newRound"].contains(reason), engagedSince != nil {
             submit { s,f in
                 guard let t = s.feedback?.taskID ?? self.node?.id else { return }
                 f.append(.init(attemptID:s.feedback?.completedAttempt ?? s.attempt.id,taskID:t,kind:"practicePaused",detail:reason))
@@ -226,7 +256,7 @@ final class P42ListeningModel: ObservableObject {
         play(t.audioID,task:t.id,entry:"prompt",slow:slow,trigger:system ? "systemCorrection" : "user")
     }
     func play(_ clipID:String,task taskID:String,entry:String,slow:Bool=false,trigger:String="user",repeatClip:Bool=false,then:(()->Void)?=nil) {
-        guard visible, let c = course, let clip = c.clip(clipID), let initial = state, failure == nil else { return }
+        guard !returnSync.blocksActions, visible, let c = course, let clip = c.clip(clipID), let initial = state, failure == nil else { return }
         if hasPausedLine, ["card","intensive","explore","guide","demo"].contains(entry) {
             playReference(clip,in:c,taskID:taskID,entry:entry,slow:slow,trigger:trigger,repeatClip:repeatClip,then:then);return
         }

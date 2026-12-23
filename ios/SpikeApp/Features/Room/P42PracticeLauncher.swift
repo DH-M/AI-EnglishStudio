@@ -5,8 +5,17 @@ enum P42EntryResult: Equatable {
     case ready, confirmReplace(String), unavailable(String)
 }
 @MainActor extension P42ListeningModel {
-    func applyEntry(_ entry:P42PracticeEntry, replace:Bool=false) async -> P42EntryResult {
-        guard visible, ready, let c=course, let current=state else { return .unavailable("暂时无法读取已保存的位置。") }
+    func applyEntry(_ entry:P42PracticeEntry, replace:Bool=false, stillRequested:@escaping ()->Bool = {true}) async -> P42EntryResult {
+        return await applyEntry(entry, replace:replace, stillRequested:stillRequested, queryKnown:{ ids in
+            try await self.workspace.listeningPracticedTaskIDs(validTaskIDs:ids)
+        })
+    }
+
+    /// Only the read dependency is injectable. Both the landing menu and in-lesson
+    /// picker execute this identical authorization-to-mutate check after suspension.
+    func applyEntry(_ entry:P42PracticeEntry, replace:Bool, stillRequested:@escaping ()->Bool = {true},
+                    queryKnown:(Set<String>) async throws -> Set<String>) async -> P42EntryResult {
+        guard !Task.isCancelled, stillRequested(), mounted, visible, ready, let c=course, let current=state else { return .unavailable("暂时无法读取已保存的位置。") }
         let group:String, supplied:[String]
         switch entry {
         case .resume: return .ready
@@ -16,7 +25,11 @@ enum P42EntryResult: Equatable {
         case .random: group="random"; supplied=[]
         case .review(let ids): group="review"; supplied=ids
         }
-        let rev=revision, lease=presentation
+        let rev=revision, lease=presentation, intent=paceIntent
+        func mayCommit() -> Bool {
+            !Task.isCancelled && stillRequested() && mounted && visible && ready && presentation==lease && revision==rev && paceIntent==intent &&
+                state?.session==current.session && state?.attempt.id==current.attempt.id
+        }
         var target:P42FormalState?
         if current.group == group { target=current }
         else if let raw=current.bookmarks?[group] {
@@ -36,16 +49,16 @@ enum P42EntryResult: Equatable {
         let restart = !inFlight || differentReview
         if group=="random" && restart {
             do {
-                let known=try await workspace.listeningPracticedTaskIDs(validTaskIDs:Set(c.allNodes.map(\.id)))
-                guard rev==revision, presentation==lease, visible else { return .unavailable("练习位置已变化，请重新进入。") }
+                let known=try await queryKnown(Set(c.allNodes.map(\.id)))
+                guard mayCommit() else { return .unavailable("练习位置已变化，请重新进入。") }
                 var rng=SystemRandomNumberGenerator()
                 ids=current.challenge(known:c.availableChallengeIDs(known),course:c,using:&rng)
                 if ids.isEmpty { return .unavailable("先亲自完成一条听力练习，再来试试随机挑战。") }
             } catch { return .unavailable("暂时无法核对已练任务。原有记录保留。") }
         }
-        guard visible, presentation==lease, revision==rev else { return .unavailable("练习位置已变化，请重新进入。") }
+        guard mayCommit() else { return .unavailable("练习位置已变化，请重新进入。") }
         if group=="review" && restart && ids.isEmpty { return .unavailable("还没有待练任务。可以先练听单词或听句子。") }
-        changeDeck(group,ids:ids,restart:restart)
+        changeDeck(group,ids:ids,restart:restart,stillRequested:stillRequested)
         while busy && failure==nil && visible && presentation==lease && !Task.isCancelled {
             try? await Task.sleep(nanoseconds:10_000_000)
         }
@@ -58,6 +71,8 @@ enum P42EntryResult: Equatable {
         while (busy || !queue.isEmpty) && failure==nil && !Task.isCancelled {
             try? await Task.sleep(nanoseconds:10_000_000)
         }
-        return failure==nil && !Task.isCancelled
+        // A read-only validation error alone has nothing to discard. An actual rejected
+        // write must never be reported as safely settled just because its CAS batch is nil.
+        return pending==nil && !rejectedSave && (failure==nil || state==nil) && !Task.isCancelled
     }
 }

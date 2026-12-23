@@ -2,6 +2,17 @@ import SwiftUI
 import AVFoundation
 import StudioDomain
 
+private struct P42PracticeHomeRequestKey:EnvironmentKey {
+    static let defaultValue:()->Void = {}
+}
+extension EnvironmentValues {
+    /// Nested learning panels use the owner's silence → durable settlement → home path.
+    var p42RequestPracticeHome:()->Void {
+        get {self[P42PracticeHomeRequestKey.self]}
+        set {self[P42PracticeHomeRequestKey.self]=newValue}
+    }
+}
+
 @MainActor
 struct P42ListeningView: View {
     @Environment(\.scenePhase) private var phase
@@ -14,6 +25,7 @@ struct P42ListeningView: View {
     @State private var abandon=false
     @State private var homeTicket:UUID?
     @State private var applyingEntry=false
+    @State private var didAttemptEntry=false
     @StateObject private var model: P42ListeningModel
     @State private var panel: Panel?
     @State private var skipConfirm = false
@@ -32,6 +44,8 @@ struct P42ListeningView: View {
                         Text(failure)
                         if model.pending != nil { button("重试保存","p42f.retrySave") { model.retry() } }
                         button("重新读取","p42f.reload") { model.load() }
+                    } else if model.returnSync.showsSurface {
+                        P42ReturnSurface(model:model)
                     } else if model.state != nil && !entryReady {
                         entryStatus
                     } else if let c = model.course, let s = model.state {
@@ -58,23 +72,27 @@ struct P42ListeningView: View {
             .navigationTitle("听力互动").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.topBarTrailing) { homeButton } }
             .task { if model.state == nil && !model.loading && model.failure == nil { model.load() } }
-            .task(id:model.state != nil) {
-                if model.state != nil && !entryReady { await startEntry(false) }
+            .task(id:model.state != nil && !model.returnSync.showsSurface) {
+                if model.state != nil && !model.returnSync.showsSurface && !entryReady && !didAttemptEntry { await startEntry(false) }
             }
-            .onAppear { model.mounted = true; model.visible = phase == .active }
-            .onDisappear { homeTicket=nil; leaving=false; model.leavePresentation("leavingView") }
+            .onChange(of:model.returnSync.phase) { prior,now in
+                if now == .recap || now == .changed { entryReady=true }
+                if prior != .idle, now == .idle, didAttemptEntry, !entryReady, model.state != nil, entryResult==nil {
+                    entryResult = .unavailable("原来的练习选择已暂停。可以主动重试，或回首页另选。")
+                }
+            }
+            .onChange(of:model.failure) { _,error in if error==nil { model.checkReturnIfNeeded() } }
+            .onAppear { model.mounted = true; model.visible = phase == .active; if model.visible { model.checkReturnIfNeeded() } }
+            .onDisappear { homeTicket=nil; leaving=false; model.leavePresentation("leavingView"); model.flagReturnCheck() }
             .onChange(of:phase) { _,p in if p != .active {
-                    if leaving { model.mounted=true }; homeTicket=nil; leaving=false; model.leavePresentation("background")
-                } else { model.visible=model.mounted } }
+                    if leaving { model.mounted=true }; homeTicket=nil; leaving=false; model.leavePresentation("background"); model.flagReturnCheck()
+                } else { model.visible=model.mounted; if model.visible { model.checkReturnIfNeeded() } } }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
                 guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                       AVAudioSession.InterruptionType(rawValue:raw) == .began else { return }
                 model.systemStop("systemInterruption")
             }
-            .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)) { n in
-                if let raw = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                   AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable { model.systemStop("routeLost") }
-            }
+            .onP42OutputChange { model.systemStop("outputChanged") }
             .sheet(item:$panel,onDismiss:{
                 // Help tap dismisses the menu before showing an inline hint. Stop only sheet-owned audio.
                 if ["card","intensive"].contains(model.playingEntry ?? "") || model.looping || model.hasPausedLine || model.hasReferenceOutput { model.stop("sheetClosed") }
@@ -95,7 +113,7 @@ struct P42ListeningView: View {
                     }.presentationDetents([.medium,.large])
                 }
             }
-            .alert("这一步尚未保存",isPresented:$abandon) {
+            .alert("这一步还不能确认",isPresented:$abandon) {
                 Button("留在这里重试",role:.cancel) {}
                 Button("按已保存位置回首页") { model.leavePresentation("home");goHome() }
             } message:{Text("离开只保留上一次保存成功的进度，不会把失败的操作算作完成。")}
@@ -103,6 +121,7 @@ struct P42ListeningView: View {
                 Button("跳过") { if let t = model.node { model.finish(t,skip:true) } }
                 Button("留在这里",role:.cancel) {}
             } message:{ Text("保留已做的事情，不计作完成，也不移动物品。") }
+            .environment(\.p42RequestPracticeHome,requestHome)
     }
     @ViewBuilder private var entryStatus:some View {
         switch entryResult {
@@ -117,13 +136,16 @@ struct P42ListeningView: View {
     }
     private func startEntry(_ replace:Bool) async {
         guard !applyingEntry else { return }
-        applyingEntry=true; defer { applyingEntry=false }
+        didAttemptEntry=true; applyingEntry=true; defer { applyingEntry=false }
+        let lease=model.presentation
         let result=await model.applyEntry(entry,replace:replace)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, model.visible, model.mounted, model.presentation==lease else { return }
         entryResult=result; entryReady=result == .ready
     }
     private var homeButton:some View {
-        Button("首页") {
+        Button("首页",action:requestHome).frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.home")
+    }
+    private func requestHome() {
             guard !leaving else { return }
             let ticket=UUID();homeTicket=ticket;leaving=true
             // Invalidate synchronously, not when a later SwiftUI disappearance is delivered.
@@ -135,7 +157,6 @@ struct P42ListeningView: View {
                 else { panel=nil; model.mounted=true; model.visible=phase == .active; abandon=true }
                 leaving=false
             }
-        }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.home")
     }
     private var title: some View {
         HStack(spacing:10) {

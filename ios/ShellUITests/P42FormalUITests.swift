@@ -298,6 +298,24 @@ final class P42FormalUITests: XCTestCase {
         XCTAssertFalse(e(app,"p42f.caption").exists)
     }
 
+    @MainActor func testLookupAndGuideOfferHomeAndStillKeepOriginalQuestion() {
+        let app=fixture()
+        open(app);state(app,"S04a")
+        reveal(app,"english","Find the book")
+        tap(app,"p42r3.lookup.book")
+        awaitView(app,"p42h.caption.home");tap(app,"p42r3.caption.close")
+        state(app,"S04a");awaitView(app,"p42f.caption")
+        tap(app,"p42r3.lookup.book");tap(app,"p42h.caption.home")
+        awaitView(app,"p42h.modes");tap(app,"p42h.resume")
+        state(app,"S04a");XCTAssertNotEqual(e(app,"p42f.play").value as? String,"正在播放")
+        for item in ["S04a","S04b","S04c"] {state(app,item);skip(app)}
+        state(app,"S05");tap(app,"p42f.guide.watch")
+        XCTAssertTrue(app.buttons["返回原题"].waitForExistence(timeout:5))
+        tap(app,"p42h.guide.home");awaitView(app,"p42h.modes");tap(app,"p42h.resume")
+        state(app,"S05");XCTAssertFalse(e(app,"p42f.feedback").exists)
+        XCTAssertEqual(e(app,"p42f.play").value as? String,"待播放")
+    }
+
     @MainActor private func blueCoverFraction(_ screenshot: XCUIScreenshot, in rect: CGRect,
                                    screen: CGRect) throws -> Double {
         let cg = try XCTUnwrap(screenshot.image.cgImage)
@@ -456,5 +474,25 @@ final class P42FormalUITests: XCTestCase {
         xp(app,"round",0); xp(app,"day",0); xp(app,"total",0)
         XCTAssertTrue(app.staticTexts["本轮扩展练习 16 次，不重复计奖。"].exists)
         if initiallyHidden { tap(app,"p42f.growthToggle") }
+    }
+
+    @MainActor func testSummaryExploreLinkedPracticeBackTwiceThenRepeatOriginalGroup() {
+        let app=fixture();open(app)
+        for (step,object) in [("S04a","book"),("S04b","cup"),("S04c","desk")] {
+            state(app,step);hear(app);tap(app,"p42f.object."+object)
+        }
+        state(app,"S05");hear(app);tap(app,"p42f.object.book");tap(app,"p42f.object.desk")
+        awaitView(app,"p42f.summary");tap(app,"p42f.summary.explore")
+        tap(app,"p42f.object.cup");tap(app,"p42f.explore.practice.W-cup")
+        state(app,"W-cup");hear(app);tap(app,"p42f.object.cup")
+        awaitView(app,"p42f.summary")
+        app.navigationBars.buttons.element(boundBy:0).tap()
+        awaitView(app,"p42f.object.cup")
+        app.navigationBars.buttons.element(boundBy:0).tap()
+        awaitView(app,"p42r3.originSummary");XCTAssertTrue(e(app,"p42r3.originSummary").label.contains("听句"))
+        tap(app,"p42r3.repeatOrigin")
+        state(app,"S04a");XCTAssertFalse(e(app,"p42f.retrySave").exists)
+        XCTAssertTrue(["待播放","已停止"].contains(e(app,"p42f.play").value as? String ?? ""))
+        XCTAssertFalse(e(app,"p42f.caption").exists)
     }
 }

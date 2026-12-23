@@ -209,9 +209,6 @@ struct P42ListeningPreferences:View {
         }
         .onDisappear{voice.stop()}.onChange(of:phase){_,p in if p != .active {voice.stop()}}
         .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)){_ in voice.stop()}
-        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification)){ n in
-            if let raw=n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-               AVAudioSession.RouteChangeReason(rawValue:raw) == .oldDeviceUnavailable {voice.stop()}
-        }
+        .onP42OutputChange { voice.stop() }
     }
 }

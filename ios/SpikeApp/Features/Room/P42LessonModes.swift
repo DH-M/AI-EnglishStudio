@@ -2,11 +2,13 @@ import SwiftUI
 import StudioDomain
 
 @MainActor extension P42ListeningModel {
-    func changeDeck(_ destination:String, ids:[String] = [], restart:Bool = false) {
-        guard ready, let c = course, let old = state else { return }
+    func changeDeck(_ destination:String, ids:[String] = [], restart:Bool = false, stillRequested:@escaping ()->Bool = {true}) {
+        guard stillRequested(), mounted, visible, ready, let c = course, let old = state else { return }
+        let lease = presentation
         stop("modeChanged")
         submit({ s, facts in
-            guard s.session == old.session, s.attempt.id == old.attempt.id else { return }
+            guard stillRequested(), self.mounted, self.visible, self.presentation == lease,
+                  s.session == old.session, s.attempt.id == old.attempt.id else { return }
             if s.switchMode(destination,course:c,ids:ids,restart:restart), let item=s.node(c) {
                 if let context=s.attempt.previewContext { facts.append(.init(attemptID:s.attempt.id,taskID:item.id,kind:"practiceEntry",detail:context)) }
                 if let changed=s.layoutPresetNotice, old.bookmarks?[destination] == nil || restart {
@@ -30,6 +32,9 @@ import StudioDomain
 @MainActor struct P42LessonModes: View {
     let course:P42FormalCourse
     @ObservedObject var model:P42ListeningModel
+    @Environment(\.p42RequestPracticeHome) private var requestHome
+    @State private var randomRequest:UUID?
+    @State private var randomTask:Task<Void,Never>?
     @State private var expanded = false
     @State private var review = false
     @State private var error:String?
@@ -39,7 +44,8 @@ import StudioDomain
                 Text("本题使用新的练习起点，移动之前请先看一眼房间。").font(.footnote).accessibilityIdentifier("p42f.presetNotice")
             }
             Button {
-                if !expanded { model.stop("modeMenu") }
+                invalidateRandom()
+                if !expanded { model.stop(model.hasPausedLine ? "helpOpened" : "modeMenu") }
                 expanded.toggle()
             } label:{ Label("本轮练习工具",systemImage:"ear").frame(minHeight:44) }
                 .accessibilityIdentifier("p42f.modes")
@@ -48,40 +54,54 @@ import StudioDomain
             } else if expanded {
                 Button("听单词，点物品") { choose("words") }.accessibilityIdentifier("p42f.mode.words")
                 Button("听句子，做动作") { choose("core") }.accessibilityIdentifier("p42f.mode.core")
-                Button("随机挑战") {
-                    guard let state = model.state else { return }
-                    if state.bookmarks?["random"] != nil || (state.group == "random" && model.node != nil) { choose("random"); return }
-                    let revision = model.revision
-                    Task {
-                        do {
-                            let known = try await model.workspace.listeningPracticedTaskIDs(validTaskIDs:Set(course.allNodes.map(\.id)))
-                            guard model.ready, model.revision == revision else { return }
-                            var rng = SystemRandomNumberGenerator()
-                            let installed = course.availableChallengeIDs(known)
-                            let ids = state.challenge(known:installed,course:course,using:&rng)
-                            guard !ids.isEmpty else { error = "先亲自完成一条听力练习，再来试试随机挑战。"; return }
-                            choose("random",ids)
-                        } catch { self.error = "暂时无法核对已练过的内容。原练习仍然保留。" }
-                    }
-                }.accessibilityIdentifier("p42f.mode.random")
+                Button("随机挑战") { beginRandom() }.accessibilityIdentifier("p42f.mode.random")
                 Button("再练一练") {
-                    model.stop("openReview"); review = true
+                    invalidateRandom();model.stop(model.hasPausedLine ? "helpOpened" : "openReview"); review = true
                 }.accessibilityIdentifier("p42f.mode.review")
                 if let t = model.node { Button("把这题留到下次") { model.reviewMark(t.id) } }
                 if let error { Text(error).font(.footnote) }
             }
         }.buttonStyle(.bordered)
+        .onDisappear {invalidateRandom()}
         .sheet(isPresented:$review) {
             NavigationStack {
                 ScrollView { P42ReviewActions(course:course,model:model,close:{review=false;expanded=false}).padding() }
                     .navigationTitle("再练一练").toolbar {
-                        ToolbarItem(placement:.confirmationAction) { Button("关闭") { review=false } }
+                        ToolbarItem(placement:.topBarLeading) {
+                            Button("首页") {invalidateRandom();review=false;requestHome()}
+                                .frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.review.home")
+                        }
+                        ToolbarItem(placement:.confirmationAction) { Button("关闭") { review=false }.accessibilityIdentifier("p42h.review.close") }
                     }
             }
         }
     }
+    private func invalidateRandom() {
+        randomRequest=nil;randomTask?.cancel();randomTask=nil
+    }
+    private func beginRandom() {
+        invalidateRandom()
+        guard let s=model.state,model.mounted,model.visible,model.ready else{return}
+        let id=UUID(), lease=model.presentation, rev=model.revision
+        let session=s.session, attempt=s.attempt.id
+        randomRequest=id;error=nil
+        randomTask=Task { @MainActor in
+            guard !Task.isCancelled,randomRequest==id,expanded,!review,model.mounted,model.visible,
+                  model.presentation==lease,model.revision==rev,model.state?.session==session,
+                  model.state?.attempt.id==attempt else{return}
+            let answer=await model.applyEntry(.random,stillRequested:{ randomRequest==id && expanded && !review })
+            guard !Task.isCancelled,randomRequest==id,model.visible,model.mounted,model.presentation==lease else{return}
+            randomTask=nil;randomRequest=nil
+            switch answer {
+            case .ready: expanded=false
+            case .unavailable(let message),.confirmReplace(let message):
+                guard model.revision==rev,model.state?.session==session,model.state?.attempt.id==attempt else{return}
+                error=message
+            }
+        }
+    }
     private func choose(_ group:String,_ ids:[String] = []) {
-        model.changeDeck(group,ids:ids); expanded=false; error=nil
+        invalidateRandom();model.changeDeck(group,ids:ids); expanded=false; error=nil
     }
 }
 

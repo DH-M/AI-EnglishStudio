@@ -26,6 +26,7 @@ import SwiftUI
     }
     static func guideClipIDs(for node:P42FormalCourse.Node)->[String] { ["word-book","lift-book","on-desk",node.audioID] }
     @MainActor private struct Guide:View {
+        @Environment(\.p42RequestPracticeHome) private var requestHome
         let course:P42FormalCourse
         @ObservedObject var model:P42ListeningModel
         let node:P42FormalCourse.Node,initial:P42FormalState
@@ -77,6 +78,7 @@ import SwiftUI
                         } else { Button("回原位，亲自试试") { model.stop("guideClosed"); close() }.frame(minHeight:44) }
                     }.padding()
                 }.navigationTitle("先看一遍").toolbar {
+                    ToolbarItem(placement:.cancellationAction) { Button("首页") { close(); requestHome() }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.guide.home") }
                     ToolbarItem(placement:.confirmationAction) { Button("返回原题") { model.stop("guideClosed"); close() } }
                 }
             }.onAppear { model.reportPresented("demo",applies:true) }
@@ -86,6 +88,7 @@ import SwiftUI
 }
 
 @MainActor struct P42CaptionLinks: View {
+    @Environment(\.p42RequestPracticeHome) private var requestHome
     let course:P42FormalCourse
     @ObservedObject var model:P42ListeningModel
     let node:P42FormalCourse.Node
@@ -96,12 +99,13 @@ import SwiftUI
             Button("查词 · "+card.word) {
                 model.stop("captionLookup")
                 model.disclose("card",applies:course.cardApplies(card.objectID,to:node)) { selected=card }
-            }.frame(minHeight:44)
+            }.frame(minHeight:44).accessibilityIdentifier("p42r3.lookup."+card.objectID)
         }.sheet(item:$selected,onDismiss:{ model.stop("captionCardClosed") }) { card in
             NavigationStack {
                 ScrollView { P42CardDetail(course:course,card:card,model:model,taskID:node.id).padding() }
                     .navigationTitle(card.word).toolbar {
-                        ToolbarItem(placement:.confirmationAction) { Button("关闭") { selected=nil } }
+                        ToolbarItem(placement:.cancellationAction) { Button("首页") { selected=nil; requestHome() }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.caption.home") }
+                        ToolbarItem(placement:.confirmationAction) { Button("关闭") { selected=nil }.accessibilityIdentifier("p42r3.caption.close") }
                     }
             }.onAppear { model.reportPresented("card",applies:course.cardApplies(card.objectID,to:node)) }
         }

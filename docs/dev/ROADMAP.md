@@ -78,3 +78,5 @@ Conditional: natural variants, fading prompts, next to only if validated; disclo
 - C：正式六词全部 Kristin，保留原 Sam 语料元数据及旧版本回执的可解释性，短语/反馈 Sam；音频时长与听感分列。
 - D：保留连续反馈后 0.8 秒、暂停/后台/弹层、无重复结算，原题布局与关联练习、待练、原数据安全。
 - F：H01–H12 加既有 V2/07G 门禁，独立工程和教学复审；免费额度确证后同一 SHA 原生测试及未签名 IPA，用户真机验收。参见 [07H 验收](P4.2-07H-ACCEPTANCE.md)。
+
+**07H 收尾（2026-12-23）：** 源码候选 `5ac84539d5883c14d8fee87821d35f5260cf7bca` 已推送，Windows 70/70、课程 29/29、109/109 Git 资产、历史 V2 24/24 及三组 SQLite 合成回归通过；69 在用音频 276 次速度实测。P4.2 全量原生 113/52 和 19 张真实截图、同 SHA Release iPhoneOS/未签名 IPA、iPhone 12 真机、人工听感仍待。原 Windows 听说整合版和 R2 不改。1 月 2 日复查免费额度；P4.3/P5 等另行授权。详见 [07H 实施结果](P4.2-07H-RESULTS.md)。

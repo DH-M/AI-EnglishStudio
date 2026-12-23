@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {build,defaultPath}=require('./build.cjs'),{openEdge}=require('./edge-session.cjs');
 const out=path.dirname(defaultPath), profiles=path.join(out,'.qa');
-const course=JSON.parse(fs.readFileSync(path.join(__dirname,'../../ios/Resources/Courses/p42-formal/course.json')));
+const course=JSON.parse(fs.readFileSync(path.join(__dirname,'../../ios/Resources/Courses/p42-formal/course-v2.json')));
 const key='englishStudio.p42.offlinePreview.v2.'+course.courseID,K=JSON.stringify(key), S='JSON.parse(localStorage.getItem('+K+'))';
 const cmd=x=>'[data-cmd="'+x+'"]',obj=x=>'[data-object="'+x+'"]',zone=x=>'[data-zone="'+x+'"]',n=x=>JSON.stringify(x);
 async function open(t,mobile=false,source=defaultPath){

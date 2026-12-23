@@ -8,7 +8,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 function build(dest=defaultPath){
  // Delivery is always version-named; never use this command to overwrite the separate first lesson.
  if(path.basename(path.resolve(dest))!==filename)throw Error('Choose a directory using this exact versioned output filename: '+filename);
- const cfg=JSON.parse(fs.readFileSync(path.join(courses,'p42-formal/course.json'),'utf8'));
+ const cfg=JSON.parse(fs.readFileSync(path.join(courses,'p42-formal/course-v2.json'),'utf8'));
  const media={}; for(const item of cfg.audio){
   const abs=path.resolve(courses,item.path), rel=path.relative(courses,abs);if(!rel||rel.startsWith('..')||path.isAbsolute(rel))throw Error('Illegal course path: '+item.id);
   const bytes=fs.readFileSync(abs), sha=crypto.createHash('sha256').update(bytes).digest('hex');

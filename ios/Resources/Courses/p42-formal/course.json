@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "courseID": "my-room-listening",
-  "version": 2,
+  "version": 3,
   "sceneID": "my-room",
   "locale": "en-US",
   "objects": [
@@ -1434,7 +1434,9 @@
       "path": "p420-listening/word-cup-kristin-r2-v1.m4a",
       "source": "kristin-selected",
       "uses": [
-        "isolatedWord"
+        "isolatedWord",
+        "singleWordPrompt",
+        "prompt"
       ],
       "technicalCheck": "exact prior bundle bytes",
       "author": "AI English Studio",
@@ -1453,7 +1455,9 @@
       "path": "p420-listening/word-book-kristin-r2-v1.m4a",
       "source": "kristin-selected",
       "uses": [
-        "isolatedWord"
+        "isolatedWord",
+        "singleWordPrompt",
+        "prompt"
       ],
       "technicalCheck": "exact prior bundle bytes",
       "author": "AI English Studio",
@@ -1472,7 +1476,9 @@
       "path": "p420-listening/word-desk-kristin-r2-v1.m4a",
       "source": "kristin-selected",
       "uses": [
-        "isolatedWord"
+        "isolatedWord",
+        "singleWordPrompt",
+        "prompt"
       ],
       "technicalCheck": "exact prior bundle bytes",
       "author": "AI English Studio",
@@ -2030,7 +2036,9 @@
       "path": "p42-formal/audio/word-window.m4a",
       "source": "kristin-new",
       "uses": [
-        "isolatedWord"
+        "isolatedWord",
+        "singleWordPrompt",
+        "prompt"
       ],
       "durationMs": 969,
       "decodedPeakDBFS": -11.2,
@@ -2051,7 +2059,9 @@
       "path": "p42-formal/audio/word-picture.m4a",
       "source": "kristin-new",
       "uses": [
-        "isolatedWord"
+        "isolatedWord",
+        "singleWordPrompt",
+        "prompt"
       ],
       "durationMs": 865,
       "decodedPeakDBFS": -6.91,
@@ -2072,8 +2082,7 @@
       "path": "p42-formal/audio/sam-word-book.m4a",
       "source": "sam-new",
       "uses": [
-        "prompt",
-        "singleWordPrompt"
+        "historicalReceipt"
       ],
       "durationMs": 505,
       "decodedPeakDBFS": -4.06,
@@ -2094,8 +2103,7 @@
       "path": "p42-formal/audio/sam-word-desk.m4a",
       "source": "sam-new",
       "uses": [
-        "prompt",
-        "singleWordPrompt"
+        "historicalReceipt"
       ],
       "durationMs": 714,
       "decodedPeakDBFS": -4.02,
@@ -2116,8 +2124,7 @@
       "path": "p42-formal/audio/sam-word-chair.m4a",
       "source": "sam-new",
       "uses": [
-        "prompt",
-        "singleWordPrompt"
+        "historicalReceipt"
       ],
       "durationMs": 784,
       "decodedPeakDBFS": -3.97,
@@ -2138,8 +2145,7 @@
       "path": "p42-formal/audio/sam-word-window.m4a",
       "source": "sam-new",
       "uses": [
-        "prompt",
-        "singleWordPrompt"
+        "historicalReceipt"
       ],
       "durationMs": 784,
       "decodedPeakDBFS": -4.0,
@@ -2160,8 +2166,7 @@
       "path": "p42-formal/audio/sam-word-picture.m4a",
       "source": "sam-new",
       "uses": [
-        "prompt",
-        "singleWordPrompt"
+        "historicalReceipt"
       ],
       "durationMs": 737,
       "decodedPeakDBFS": -4.04,
@@ -2371,7 +2376,9 @@
       "path": "p42-formal/audio/word-chair.m4a",
       "source": "kristin-new",
       "uses": [
-        "isolatedWord"
+        "isolatedWord",
+        "singleWordPrompt",
+        "prompt"
       ],
       "durationMs": 946,
       "decodedPeakDBFS": -9.08,
@@ -2392,8 +2399,7 @@
       "path": "p42-formal/audio/sam-word-cup.m4a",
       "source": "sam-new",
       "uses": [
-        "prompt",
-        "singleWordPrompt"
+        "historicalReceipt"
       ],
       "durationMs": 470,
       "decodedPeakDBFS": -4.0,
@@ -2436,7 +2442,7 @@
       "action": "find",
       "target": "cup",
       "instruction": "Cup.",
-      "audioID": "sam-word-cup",
+      "audioID": "word-cup",
       "chunkIDs": [
         "a-cup",
         "cup-water"
@@ -2459,7 +2465,7 @@
       "action": "find",
       "target": "book",
       "instruction": "Book.",
-      "audioID": "sam-word-book",
+      "audioID": "word-book",
       "chunkIDs": [
         "a-book",
         "blue-book"
@@ -2482,7 +2488,7 @@
       "action": "find",
       "target": "desk",
       "instruction": "Desk.",
-      "audioID": "sam-word-desk",
+      "audioID": "word-desk",
       "chunkIDs": [
         "a-desk",
         "on-desk",
@@ -2506,7 +2512,7 @@
       "action": "find",
       "target": "chair",
       "instruction": "Chair.",
-      "audioID": "sam-word-chair",
+      "audioID": "word-chair",
       "chunkIDs": [
         "the-chair",
         "on-chair"
@@ -2529,7 +2535,7 @@
       "action": "find",
       "target": "window",
       "instruction": "Window.",
-      "audioID": "sam-word-window",
+      "audioID": "word-window",
       "chunkIDs": [
         "the-window",
         "by-window"
@@ -2552,7 +2558,7 @@
       "action": "find",
       "target": "picture",
       "instruction": "Picture.",
-      "audioID": "sam-word-picture",
+      "audioID": "word-picture",
       "chunkIDs": [
         "the-picture",
         "on-wall"

@@ -13,7 +13,7 @@ node --test prototypes/p42-integration/model.test.cjs prototypes/p42-integration
 
 ### 内容与保护边界
 
-- 直接读取正式课程 `ios/Resources/Courses/p42-formal/course.json` 和清单指向的 AAC 资源，逐一核验 SHA-256，将同一份内容、媒体和原创房间矢量图内联；页面不请求网络。
+- 直接读取历史 V2 冻结课程 `ios/Resources/Courses/p42-formal/course-v2.json` 和清单指向的 AAC 资源，逐一核验 SHA-256，将同一份内容、媒体和原创房间矢量图内联；页面不请求网络。
 - 4 项核心、16 项可选扩展，覆盖 6 个物品、3 种动作、2 类位置关系（3 个落区），19 个固定词块。不同阶段分段开放；迁移阶段使用另一组物品摆位。词块是独立示范，不声称来自原句切片。
 - `localStorage` 的专用、版本化键只保存此网页的模拟会话、模拟奖励与偏好。刷新后可继续；浏览器之间不共享。清除浏览器资料、移动文件或更换浏览器可能令模拟记录不可见，不影响 iPhone 的正式记录。损坏、未知版本、冲突、超额均不静默清空或结算。
 - 已确认显式支架后亲手完成可得模拟练习 XP，不被判断为独立听辨；只阅读、自动示范和跳过不会得分。扩展练习不增加核心 XP。重练保留模拟完成量及当天去重。原生持久化、迁移及专业发音审核必须单独验证。
@@ -23,3 +23,5 @@ node --test prototypes/p42-integration/model.test.cjs prototypes/p42-integration
 - six Sam word-only prompts and six Kristin cards, card-linked isolated rounds, optional guided temporary actions, legal random challenge from practiced tasks and actual room positions, cross-day browser queue, local translations and factual summary. Independent play and the 4+16 original tasks retain their own totals.
 - The v2 HTML uses a separate v2 localStorage namespace. Do not overwrite the v1 HTML; its simulation records remain with that version. No browser facts import into iOS.
 - Browser media timing is separately reproducible with `node scripts/p42_audio_timing.cjs` (mute playback for measurement, not an auditory review). See the content record for source/rights and timing method.
+
+07H 后本目录仍是已验收 Windows V2 历史回归，故读取逐字节冻结的 course-v2.json；不作为当前 iOS Kristin 独立单词规则或新版 Windows 听说整合版的实现。本地测试仅生成仓库 ignored artifacts，不修改已认可的 Windows 成品。

@@ -1,5 +1,6 @@
 """Independent negative controls for authoring and packaging. No personal data or network."""
 import base64, copy, hashlib, json, sys, unittest
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import p42_course as v
@@ -21,7 +22,7 @@ class FormalCourseTests(unittest.TestCase):
         prior=v.parse((ROOT/'config/p420-r2-kristin-provenance.json').read_bytes())
         for w in prior['clips']:
             row=next(x for x in self.doc['audio'] if x['path']==w['approvedPath'])
-            self.assertEqual((row['sha256'],row['uses'],row['voice']),(w['approvedSha256'],['isolatedWord'],'Kristin'))
+            self.assertEqual((row['sha256'],row['uses'],row['voice']),(w['approvedSha256'],['isolatedWord','singleWordPrompt','prompt'],'Kristin'))
     def test_rejects_duplicate_task_and_casefold_variant(self):
         self.reject('duplicate task',lambda d:d['tasks'].append(dict(d['tasks'][0],id='s04A')))
     def test_rejects_broken_object_reference(self):
@@ -79,7 +80,7 @@ class FormalCourseTests(unittest.TestCase):
         a={x['id']:x for x in self.doc['audio']}; c={x['id']:x for x in self.doc['chunks']}
         self.assertTrue(all(c[id]['kind']=='independentExample' for id in t['chunkIDs']))
         self.assertEqual(len({a[t['audioID']]['sha256'],*(a[c[k]['audioID']]['sha256'] for k in t['chunkIDs'])}),3)
-    def test_word_inventory_feedback_and_dual_voices(self):
+    def test_07h_six_single_words_share_kristin_and_feedback_is_sam(self):
         by_id={x['id']:x for x in self.doc['audio']}
         cards={x['objectID']:x for x in self.doc['cards']}
         words=self.doc['wordTasks']
@@ -88,11 +89,12 @@ class FormalCourseTests(unittest.TestCase):
         for w in words:
             target=w['target']
             self.assertEqual(by_id[w['audioID']]['text'],target.capitalize()+'.')
-            self.assertEqual(by_id[w['audioID']]['voice'],'Sam')
+            self.assertEqual((w['audioID'],by_id[w['audioID']]['voice']),('word-'+target,'Kristin'))
+            self.assertEqual(by_id[w['correctFeedbackAudioID']]['voice'],'Sam')
             self.assertEqual(by_id[cards[target]['wordAudioID']]['voice'],'Kristin')
             self.assertEqual(by_id[w['correctFeedbackAudioID']]['text'],"That’s a "+target+".")
-    def test_rejects_replacing_isolated_prompt_with_card_or_phrase(self):
-        for aid in ['word-cup','find-cup','sam-word-book']:
+    def test_07h_rejects_former_sam_prompt_wrong_word_or_phrase(self):
+        for aid in ['sam-word-cup','find-cup','word-book']:
             with self.subTest(aid=aid):
                 self.setUp()
                 self.reject('singleWordPrompt',lambda d:d['wordTasks'][0].update(audioID=aid))
@@ -130,6 +132,42 @@ class FormalCourseTests(unittest.TestCase):
         keys=['id', 'group', 'instruction', 'action', 'target', 'relation', 'destination']
         self.assertEqual(digest([[x.get(k) for k in keys] for x in self.doc['tasks']]),
                          'e9ace8ba19a5dca471608de137ad890872b394136cedabbc107a25832fdbc049')
+    def test_07h_derivation_is_exact_and_rejects_an_unreviewed_source(self):
+        from p42_derive_07h import derive_v3
+        root=ROOT/'ios/Resources/Courses';frozen=(root/v.FROZEN_V2).read_bytes()
+        self.assertEqual(derive_v3(frozen),(root/v.COURSE).read_bytes())
+        with self.assertRaisesRegex(ValueError,'exact reviewed v2'):derive_v3(frozen+b' ')
+    def test_h11_v2_word_receipts_resolve_original_media_without_reinterpretation(self):
+        legacy=v.parse((ROOT/'ios/Resources/Courses'/v.FROZEN_V2).read_bytes())
+        self.assertEqual(legacy['version'],2)
+        self.assertEqual(self.doc['version'],3)
+        self.assertEqual(v.validate(legacy,bundled=self.allow)['wordTasks'],6)
+        now={a['id']:a for a in self.doc['audio']}
+        before={a['id']:a for a in legacy['audio']}
+        index={w['id']:w for w in self.doc['wordTasks']}
+        for w in legacy['wordTasks']:
+            old=before[w['audioID']];hist=now[w['audioID']];active=now[index[w['id']]['audioID']]
+            self.assertEqual((old['id'],old['voice'],old['path'],old['sha256']),
+                             (hist['id'],'Sam',hist['path'],hist['sha256']))
+            self.assertEqual(hist['uses'],['historicalReceipt'])
+            self.assertEqual((active['voice'],active['text']),('Kristin',old['text']))
+            self.assertNotEqual(active['sha256'],old['sha256'])
+    def test_07h_all_active_short_phrases_instructions_feedback_stay_sam(self):
+        audio={a['id']:a for a in self.doc['audio']}
+        sentence={t['audioID'] for t in self.doc['tasks']}
+        sentence.update(t['correctFeedbackAudioID'] for t in self.doc['tasks']+self.doc['wordTasks'])
+        sentence.update(c['audioID'] for c in self.doc['chunks'])
+        sentence.update(c['exampleAudioID'] for c in self.doc['cards'])
+        self.assertTrue(all(audio[i]['voice']=='Sam' and 'historicalReceipt' not in audio[i]['uses'] for i in sentence))
+    def test_07h_historical_sam_cannot_gain_active_use(self):
+        self.reject('historical receipt-only',lambda d:next(a for a in d['audio'] if a['id']=='sam-word-cup')['uses'].append('prompt'))
+    def test_07h_pack_rejects_another_json_file_in_formal_tree(self):
+        reader=a.approvals
+        def with_extra(path):
+            approved=reader(path)
+            return approved|{'p42-formal/course-test.json':'0'*64} if path.name=='p42-formal-assets.json' else approved
+        with patch.object(a,'approvals',side_effect=with_extra):
+            with self.assertRaisesRegex(ValueError,'invalid formal course approvals'):a.rules(ROOT)
     def test_reject_duplicate_json_keys(self):
         with self.assertRaisesRegex(ValueError,'duplicate JSON key'):v.parse(b'{"version":1,"version":2}')
 if __name__=='__main__':unittest.main()

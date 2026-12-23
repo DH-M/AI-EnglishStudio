@@ -93,8 +93,9 @@ def rules(root):
     if not path.exists():
         return historical
     formal = approvals(path)
-    if "p42-formal/course.json" not in formal or any(
-        name != "p42-formal/course.json" and not re.fullmatch(
+    manifests={"p42-formal/course.json","p42-formal/course-v2.json"}
+    if not manifests.issubset(formal) or any(
+        name not in manifests and not re.fullmatch(
             r"p42-formal/audio/[a-z0-9][a-z0-9-]*\.m4a", name
         ) for name in formal
     ):

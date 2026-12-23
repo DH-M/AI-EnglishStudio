@@ -1,6 +1,6 @@
 'use strict';
 // Timing probe for the actual offline preview player; it never listens or grades speech.
-// Run: node scripts/p42_audio_timing.cjs [--edge <path-to-msedge.exe>]
+// Run: node scripts/p42_audio_timing.cjs [--edge <path-to-msedge.exe>] [--shard=1/3 | --only=id1,id2]
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const {openEdge}=require('../prototypes/p42-integration/edge-session.cjs');
 const root=path.resolve(__dirname,'..'), dir=path.join(root,'ios','Resources','Courses');
@@ -8,7 +8,14 @@ const course=JSON.parse(fs.readFileSync(path.join(dir,'p42-formal','course.json'
 const edge=process.argv[2]==='--edge'?process.argv[3]:path.join(process.env['ProgramFiles(x86)']||process.env.ProgramFiles,'Microsoft','Edge','Application','msedge.exe');
 const base=path.join(root,'artifacts','p42-word-timing');fs.mkdirSync(base,{recursive:true});
 const scratch=fs.mkdtempSync(path.join(base,'measure-')),file=path.join(scratch,'test.html');
-const ids=[...course.wordTasks.map(t=>t.audioID),...course.cards.map(c=>c.wordAudioID),'put-the-book','put-book'];
+const live=course.audio.filter(a=>!a.uses.includes('historicalReceipt'));
+assert.equal(course.version,3);assert.equal(live.filter(a=>a.voice==='Kristin').length,6);
+for(const t of course.wordTasks) assert.equal(t.audioID,course.cards.find(c=>c.objectID===t.target).wordAudioID);
+const shArg=process.argv.find(v=>v.startsWith('--shard=')),sh=(shArg?shArg.slice(8):'1/1').split('/').map(Number);
+assert.ok(sh.length===2&&sh.every(Number.isInteger)&&sh[0]>=1&&sh[0]<=sh[1]&&sh[1]<=live.length);
+const only=process.argv.find(v=>v.startsWith('--only='))?.slice(7).split(',');
+if(only) assert.ok(!shArg&&only.length&&only.every(id=>live.some(a=>a.id===id))&&new Set(only).size===only.length);
+const ids=only||live.filter((a,i)=>i%sh[1]===sh[0]-1).map(a=>a.id);
 const map=Object.fromEntries(ids.map(id=>{
   const clip=course.audio.find(a=>a.id===id);
   const b=fs.readFileSync(path.join(dir,clip.path));
@@ -28,8 +35,8 @@ fs.writeFileSync(file,'<!doctype html><meta charset=utf-8><button id=start>Start
 (async()=>{
   const e=await openEdge({edge,profileDir:scratch,html:file,mobile:false});
   try {
-    await e.until('document.querySelector("#start")');await e.tap('#start');await e.until('window.ready');
-    const result={engine:await e.evaluate('navigator.userAgent'),offline:!(await e.evaluate('navigator.onLine')),repetitions:2,clips:[]};
+    await e.until('typeof document.querySelector("#start")?.onclick === "function"');await e.tap('#start');await e.until('window.ready');
+    const result={courseVersion:course.version,courseSha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(dir,'p42-formal','course.json'))).digest('hex'),shard:sh,only:only||null,engine:await e.evaluate('navigator.userAgent'),offline:!(await e.evaluate('navigator.onLine')),repetitions:2,clips:[]};
     for(const id of ids){
       const runs=[];
       // Interleaved orders reduce warm-up bias across the 1x and 0.8x samples.

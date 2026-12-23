@@ -9,6 +9,8 @@ import re
 from pathlib import Path, PurePosixPath
 
 COURSE = 'p42-formal/course.json'
+FROZEN_V2 = 'p42-formal/course-v2.json'
+V2_SHA = '690a34a1e211d3f93e969f5027e494cf067ef572b7fc517d48ea5b6b40e52465'
 ALLOW = 'config/p42-formal-assets.json'
 BASE = ('config/p1-course-assets.json','config/p3-course-assets.json','config/p41-room-assets.json','config/p420-listening-assets.json')
 CORE = (('S04a','find','book','Find the book.'),('S04b','find','cup','Find the cup.'),('S04c','find','desk','Show me the desk.'),('S05','place','book','Put the book on the desk.'))
@@ -47,7 +49,7 @@ def overlaps(a,b): return min(a[2],b[2])>max(a[0],b[0]) and min(a[3],b[3])>max(a
 def clean(s): return s.translate(str.maketrans('’','\'')).casefold().strip().strip('.!?')
 
 def validate(doc, *, bundled=None):
-    check(type(doc)==dict and type(doc.get('schemaVersion')) is int and doc['schemaVersion']==1 and type(doc.get('version')) is int and doc['version']>0,'unsupported version')
+    check(type(doc)==dict and type(doc.get('schemaVersion')) is int and doc['schemaVersion']==1 and type(doc.get('version')) is int and doc['version'] in (1,2,3),'unsupported version')
     check(doc.get('courseID')=='my-room-listening' and doc.get('sceneID')=='my-room' and doc.get('locale')=='en-US','unrecognized course, scene or locale')
     chapters=index(doc['tasks'],'task');objects=index(doc['objects'],'object');zones=index(doc['zones'],'zone')
     cards=index(doc['cards'],'card');chunks=index(doc['chunks'],'chunk');audio=index(doc['audio'],'audio');knowledge=index(doc['knowledge'],'knowledge');sources=index(doc['sources'],'source')
@@ -80,6 +82,9 @@ def validate(doc, *, bundled=None):
     check(len({a['path'].casefold() for a in audio.values()})==len(audio),'ambiguous duplicate audio path')
     def reference(aid,kind,txt=None):
         check(aid in audio and kind in audio[aid]['uses'],'missing '+kind+' audio: '+str(aid))
+        if doc['version']==3:
+            required='Kristin' if kind in {'singleWordPrompt','isolatedWord'} else 'Sam'
+            check(audio[aid]['voice']==required,'wrong 07H voice for '+kind+': '+aid)
         if txt is not None:check(clean(txt)==clean(audio[aid]['text']),'audio text differs from '+kind+': '+aid)
         used.add(aid)
     for obj in objects.values():reference(obj['feedbackAudioID'],'observedObject')
@@ -124,10 +129,16 @@ def validate(doc, *, bundled=None):
                   and t['chunkIDs'] and all(c in chunks for c in t['chunkIDs']),
                   'word text or help mismatch')
             reference(t['audioID'],'singleWordPrompt',t['instruction'])
-            check(audio[t['audioID']]['voice']=='Sam' and 'prompt' in audio[t['audioID']]['uses']
-                  and audio[card['wordAudioID']]['voice']=='Kristin'
-                  and audio[t['audioID']]['sha256']!=audio[card['wordAudioID']]['sha256'],
-                  'isolated prompt and card must use distinct approved voice assets')
+            if doc['version']==2:  # Frozen contract for interpreting v2 only.
+                check(audio[t['audioID']]['voice']=='Sam' and 'prompt' in audio[t['audioID']]['uses']
+                      and audio[card['wordAudioID']]['voice']=='Kristin'
+                      and audio[t['audioID']]['sha256']!=audio[card['wordAudioID']]['sha256'],
+                      'isolated prompt and card must use distinct approved voice assets')
+            else:
+                check(t['audioID']==card['wordAudioID']=='word-'+obj
+                      and 'prompt' in audio[t['audioID']]['uses'],
+                      '07H isolated prompt must share the Kristin word-card recording')
+                check(audio.get(t.get('correctFeedbackAudioID'),{}).get('voice')=='Sam','wrong 07H confirmation voice')
             check(t['correctFeedbackAudioID']==objects[obj]['feedbackAudioID']
                   and t.get('skipBehavior')=='advanceWithoutPlacementOrAward'
                   and t.get('resumeBehavior')=='restoreSameAttempt'
@@ -156,6 +167,16 @@ def validate(doc, *, bundled=None):
             check(zh[c['audioID']]==c['chinese'],'chunk translation mismatch')
         for c in cards.values():
             check(zh[c['wordAudioID']]==c['chinese'],'word translation mismatch')
+    if doc['version']==3:
+        historical={'sam-word-'+k for k in objects}
+        check(historical <= set(audio) and used.isdisjoint(historical)
+              and {id for id,a in audio.items() if 'historicalReceipt' in a['uses']}==historical,
+              'invalid historical receipt-only inventory')
+        for k in objects:
+            a=audio['sam-word-'+k]
+            check(a['uses']==['historicalReceipt'] and a['voice']=='Sam' and clean(a['text'])==k,
+                  'old Sam prompt is historical receipt-only')
+        used.update(historical)
     check(used==set(audio),'orphaned audio entry: '+str(set(audio)-used))
     check(groups['core']==[x[0] for x in CORE],'core order/identity changed')
     for id,act,obj,txt in CORE:
@@ -176,14 +197,23 @@ def audit(root):
     for name in BASE:baseline.update(parse((root/name).read_bytes())['files'])
     check(set(baseline).isdisjoint(formal),'formal approvals collide with previous release')
     c=parse((course_root/COURSE).read_bytes())
-    expected={COURSE}|{a['path'] for a in c['audio'] if a['path'].startswith('p42-formal/')}
+    frozen=(course_root/FROZEN_V2).read_bytes()
+    check(hashlib.sha256(frozen).hexdigest()==V2_SHA,'frozen v2 course changed')
+    legacy=parse(frozen)
+    expected={COURSE,FROZEN_V2}|{a['path'] for a in c['audio'] if a['path'].startswith('p42-formal/')}
     check(expected==set(formal),'reviewed formal asset inventory differs')
     merged=baseline|formal
+    validate(legacy,bundled=merged)
+    # Bind unchanged audio identity AND actual bytes to v2; never alias an old
+    # callback to a new speaker simply because the stable task/object matches.
+    sig=lambda doc:{x['id']:(x['path'],x['sha256'],x['bytes'],x['voice']) for x in doc['audio']}
+    active_audio=sig(c)
+    check(all(active_audio.get(k)==v for k,v in sig(legacy).items()),'v2 clip identity changed')
     counts=validate(c,bundled=merged)
-    check(c['version']==2 and counts['extensions']==16 and counts['wordTasks']==6,'unexpected production inventory')
-    for p in {COURSE}|{a['path'] for a in c['audio']}:
+    check(c['version']==3 and counts['extensions']==16 and counts['wordTasks']==6,'unexpected production inventory')
+    for p in {COURSE,FROZEN_V2}|{a['path'] for a in c['audio']}:
         b=(course_root/p).read_bytes();check(hashlib.sha256(b).hexdigest()==merged[p],'digest mismatch on disk: '+p)
-        if p!=COURSE:check(len(b)==next(a['bytes'] for a in c['audio'] if a['path']==p),'file size mismatch: '+p)
+        if p not in (COURSE,FROZEN_V2):check(len(b)==next(a['bytes'] for a in c['audio'] if a['path']==p),'file size mismatch: '+p)
     return counts
 
 if __name__=='__main__':

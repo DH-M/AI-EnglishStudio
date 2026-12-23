@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),M=require('./model.js');
-const c=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../ios/Resources/Courses/p42-formal/course.json'))),core=c.tasks.filter(q=>q.group==='core'),ext=c.tasks.filter(q=>q.group==='extension');
+const c=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../ios/Resources/Courses/p42-formal/course-v2.json'))),core=c.tasks.filter(q=>q.group==='core'),ext=c.tasks.filter(q=>q.group==='extension');
 function run(s,t,{date=new Date(2026,11,19,10),heard=true,skip=false,help=[],slow=false,wrong=0}={}){M.begin(s,[t.id]);const step=s.session.task;step.heard=heard;step.assists=help;step.slow=slow;step.wrong=wrong;M.settle(s,t,skip?'skipped':'completed',t.action,date);const o=step.outcome;M.next(s);return o;}
 test('same day, stable task; explicit visual assisted action rewarded, listening not inferred; all four capped; extension and skip separate',()=>{
  const s=M.fresh(c);let o=run(s,core[0],{heard:false,help:['english']});assert.equal(o.condition,'visual');assert.equal(o.xp,5);assert.deepEqual(o.newBadges,[]);

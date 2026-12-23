@@ -119,7 +119,7 @@ extension StudioDatabase: ListeningRepository {
             record("deskSetup",try String.fetchOne(db,sql:"SELECT sessionID FROM listeningFacts WHERE profileID=? AND creditRule=1 AND taskID='S05' ORDER BY seq LIMIT 1",arguments:[profileID]))
             record("threeDays",try String.fetchOne(db,sql:"""
                 WITH practice AS (SELECT MIN(seq) AS seq FROM listeningFacts WHERE profileID=? AND
-                    (creditRule=1 OR (courseVersion>=2 AND kind IN ('extensionCompleted','practiceCompleted')))
+                    (creditRule=1 OR (courseVersion>=2 AND (kind='extensionCompleted' OR (kind='practiceCompleted' AND detail!='earlyAction'))))
                     GROUP BY localDay ORDER BY MIN(seq) LIMIT 1 OFFSET 2)
                 SELECT sessionID FROM listeningFacts JOIN practice USING(seq)
                 """,arguments:[profileID]))

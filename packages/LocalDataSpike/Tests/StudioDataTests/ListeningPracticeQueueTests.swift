@@ -31,7 +31,7 @@ final class ListeningPracticeQueueTests: XCTestCase {
         entries += facts("S04b",[("mistapCorrected","cup"),("helpRequested","english"),("completed","corrected")])
         entries += facts("skipped",[("demoCompleted",""),("helpPresented","demo"),("skipped","skipped")])
         entries += facts("viewOnly",[("helpPresented","card"),("audioStarted","")])
-        entries += facts("early",[("beforePromptFinished",""),("practiceCompleted","earlyAction")])
+        entries += facts("early",[("helpPresented","english"),("beforePromptFinished",""),("practiceCompleted","earlyAction")])
         entries += facts("S04c",[("completed","independentFirst"),("helpPresented","english")])
         entries += facts("distinct",[("userReplay",""),("practiceCompleted","afterReplay")])
         entries += facts("distinct",[("userReplay",""),("practiceCompleted","afterReplay")])
@@ -41,7 +41,7 @@ final class ListeningPracticeQueueTests: XCTestCase {
         XCTAssertEqual(queue.map(\.taskID),["chair","S05","S04a","word","two"])
         XCTAssertEqual(queue.map(\.reason),["marked","afterDemo","correctedError","assisted","repeatedReplay"])
         let practiced=try db.listeningPracticedTaskIDs(validTaskIDs:all)
-        XCTAssertEqual(practiced,Set(["S05","S04a","word","one","two","S04b","early","S04c","distinct"]))
+        XCTAssertEqual(practiced,Set(["S05","S04a","word","one","two","S04b","S04c","distinct"]))
         XCTAssertEqual(try db.listeningGrowth(sessionID:s,day:ListeningFact.day(at:before,timeZone:TimeZone(secondsFromGMT:0)!)).totalXP,20)
         XCTAssertThrowsError(try db.listeningSave(expected:1,sessionID:s,courseVersion:2,payload:Data([2]),
                                                  facts:facts("S04a",[("practiceCompleted","skipped")])))
@@ -89,6 +89,26 @@ final class ListeningPracticeQueueTests: XCTestCase {
         XCTAssertEqual(try reopened.listeningGrowth(sessionID:session,day:result.localDay).totalXP,5)
     }
 
+    func testFreeExplorationWritesOnlyIdempotentP2ObservationAndLeavesResumeUntouched() throws {
+        let db=try StudioDatabase(fileURL:fresh()), id=UUID(), s=UUID()
+        let date=Date(timeIntervalSince1970:1_750_000_000)
+        for _ in 0..<2 { try db.recordRoomExploration(objectID:"book",courseVersion:2,at:date,eventID:id) }
+        let found=try XCTUnwrap(db.learningEvent(id:"p42-explore:" + id.uuidString.lowercased()))
+        XCTAssertEqual(found.result,"my-room/v2/book"); XCTAssertEqual(found.kind,"roomObjectExplored")
+        XCTAssertNil(found.knowledgeID); XCTAssertNil(found.lessonID)
+        XCTAssertNil(try db.listeningLoad())
+        XCTAssertEqual(try db.listeningGrowth(sessionID:s,day:"2025-06-15"),.empty)
+        XCTAssertEqual(try db.validationSnapshot().events,1); XCTAssertEqual(try db.validationSnapshot().assessments,0)
+        XCTAssertThrowsError(try db.recordRoomExploration(objectID:"chair",courseVersion:2,at:date,eventID:id))
+        XCTAssertThrowsError(try db.recordRoomExploration(objectID:"free text!",courseVersion:2,at:date,eventID:UUID()))
+        _ = try db.listeningSave(expected:0,sessionID:s,courseVersion:2,payload:Data([17]),facts:[])
+        let prior=try db.listeningLoad()
+        try db.recordRoomExploration(objectID:"chair",courseVersion:2,at:date,eventID:UUID())
+        XCTAssertEqual(try db.listeningLoad(),prior)
+        XCTAssertTrue(try db.listeningPracticedTaskIDs(validTaskIDs:["book","S04a"]).isEmpty)
+        XCTAssertTrue(try db.listeningReviewQueue(validTaskIDs:["book","S04a"]).isEmpty)
+    }
+
     func testOnlyEffectivePracticeOnThreeDistinctDaysUnlocksWithoutExtraXP() throws {
         let db=try StudioDatabase(fileURL:fresh()), old=UUID(), one=UUID(), two=UUID(), three=UUID()
         // Preserve the historical v1 projection, even with prior extension-only days.
@@ -100,6 +120,7 @@ final class ListeningPracticeQueueTests: XCTestCase {
         _ = try db.listeningSave(expected:1,sessionID:one,courseVersion:2,payload:Data([2]),facts:first)
         var second=facts("extra",[("extensionCompleted","afterRetry")],day:5)
         second += facts("S05",[("reviewMarked",""),("demoCompleted",""),("skipped","skipped")],day:6)
+        second += facts("S04a",[("beforePromptFinished",""),("practiceCompleted","earlyAction")],day:7)
         _ = try db.listeningSave(expected:2,sessionID:two,courseVersion:2,payload:Data([3]),facts:second)
         XCTAssertTrue(try db.listeningGrowth(sessionID:two,day:second[0].localDay).badges.isEmpty)
         let final=facts("S04c",[("practiceCompleted","independentFirst")],day:10)

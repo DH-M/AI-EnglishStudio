@@ -54,6 +54,10 @@ assert ('chair',4) in q.execute(sql,(owner,)).fetchall()
 event('opaque-v1',[('reviewMarked',''),('practiceCompleted','assisted')],version=1)
 assert not any(t=='opaque-v1' for t,_ in q.execute(sql,(owner,)))
 assert ('opaque-v1',) not in q.execute(pract,(owner,)).fetchall()
+event('early-only',[('helpPresented','english'),('beforePromptFinished',''),('practiceCompleted','earlyAction')])
+assert ('early-only',) not in q.execute(pract,(owner,)).fetchall()
+assert not any(t=='early-only' for t,_ in q.execute(sql,(owner,)))
+assert q.execute("SELECT count(*) FROM listeningFacts WHERE taskID='early-only'").fetchone()==(3,)
 before=dict(q.execute(sql,(owner,)))
 # Randomized independent oracle: append fresh attempts, keep best priority until dismissal.
 rng=random.Random(4202)
@@ -71,6 +75,7 @@ assert dict(q.execute(sql,(owner,)))==known
 for d in [1,2]: event('extra',[('extensionCompleted','assisted')],profile='other',version=1,day=d)
 for d in [5,7]: event('S04a',[('practiceCompleted','assisted')],profile='other',day=d)
 event('S05',[('skipped','skipped')],profile='other',day=8)
+event('S04c',[('beforePromptFinished',''),('practiceCompleted','earlyAction')],profile='other',day=9)
 assert q.execute(three,('other',)).fetchone() is None
 event('W-book',[('practiceCompleted','independentFirst')],profile='other',day=12,session='third')
 assert q.execute(three,('other',)).fetchone()==('third',)

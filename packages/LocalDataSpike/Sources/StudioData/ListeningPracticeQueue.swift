@@ -33,7 +33,7 @@ extension StudioDatabase: ListeningPracticeHistoryRepository {
             guard (try Int.fetchOne(db,sql:"PRAGMA user_version") ?? 0) >= 5 else { return [] }
             let ids = try String.fetchAll(db,sql:"""
                 SELECT DISTINCT taskID FROM listeningFacts WHERE profileID=?
-                  AND (kind IN ('completed','extensionCompleted') OR (courseVersion>=2 AND kind='practiceCompleted'))
+                  AND (kind IN ('completed','extensionCompleted') OR (courseVersion>=2 AND kind='practiceCompleted' AND detail!='earlyAction'))
                 """,arguments:[profileID])
             return validTaskIDs.intersection(ids)
         } }
@@ -46,7 +46,8 @@ extension StudioDatabase: ListeningPracticeHistoryRepository {
         WITH scoped AS (
             SELECT seq, taskID, sessionID, attemptID, kind, detail
             FROM listeningFacts
-            WHERE profileID=? AND (courseVersion>=2 OR kind NOT IN
+            WHERE profileID=? AND NOT (kind='practiceCompleted' AND detail='earlyAction')
+              AND (courseVersion>=2 OR kind NOT IN
                 ('practiceCompleted','reviewMarked','reviewRemoved','userReplay'))
               AND kind IN
                ('completed','extensionCompleted','practiceCompleted','reviewMarked','reviewRemoved',

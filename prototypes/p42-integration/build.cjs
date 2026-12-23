@@ -2,7 +2,7 @@
 // With no arguments produce an ignored, deterministic and directly openable artifact.
 const fs = require('node:fs'), path = require('node:path'), crypto=require('node:crypto');
 const root=path.resolve(__dirname,'../..'), courses=path.join(root,'ios/Resources/Courses');
-const filename='My Room · P4.2 集成 v1（离线体验）.html';
+const filename='My Room · P4.2 集成 v2（离线体验）.html';
 const defaultPath=path.join(root,'artifacts','p42-integration','windows',filename);
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 function build(dest=defaultPath){

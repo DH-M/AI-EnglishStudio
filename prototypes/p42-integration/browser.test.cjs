@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {build,defaultPath}=require('./build.cjs'),{openEdge}=require('./edge-session.cjs');
 const out=path.dirname(defaultPath), profiles=path.join(out,'.qa');
 const course=JSON.parse(fs.readFileSync(path.join(__dirname,'../../ios/Resources/Courses/p42-formal/course.json')));
-const key='englishStudio.p42.offlinePreview.v1.'+course.courseID,K=JSON.stringify(key), S='JSON.parse(localStorage.getItem('+K+'))';
+const key='englishStudio.p42.offlinePreview.v2.'+course.courseID,K=JSON.stringify(key), S='JSON.parse(localStorage.getItem('+K+'))';
 const cmd=x=>'[data-cmd="'+x+'"]',obj=x=>'[data-object="'+x+'"]',zone=x=>'[data-zone="'+x+'"]',n=x=>JSON.stringify(x);
 async function open(t,mobile=false,source=defaultPath){
  fs.mkdirSync(profiles,{recursive:true});const p=await openEdge({edge:process.env.P4_EDGE||path.join(process.env['ProgramFiles(x86)']||process.env.ProgramFiles,'Microsoft','Edge','Application','msedge.exe'),profileDir:profiles,html:source,mobile});
@@ -22,7 +22,7 @@ async function autoNext(p){
 async function snap(p,file){await p.screenshot(path.join(out,file+'.png'));}
 build();
 test('real file: welcome, free recognition, actual slow + replays, wrong correction, assistance, refresh, no next-answer leak', {timeout:100000},async t=>{
- const p=await open(t,true);await p.tap(cmd('explore'));await p.tap(obj('cup'));await p.until('document.querySelector(".pad").textContent.includes("杯子")');await click(p,'core');
+ const p=await open(t,true);await p.tap(cmd('explore'));await p.tap(obj('cup'));assert.equal((await model(p)).session,null);assert.equal((await model(p)).exploration[0].objectID,'cup');await p.until('document.querySelector(".pad").textContent.includes("杯子")');await click(p,'core');
  assert.equal(await p.evaluate('document.body.innerText.includes("Find the book.")'),false);
  assert.equal(await p.evaluate('document.querySelectorAll("#room [data-object]").length'),course.objects.length);
  await p.tap(obj('book'));assert.equal((await model(p)).session.task.outcome,null);
@@ -49,9 +49,9 @@ test('real file: complete four, same-day dedup, goals/growth independent; actual
 test('real file: detail playback, accurate chunk/whole labels, close stops looping, skip/partial summary and no generated evidence', {timeout:90000},async t=>{
  const p=await open(t);await core(p);await click(p,'cards');await click(p,'card:card-book');assert.equal(await p.evaluate('document.querySelector("#sheet").textContent.includes("/bʊk/")'),false);await click(p,'phonics');assert.equal(await p.evaluate('document.querySelector("#sheet").textContent.includes("/bʊk/")'),true);await click(p,'sound:word-book');
  await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.finished"&&f.scope==="detail")');await click(p,'closeHelp');assert.equal((await model(p)).session.task.heard,false);
- for(let i=0;i<3;i++){await click(p,'skip');await click(p,'next');}
+ for(let i=0;i<3;i++){await click(p,'skip');}
  await click(p,'listen');const cid=course.tasks.find(x=>x.id==='S05').chunkIDs[0],aid=course.chunks.find(x=>x.id===cid).audioID;
- await click(p,'detail:'+aid);await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.finished"&&f.id==='+n(aid)+')');await click(p,'loop:'+aid);await click(p,'closeHelp');await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.interrupted"&&f.reason==="sheet.closed")');assert.equal((await model(p)).session.task.heard,false);await click(p,'skip');await click(p,'next');
+ await click(p,'detail:'+aid);await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.finished"&&f.id==='+n(aid)+')');await click(p,'loop:'+aid);await click(p,'closeHelp');await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.interrupted"&&f.reason==="sheet.closed")');assert.equal((await model(p)).session.task.heard,false);await click(p,'skip');
  assert.equal((await model(p)).session.outcomes.filter(o=>o.kind==='completed').length,0);assert.deepEqual((await model(p)).awards,{});quiet(p);
 });
 test('real file: refused writes and corrupt simulation retain prior record, next task is unrevealed after retry', {timeout:90000},async t=>{
@@ -73,7 +73,7 @@ test('real file: every extension segment across object discovery, pickup, mixed 
  }quiet(p);
 });
 test('real file: skipped movement never marks future no-op as completion; real change after explicitly opting into a new start', {timeout:50000},async t=>{
- const p=await open(t,false);await click(p,'segments');await click(p,'segment:position');for(let i=0;i<2;i++){await click(p,'skip');await click(p,'next');}
+ const p=await open(t,false);await click(p,'segments');await click(p,'segment:position');for(let i=0;i<2;i++){await click(p,'skip');}
  await listen(p);await p.tap(obj('cup'));await p.tap(zone('on-desk'));const before=await model(p);assert.equal(before.session.task.outcome,null);assert.equal(before.session.positions.cup,undefined);assert.equal(before.session.task.needsSetup,true);
  await click(p,'restage');await p.tap(obj('cup'));await p.tap(zone('on-desk'));assert.equal((await model(p)).session.task.outcome.kind,'completed');quiet(p);
 });
@@ -81,7 +81,7 @@ test('real file: rapid replay/stop/navigation cancels old signals; synthetic mis
  const p=await open(t,false);await core(p);await click(p,'hear');await click(p,'slow');await click(p,'hear');await new Promise(r=>setTimeout(r,1400));assert.equal((await model(p)).session.task.heard,false);
  await p.evaluate('window.realPlay=HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play=function(){return Promise.reject(new Error("synthetic unavailable media"))};');await click(p,'hear');await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.failed")');assert.equal((await model(p)).session.task.heard,false);
  await click(p,'help');await click(p,'hint:english');await click(p,'closeHelp');await p.tap(obj('book'));let outcome=(await model(p)).session.task.outcome;assert.equal(outcome.condition,'visual');assert.equal(outcome.xp,5);assert.equal(outcome.heard,false);
- await click(p,'next');await click(p,'skip');await click(p,'next');assert.equal((await model(p)).session.task.id,'S04c');await p.evaluate('HTMLMediaElement.prototype.play=window.realPlay');quiet(p);
+ await click(p,'next');await click(p,'skip');assert.equal((await model(p)).session.task.id,'S04c');await p.evaluate('HTMLMediaElement.prototype.play=window.realPlay');quiet(p);
 });
 test('real browser: AX first listen conceals target; unrelated card vs actually seeing current target, all media decode', {timeout:60000},async t=>{
  const p=await open(t,true);await core(p);await p.send('Accessibility.enable');const ax=(await p.send('Accessibility.getFullAXTree')).nodes.filter(n=>!n.ignored);
@@ -135,4 +135,43 @@ test('correct feedback and the quiet gap can pause; leaving cancels automatic ad
  assert.equal((await model(p)).session.index,1);
  await click(p,'continue');await click(p,'next');
  await p.until(S+'.session.task.heard');assert.equal((await model(p)).session.task.id,'S04c');quiet(p);
+});
+test('V2 Edge: six Sam word-only tasks; resumed sequence; no core rewards; each card accessible', {timeout:110000},async t=>{
+ const p=await open(t);await click(p,'wordMode');const first=(await model(p)).session;assert.equal(first.ids.length,6);assert.equal(new Set(first.ids).size,6);
+ await pageReload(p);await click(p,'continue');assert.deepEqual((await model(p)).session.ids,first.ids);assert.equal((await model(p)).session.task.heard,false);
+ await listen(p);for(let i=0;i<first.ids.length;i++){const k=course.wordTasks.find(w=>w.id===first.ids[i]);assert.equal(course.audio.find(a=>a.id===k.audioID).text.toLowerCase().replace(/[.!]/g,''),k.target);
+ await p.tap(obj(k.target));assert.equal((await model(p)).session.task.outcome.xp,0);await autoNext(p);}
+ assert.deepEqual((await model(p)).awards,{});await click(p,'home');await click(p,'randomMode');assert.ok((await model(p)).session.ids.length>0);assert.equal((await model(p)).session.mode,'random');quiet(p);
+});
+test('V2 Edge: card-linked practice restores attempt, help, room; explicit queue marking', {timeout:65000},async t=>{
+ const p=await open(t);await core(p);await click(p,'help');await click(p,'hint:english');await click(p,'closeHelp');const old=(await model(p)).session;
+ await click(p,'cards');assert.equal(await p.evaluate('Array.from(document.querySelectorAll("#sheet [data-cmd]")).filter(x=>x.dataset.cmd.startsWith("card:")).length'),6);
+ await click(p,'card:card-book');await click(p,'cardPractice:book');assert.equal((await model(p)).session.mode,'card');await listen(p);await p.tap(obj('book'));await autoNext(p);assert.equal((await model(p)).session.outcomes[0].xp,0);assert.equal((await model(p)).session.outcomes[0].condition,'assisted');
+ await click(p,'returnCard');const restored=(await model(p)).session;assert.equal(restored.task.attempt,old.task.attempt);assert.deepEqual(restored.positions,old.positions);assert.ok(restored.task.assists.includes('english'));
+ await listen(p);await p.tap(obj('book'));await autoNext(p);for(let i=0;i<3;i++){await click(p,'skip');}
+ await click(p,'mark:S04a');await click(p,'reviewQueue');const has='Array.from(document.querySelectorAll("[data-cmd]")).some(x=>x.dataset.cmd==="reviewOne:S04a")';assert.equal(await p.evaluate(has),true);await click(p,'remove:S04a');assert.equal(await p.evaluate(has),false);quiet(p);
+});
+
+test('V2 Edge: staged guide never submits a formal answer; temporary pickup returns to the original room', {timeout:55000},async t=>{
+ const p=await open(t);await core(p);for(let i=0;i<3;i++){await click(p,'skip');}
+ const prior=(await model(p)).session;await click(p,'guided');await click(p,'guideNext');await p.tap(obj('book'));
+ let st=(await model(p)).session;assert.equal(st.task.outcome,null);assert.deepEqual(st.positions,prior.positions);assert.ok(st.task.facts.some(f=>f.kind==='guide.practice'&&f.temporary));
+ await click(p,'guideNext');await click(p,'guideNext');await click(p,'guidePlay');await p.until(S+'.session.task.facts.some(f=>f.kind==="demo.finished"&&f.type==="guided")');await click(p,'closeHelp');
+ st=(await model(p)).session;assert.equal(st.task.outcome,null);assert.deepEqual(st.positions,prior.positions);await listen(p);await p.tap(obj('book'));await p.tap(zone('on-desk'));assert.equal((await model(p)).session.task.outcome.kind,'completed');await autoNext(p);quiet(p);
+});
+
+test('V2 Edge: find demonstration visibly marks the target and completes only with actual detail media', {timeout:35000},async t=>{
+ const p=await open(t);await core(p);await click(p,'help');await click(p,'hint:demo');await click(p,'hint:demo');
+ assert.equal(await p.evaluate('document.querySelectorAll("#room .range[aria-hidden=true]").length'),1);
+ await p.until(S+'.session.task.facts.some(f=>f.kind==="demo.finished"&&f.type==="shown")');
+ assert.equal((await model(p)).session.task.heard,false);assert.equal((await model(p)).session.task.outcome,null);await click(p,'closeHelp');assert.equal(await p.evaluate('document.querySelectorAll("#room .range[aria-hidden=true]").length'),0);quiet(p);
+});
+
+test('V2 Edge: before-prompt-finished action is retained without XP, receipt, or independent credit', {timeout:35000},async t=>{
+ const p=await open(t);await core(p);await click(p,'slow');await p.until(S+'.session.task.facts.some(f=>f.kind==="audio.started"&&f.scope==="instruction")');await p.tap(obj('book'));
+ const o=(await model(p)).session.task.outcome;assert.equal(o.condition,'early');assert.equal(o.heard,false);assert.equal(o.xp,0);await autoNext(p);assert.equal((await model(p)).session.outcomes[0].facts.some(f=>f.kind==="action.early"),true);quiet(p);
+});
+
+test('V2 Edge: local synonym 画 reveals picture as target; semantic clue alone does not', {timeout:35000},async t=>{
+ const p=await open(t);await click(p,'segments');await click(p,'segment:discover');await click(p,'skip');await click(p,'skip');await click(p,'help');await click(p,'hint:chinese');assert.ok((await model(p)).session.task.facts.some(f=>f.kind==='help.answerRevealed'&&f.target));await click(p,'closeHelp');await click(p,'home');await click(p,'segments');await click(p,'segment:transfer');await click(p,'help');await click(p,'hint:chinese');assert.equal((await model(p)).session.task.facts.some(f=>f.kind==='help.answerRevealed'),false);quiet(p);
 });

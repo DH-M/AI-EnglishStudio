@@ -17,6 +17,7 @@ enum P41LandingColors {
 struct TodayFeature: View {
     var page: P41LandingPage = .today
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("p42.formal.roundFinished") private var formalFinished = false
     @AppStorage("p42.formal.hasBookmark") private var formalBookmark = false
     @State private var step: RoomStep?
     @State private var explaining = false
@@ -216,7 +217,7 @@ struct TodayFeature: View {
 
     private func formalEntry(primary: Bool) -> some View {
         NavigationLink(value:StudioRoute.roomListening) {
-            actionLabel(formalBookmark ? "继续上次的听力练习" : "听 Sam 的指令",icon:"ear",primary:primary)
+            actionLabel(formalBookmark ? (formalFinished ? "查看上次听力小结" : "继续上次的听力练习") : "听力互动 · 开始今日学习",icon:"ear",primary:primary)
         }.buttonStyle(.plain).accessibilityIdentifier(isToday ? "p42f.entry" : "p42f.explore.entry")
     }
 

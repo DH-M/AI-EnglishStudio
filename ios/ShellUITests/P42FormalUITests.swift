@@ -64,7 +64,9 @@ final class P42FormalUITests: XCTestCase {
     }
 
     @MainActor private func hear(_ app: XCUIApplication, slow: Bool = false) {
-        tap(app, slow ? "p42f.slow" : "p42f.play")
+        let play = e(app,"p42f.play")
+        if slow { tap(app,"p42f.slow") }
+        else if !["正在准备","正在播放","已完整播放"].contains(play.value as? String ?? "") { tap(app,"p42f.play") }
         // This value must be emitted by the real same-task audio end callback, not a delay.
         let ok = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "已完整播放"),
                                            object: e(app, "p42f.play"))
@@ -126,10 +128,12 @@ final class P42FormalUITests: XCTestCase {
         awaitView(app, "p42f.retrySave")
         XCTAssertFalse(e(app, "p42f.step.S04b").exists)
         tap(app, "p42f.retrySave")
+        awaitView(app,"p42f.feedback")
+        XCTAssertFalse(e(app,"p42f.step.S04b").exists)
+        tap(app,"p42f.feedbackPlay")
         state(app, "S04b")
         noAnswer(app, ["Find the cup", "找到那个杯子", "找到杯子", "Find the book", "S04b"])
-        tap(app, "p42f.object.cup")
-        state(app, "S04b") // No successful play in this task; old prompt or English reveal cannot qualify.
+        hear(app) // Only a real S04b completion can reach this step after automatic first play.
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "P42F_FAULT_ONCE")
         open(app); state(app, "S04b")
@@ -206,6 +210,48 @@ final class P42FormalUITests: XCTestCase {
         awaitView(app, "p42f.summary")
         awaitView(app, "p42f.growth")
         xp(app, "round", 0); xp(app, "day", 20); xp(app, "total", 20)
+    }
+
+    @MainActor func testSixWordEntryLinkedCardReturnAndRandomRemainSeparateFromCore() {
+        let app = fixture()
+        app.launch(); app.tabBars.buttons["探索"].tap()
+        tap(app,"p41.explore.free"); tap(app,"p42f.free.sixObjects"); tap(app,"p42f.object.book")
+        awaitView(app,"p42f.explore.practice.W-book")
+        XCTAssertTrue(app.buttons["听整词 · Kristin"].exists)
+        app.terminate(); open(app); state(app,"S04a")
+        noAnswer(app,["Find the book","找到那本书"])
+        tap(app,"p42f.modes"); tap(app,"p42f.mode.words")
+        let words = ["book","cup","desk","chair","window","picture"]
+        @MainActor func currentWord(excluding seen:Set<String>) -> String? {
+            let available = words.filter { !seen.contains($0) }
+            let ids = available.map { "p42f.step.W-"+$0 }
+            let step = app.descendants(matching:.any).matching(NSPredicate(format:"identifier IN %@",ids)).firstMatch
+            guard step.waitForExistence(timeout:12) else { return nil }
+            return available.first { "p42f.step.W-"+$0 == step.identifier }
+        }
+        guard let parent = currentWord(excluding:[]) else { return XCTFail("No actual word mode") }
+        tap(app,"p42f.cards"); tap(app,"p42f.card."+parent)
+        tap(app,"p42f.card.practice.W-"+parent)
+        state(app,"W-"+parent)
+        tap(app,"p42f.card.return")
+        state(app,"W-"+parent)
+        var seen = Set<String>()
+        for _ in 0..<6 {
+            guard let word = currentWord(excluding:seen) else { return XCTFail("Word missing or repeated: \(seen)") }
+            XCTAssertFalse(e(app,"p42f.caption").exists)
+            hear(app)
+            tap(app,"p42f.object."+word)
+            seen.insert(word)
+        }
+        awaitView(app,"p42f.summary"); XCTAssertEqual(seen,Set(words))
+        let hidden = (reachable(app,"p42f.growthToggle").value as? String) != "1"
+        if hidden { tap(app,"p42f.growthToggle") }; xp(app,"day",0)
+        if hidden { tap(app,"p42f.growthToggle") }
+        tap(app,"p42f.modes"); tap(app,"p42f.mode.random")
+        guard let saved = currentWord(excluding:[]) else { return XCTFail("No eligible practiced-word challenge") }
+        app.terminate();open(app);state(app,"W-"+saved)
+        XCTAssertNotEqual(e(app,"p42f.play").value as? String,"正在播放")
+        XCTAssertNotEqual(e(app,"p42f.play").value as? String,"已完整播放")
     }
 
     @MainActor private func blueCoverFraction(_ screenshot: XCUIScreenshot, in rect: CGRect,
@@ -334,6 +380,37 @@ final class P42FormalUITests: XCTestCase {
         state(app, "X-window")
         app.terminate(); open(app); state(app, "X-window")
         noAnswer(app, ["Show me the window", "指给我看窗户"])
-        // Exact per-session extension count and zero core XP are separately checked at the repository boundary.
+        // An independent oracle for the rest of the authored 16, not a loop over course.json.
+        let rest:[(id:String,object:String,action:String,destination:String,zone:String)] = [
+            ("X-window","window","find","",""), ("X-picture","picture","find","",""),
+            ("X-lift-cup","cup","pickup","",""), ("X-lift-book","book","pickup","",""),
+            ("X-cup-chair","cup","place","chair","on-chair"), ("X-book-under","book","place","desk","under-desk"),
+            ("X-cup-desk","cup","place","desk","on-desk"), ("X-book-chair","book","place","chair","on-chair"),
+            ("X-cup-under","cup","place","desk","under-desk"), ("X-drink","cup","find","",""),
+            ("X-sit","chair","find","",""), ("X-read","book","find","",""), ("X-daylight","window","find","",""),
+            ("X-work","desk","find","",""), ("X-wall","picture","find","","")
+        ]
+        for entry in rest {
+            state(app,entry.id); hear(app)
+            tap(app,"p42f.object."+entry.object)
+            if entry.action == "pickup" {
+                // The held preview is reversible and does not settle the task.
+                if entry.id == "X-lift-cup" {
+                    tap(app,"p42f.cancel"); state(app,entry.id); tap(app,"p42f.object.cup")
+                }
+                tap(app,"p42f.confirmPickup")
+            } else if entry.action == "place" {
+                tap(app,"p42f.object."+entry.destination)
+                // Chair has one legal region; desk offers the same on/under options as dragging.
+                if entry.destination == "desk" { tap(app,"p42f.zone."+entry.zone) }
+            }
+        }
+        awaitView(app,"p42f.summary")
+        for id in ["X-chair"] + rest.map(\.id) { XCTAssertTrue(e(app,"p42f.result."+id).exists,id) }
+        let initiallyHidden = (reachable(app,"p42f.growthToggle").value as? String) != "1"
+        if initiallyHidden { tap(app,"p42f.growthToggle") }
+        xp(app,"round",0); xp(app,"day",0); xp(app,"total",0)
+        XCTAssertTrue(app.staticTexts["本轮扩展练习 16 次，不重复计奖。"].exists)
+        if initiallyHidden { tap(app,"p42f.growthToggle") }
     }
 }

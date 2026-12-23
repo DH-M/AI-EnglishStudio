@@ -21,6 +21,7 @@ struct P42FormalScene: View {
                 pos[item.id] = z.id
             } else if node.action == "pickup" { pos[item.id] = "held" }
         }
+        if !exploring, node?.action == "pickup", selected == item.id, item.movable { pos[item.id] = "held" }
         if pos[item.id] == "held" { return CGPoint(x:item.id == "book" ? 0.38 : 0.62,y:0.47) }
         if let z = course.zones.first(where:{$0.id == pos[item.id]}) {
             // The original cup is on the left side of the desk; use distinct stationary
@@ -74,7 +75,7 @@ struct P42FormalScene: View {
                 ForEach(course.objects.sorted { $0.layer < $1.layer }) { obj in
                     let r = rect(obj,size:size)
                     Group {
-                        if node == nil {
+                        if node == nil && !exploring {
                             Color.clear.accessibilityElement(children:.ignore).accessibilityAddTraits(.isImage)
                         } else if obj.movable && node?.action == "place" && !exploring {
                             Rectangle().fill(.clear).contentShape(Rectangle())
@@ -114,7 +115,8 @@ struct P42FormalScene: View {
             .accessibilityElement(children:.contain).accessibilityIdentifier("p42f.room")
     }
     private func positionLabel(_ id:String) -> String {
-        guard let p = state.positions[id] else { return "" }
+        if !exploring, node?.action == "pickup", selected == id { return "暂时拿起，可放回原位" }
+        guard let p = state.position(of:id,in:course) else { return "" }
         if p == "held" { return "已拿起" }
         guard let z = course.zones.first(where:{$0.id == p}),let obj = course.item(z.destination) else { return "" }
         return "在" + obj.label + (z.relation == "under" ? "下方" : "上")

@@ -27,8 +27,12 @@ struct P42ListeningView: View {
                     } else if let c = model.course, let s = model.state {
                         Group {
                             scene(c,s)
-                            if let t = model.node { taskPanel(c,s,t) }
-                            else { summary(c,s) }
+                            if let gate = s.feedback, let t = model.feedbackNode { feedbackPanel(c,gate,t) }
+                            else if let t = model.node {
+                                P42LessonModes(course:c,model:model)
+                                taskPanel(c,s,t)
+                            }
+                            else { P42LessonModes(course:c,model:model); summary(c,s) }
                         }.disabled(model.busy)
                     } else { ProgressView("正在打开离线课程…") }
                 }.frame(maxWidth:580,alignment:.leading).padding(.horizontal,16).padding(.bottom,26)
@@ -37,12 +41,15 @@ struct P42ListeningView: View {
             .onChange(of:model.state?.attempt.id) { _,_ in
                 panel = nil; scroll.scrollTo("top",anchor:.top)
             }
+            .onChange(of:model.state?.feedback?.completedAttempt) { prior,now in
+                if prior != nil && now == nil { panel = nil; scroll.scrollTo("top",anchor:.top) }
+            }
         }.background(P41Ink.paper.ignoresSafeArea()).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
             .navigationTitle("My Room").navigationBarTitleDisplayMode(.inline)
             .task { if model.state == nil && !model.loading && model.failure == nil { model.load() } }
-            .onAppear { model.visible = true }
-            .onDisappear { model.visible = false; model.stop("leavingView") }
-            .onChange(of:phase) { _,p in model.visible = p == .active; if p != .active { model.stop("background") } }
+            .onAppear { model.mounted = true; model.visible = phase == .active }
+            .onDisappear { model.mounted = false; model.visible = false; model.stop("leavingView") }
+            .onChange(of:phase) { _,p in model.visible = model.mounted && p == .active; if p != .active { model.stop("background") } }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
                 guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                       AVAudioSession.InterruptionType(rawValue:raw) == .began else { return }
@@ -88,20 +95,23 @@ struct P42ListeningView: View {
         }
     }
     private func scene(_ c:P42FormalCourse,_ s:P42FormalState) -> some View {
-        P42FormalScene(course:c,state:s,node:model.node,selected:model.selected,demo:model.demo,
+        P42FormalScene(course:c,state:s,node:model.node,selected:model.selected ?? (s.feedback == nil || model.exploring ? nil : model.feedbackNode?.target),demo:model.demo,
             exploring:model.exploring,broad:model.displayedHelp?.kind == "range",
             choose:{model.choose($0)},drop:{model.drag($0,to:$1,other:$2)},blank:{if model.ready { model.blank() }})
             .clipShape(RoundedRectangle(cornerRadius:18)).disabled(!model.ready)
     }
     @ViewBuilder private func taskPanel(_ c:P42FormalCourse,_ s:P42FormalState,_ t:P42FormalCourse.Node) -> some View {
-        Text(s.group == "core" ? "第 \(s.index + 1) 项，共 \(c.core.count) 项" : "再练一会儿 · \(s.index+1) / \(c.practice.count)")
+        let track = ["extension":"拓展练习","words":"听单词，点物品","random":"随机挑战","card":"词卡关联练习","review":"再练一练"][s.group] ?? "听力练习"
+        Text(s.group == "core" ? "第 \(s.index + 1) 项，共 \(c.core.count) 项" : "\(track) · \(s.index+1) / \(s.plan(c).count)")
             .font(.callout.weight(.semibold)).foregroundStyle(P41Ink.brass).accessibilityIdentifier("p42f.step."+t.id)
         if model.exploring {
             Text("随意点选，听听身边物品的英文。不改变这一步的进度。")
+            if let id = model.exploredObject, let card = c.cards.first(where:{$0.objectID == id}) { P42CardDetail(course:c,card:card,model:model,taskID:t.id).id(card.id).onAppear { model.fact("exploredObject",id); model.reportPresented("explore",applies:c.cardApplies(id,to:t)) } }
             button("回到刚才的指令","p42f.return") {
-                model.stop("exploreClosed"); model.exploring = false; model.notice = nil
+                model.stop("exploreClosed"); model.exploredObject = nil; model.exploring = false; model.notice = nil
             }
         } else {
+            P42GuidedChoice(course:c,model:model,node:t)
             Text(t.action == "place" ? "听完后，拖动物品；也可以先点物品，再点位置。" :
                 (t.action == "pickup" ? "听完后，点一下你想拿起的物品。" : "听 Sam 说完，再点房间里的物品。"))
                 .font(.subheadline).fixedSize(horizontal:false,vertical:true)
@@ -119,6 +129,10 @@ struct P42ListeningView: View {
             if let h = model.displayedHelp {
                 VStack(alignment:.leading,spacing:4) {
                     Text(h.text).font(.headline).accessibilityIdentifier("p42f.caption")
+                    if h.kind == "english" {
+                        P42CaptionLinks(course:c,model:model,node:t)
+                        Button("译") { model.requestHelp("chinese") }.frame(minHeight:44)
+                    }
                     Button("收起提示") { model.closeHelp() }
                 }.id(h.attempt.uuidString+h.kind).onAppear { model.appeared(h) }
             }
@@ -139,7 +153,17 @@ struct P42ListeningView: View {
                     }.frame(minHeight:44).accessibilityIdentifier("p42f.zone."+z.id)
                 }
             }
-            if model.selected != nil { button("取消选择","p42f.cancel") { model.blank() } }
+            if t.action == "place", let moving = model.selected, model.destinationChoices.isEmpty {
+                DisclosureGroup("选择具体位置（也可直接点房间）") {
+                    ForEach(c.zones) { z in
+                        Button((c.item(z.destination)?.label ?? "物品") + (z.relation == "under" ? "下方" : "上面")) {
+                            model.land(moving,zone:z)
+                        }.frame(minHeight:44).accessibilityIdentifier("p42f.specificZone."+z.id)
+                    }
+                }
+            }
+            if t.action == "pickup", model.selected == t.target { button("确认拿起","p42f.confirmPickup") { model.confirmPickup() } }
+            if model.selected != nil { button(t.action == "pickup" ? "轻放回去" : "取消选择","p42f.cancel") { model.blank() } }
             adaptivePair {
                 button("0.8 倍慢听","p42f.slow") { model.playPrompt(slow:true) }
                 button("需要帮助","p42f.help") { open(.help) }
@@ -156,6 +180,42 @@ struct P42ListeningView: View {
                 button("先休息，离开时保存位置","p42f.rest") { dismiss() }
             }
         }
+    }
+    @ViewBuilder private func feedbackPanel(_ c:P42FormalCourse,_ gate:P42FeedbackCheckpoint,_ t:P42FormalCourse.Node) -> some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text("刚才的操作已保存").font(.headline).accessibilityIdentifier("p42f.feedback")
+            if model.exploring {
+                Text("可以点选房间物品。回到这里后不会自动播放。")
+                if let id = model.exploredObject, let card = c.cards.first(where:{$0.objectID == id}) { P42CardDetail(course:c,card:card,model:model,taskID:t.id).id(card.id).onAppear { model.fact("exploredObject",id); model.reportPresented("explore",applies:c.cardApplies(id,to:t)) } }
+                button("回到刚才的反馈","p42f.return") { model.stop("exploreClosed"); model.exploredObject = nil; model.exploring = false }
+            } else {
+                if let line = c.clip(t.correctFeedbackAudioID) {
+                    Text(line.text).font(.system(.headline,design:.serif))
+                    if let zh = c.translations[line.id] {
+                        P42FeedbackLineTranslation(chinese:zh,onReveal:{model.stop("feedbackTranslation")},onShown:{model.recordResultTranslation(task:t.id,attempt:gate.completedAttempt,clip:line.id)})
+                    }
+                }
+                if gate.phase == .waiting {
+                    button(model.beat == nil ? "继续" : "暂停","p42f.beat") {
+                        if model.beat == nil { model.resumeFeedback() } else { model.stop("pause") }
+                    }
+                } else if model.playingEntry == "feedback", model.playing == "playing" || model.playing == "paused" {
+                    button(model.playing == "paused" ? "从暂停处继续" : "暂停反馈","p42f.feedbackPause") { model.pauseOrResume() }
+                } else {
+                    button("播放反馈","p42f.feedbackPlay") { model.resumeFeedback() }
+                }
+                if model.playing == "failed", let n = model.notice { Text(n).font(.footnote) }
+                if model.beat == nil && !(model.playing == "playing" || model.playing == "preparing") {
+                    button("不重播，继续","p42f.feedbackContinue") { model.advanceAfterFeedback(gate,explicit:true) }
+                }
+                button("慢听这句反馈 · 0.8 倍","p42f.feedbackSlow") { model.replayFeedback(slow:true) }
+                adaptivePair {
+                    button("词与实物","p42f.cards") { open(.cards) }
+                    button("分段听","p42f.intensive") { open(.listen) }
+                }
+                button("自由探索","p42f.free") { model.stop("helpOpened"); model.exploring = true }
+            }
+        }.id(gate.completedAttempt)
     }
     private var playTitle:String {
         if model.playingEntry != "prompt" { return (model.state?.attempt.receiptCount ?? 0) > 0 ? "再听一次" : "听 Sam 说" }
@@ -196,24 +256,28 @@ struct P42ListeningView: View {
             .buttonStyle(.plain).accessibilityIdentifier(id)
     }
     @ViewBuilder private func summary(_ c:P42FormalCourse,_ s:P42FormalState) -> some View {
+        P42SummaryFacts(state:s)
         let acted = s.results.filter { $0.outcome != "skipped" && $0.outcome != "alreadyThere" }.count
         let skipped = s.results.filter { $0.outcome == "skipped" }.count
         let unchanged = s.results.count - acted - skipped
         Text("这次在 My Room").font(.title2.bold()).accessibilityIdentifier("p42f.summary")
-        Text(acted == s.results.count ? "本轮全部亲自做完了。" :
+        Text(s.results.isEmpty ? "本轮还没有已记录的操作。" : acted == s.results.count ? "本轮全部亲自做完了。" :
                 (acted == 0 ? "本轮没有完成场景操作，跳过 \(skipped) 项。" : "亲自完成 \(acted) 项，跳过 \(skipped) 项。"))
         if unchanged > 0 { Text("有 \(unchanged) 条指令的物品已在正确位置，没有把未发生的移动计作练习。").font(.footnote) }
         ForEach(s.results,id:\.taskID) { result in
-            if let t = c.tasks.first(where:{$0.id == result.taskID}) {
+            if let t = c.allNodes.first(where:{$0.id == result.taskID}) {
                 VStack(alignment:.leading,spacing:3) {
                     Text(actionLine(result,t,c)).font(.headline)
                     Text(t.instruction).font(.system(.subheadline,design:.serif))
+                    if let zh = c.translations[t.audioID] { P42FeedbackLineTranslation(chinese:zh,onShown:{model.recordResultTranslation(task:t.id,attempt:result.attempt.id,clip:t.audioID)}) }
                     Text(resultDescription(result)).font(.footnote).accessibilityIdentifier("p42f.result."+t.id)
                     Button("听这句英文") { model.play(t.audioID,task:t.id,entry:"summary") }
                         .frame(minHeight:44).accessibilityIdentifier("p42f.recap."+t.id)
+                    Button("慢听这句 · 0.8 倍") { model.play(t.audioID,task:t.id,entry:"summary",slow:true) }.frame(minHeight:44)
                 }
             }
         }
+        P42ReviewActions(course:c,model:model)
         Text(suggestion(s))
             .font(.subheadline)
         Divider()
@@ -227,7 +291,7 @@ struct P42ListeningView: View {
                     Text("历史累计 \(g.totalXP) XP").accessibilityIdentifier("p42f.xp.total")
                     Text("练习等级 \(g.practiceLevel)，不代表英语等级。")
                     if s.group == "extension" { Text("本轮扩展练习 \(g.extensionCount) 次，不重复计奖。") }
-                    if g.sessionXP == 0 && acted > 0 && s.group == "core" { Text("今天已计过的任务，本次重练保留记录但不再加分。") }
+                    if g.sessionXP == 0 && s.group == "core" && s.results.contains(where:{ !["earlyAction","skipped","alreadyThere"].contains($0.outcome) }) { Text("今天已计过的任务，本次重练保留记录但不再加分。") }
                     ForEach(["firstFind","deskSetup","threeDays"],id:\.self) { b in
                         if g.badges.contains(b) {
                             Text((g.newBadges.contains(b) ? "本轮新解锁 · " : "已获得 · ") +
@@ -282,7 +346,21 @@ struct P42ListeningView: View {
         if !aids.isEmpty { parts.append("看过" + aids.joined(separator:"、")) }
         if !r.attempt.permits.subtracting(r.attempt.help).isEmpty { parts.append("有提示展示情况未确认，不计首次独立完成") }
         if r.outcome == "skipped", r.attempt.receiptCount == 0 && !r.attempt.help.isEmpty { parts.append("仅查看提示，未完成听辨") }
-        parts.append(["alreadyThere":"已经在这个位置，未计作新的操作","skipped":"已跳过","visualOnly":"借助画面或阅读完成，不作听辨结论","assisted":"在提示后完成","afterDemo":"看完示范后亲自完成","afterRetry":"再试后完成","afterReplay":"重听后完成","corrected":"更正后完成","slow":"慢听后完成","independentFirst":"首次独立完成"][r.outcome] ?? "记录待核对")
+        parts.append(["earlyAction":"提示还没播完时就操作了，不作完整听后判断","alreadyThere":"已经在这个位置，未计作新的操作","skipped":"已跳过","visualOnly":"借助画面或阅读完成，不作听辨结论","assisted":"在提示后完成","afterDemo":"看完示范后亲自完成","afterRetry":"再试后完成","afterReplay":"重听后完成","corrected":"更正后完成","slow":"慢听后完成","independentFirst":"首次独立完成"][r.outcome] ?? "记录待核对")
         return parts.joined(separator:"；")+"。"
+    }
+}
+
+/// A translation is scoped to one utterance; changing the row/question creates a fresh closed disclosure.
+private struct P42FeedbackLineTranslation: View {
+    let chinese:String
+    var onReveal: () -> Void = {}
+    var onShown: () -> Void = {}
+    @State private var showing = false
+    var body: some View {
+        VStack(alignment:.leading) {
+            Button(showing ? "收起译文" : "译") { if !showing { onReveal() }; showing.toggle() }.frame(minHeight:44)
+            if showing { Text(chinese).font(.subheadline).onAppear(perform:onShown) }
+        }
     }
 }

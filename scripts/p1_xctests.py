@@ -19,9 +19,11 @@ def verify(tree, summary, expected):
             visit(node.get("children", []))
     visit(tree.get("testNodes", []))
     found = {"/".join(x.split("/")[-2:]) for x in cases}
-    absent = set(expected) - found
-    if absent or len(cases) != summary["passedTests"] or not cases:
-        raise ValueError(f"unverified named cases: {sorted(absent)}, actual={sorted(cases)}")
+    required = set(expected)
+    absent, extra = required - found, found - required
+    if (not required or len(required) != len(expected) or absent or extra or
+            len(found) != len(cases) or len(cases) != summary["passedTests"]):
+        raise ValueError(f"invalid named cases: missing={sorted(absent)}, unexpected={sorted(extra)}, actual={sorted(cases)}")
     return sorted(cases)
 
 

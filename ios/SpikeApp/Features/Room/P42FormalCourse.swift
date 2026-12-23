@@ -35,8 +35,25 @@ struct P42FormalCourse: Decodable {
     struct Preset: Decodable { let id: String, placements: [String:String] }
     let layoutPresets: [Preset]
     let objects: [Item], zones: [Zone], tasks: [Node], cards: [Card], chunks: [Chunk], audio: [Clip]
+    let wordTasks: [Node]
+    let placementFeedback: [String:[String:String]]
+    let translations: [String:String]
+    var allNodes: [Node] { tasks + wordTasks }
     var core: [Node] { tasks.filter { $0.group == "core" } }
     var practice: [Node] { tasks.filter { $0.group == "extension" } }
+    /// Credit only actual card/clip exposure on this attempt. A location (e.g. the desk
+    /// in S05) can disclose the answer just as much as the moved object (the book).
+    func textApplies(_ english:String,to t:Node) -> Bool {
+        let words = Set(english.lowercased().split(whereSeparator:{ !$0.isLetter }).map(String.init))
+        return words.contains(t.target) || t.destination.map { words.contains($0) } == true
+    }
+    func cardApplies(_ objectID:String,to node:Node?) -> Bool {
+        guard let t=node else { return false }
+        if objectID == t.target || objectID == t.destination { return true }
+        guard let card=cards.first(where:{ $0.objectID == objectID }) else { return false }
+        let material=[card.word,card.example]+card.chunkIDs.compactMap { chunk($0)?.text }
+        return material.contains(where:{ textApplies($0,to:t) })
+    }
     func item(_ id: String) -> Item? { objects.first { $0.id == id } }
     func clip(_ id: String) -> Clip? { audio.first { $0.id == id } }
     func chunk(_ id: String) -> Chunk? { chunks.first { $0.id == id } }
@@ -45,10 +62,27 @@ struct P42FormalCourse: Decodable {
         else { throw Issue.resource }
         let c = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
         guard c.schemaVersion == 1, c.version > 0, c.core.map(\.id) == ["S04a","S04b","S04c","S05"],
-              Set(c.tasks.map(\.id)).count == c.tasks.count,
-              c.tasks.allSatisfy({ c.item($0.target) != nil && c.clip($0.audioID)?.text == $0.instruction &&
+              Set(c.allNodes.map(\.id)).count == c.allNodes.count,
+              Set(c.wordTasks.map(\.target)) == Set(c.objects.map(\.id)), c.wordTasks.count == 6,
+              c.wordTasks.allSatisfy({ $0.group == "word" && $0.action == "find" && $0.instruction.lowercased().trimmingCharacters(in: .punctuationCharacters) == $0.target && c.clip($0.audioID)?.voice.lowercased().contains("sam") == true }),
+              c.allNodes.allSatisfy({ c.item($0.target) != nil && c.clip($0.audioID)?.text == $0.instruction &&
                   ["find","pickup","place"].contains($0.action) }) else { throw Issue.unsupported }
         return c
+    }
+    /// Challenge eligibility is stricter than general playback, which may offer an explicit
+    /// installed-voice fallback. Check each required bundled clip once per deck request.
+    func availableChallengeIDs(_ known:Set<String>, bundle:Bundle = .main) -> Set<String> {
+        var cache:[String:Bool] = [:]
+        func installed(_ id:String) -> Bool {
+            if let hit=cache[id] {return hit}
+            let ok = clip(id).flatMap { bytes(for:$0,bundle:bundle) } != nil
+            cache[id]=ok; return ok
+        }
+        guard objects.allSatisfy({installed($0.feedbackAudioID)}) else {return []}
+        return Set(allNodes.filter{ t in
+            known.contains(t.id) && installed(t.audioID) && installed(t.correctFeedbackAudioID) &&
+            t.chunkIDs.allSatisfy { id in chunk(id).map { installed($0.audioID) } == true }
+        }.map(\.id))
     }
     func bytes(for clip: Clip, bundle: Bundle = .main) -> Data? {
         let components = clip.path.split(separator: "/", omittingEmptySubsequences: false)

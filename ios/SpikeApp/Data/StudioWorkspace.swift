@@ -120,6 +120,18 @@ actor StudioWorkspace {
                                        courseVersion: courseVersion, payload: payload, facts: facts)
     }
 
+    func listeningPracticedTaskIDs(validTaskIDs: Set<String>) throws -> Set<String> {
+        try listeningReadStore()?.listeningPracticedTaskIDs(validTaskIDs: validTaskIDs) ?? []
+    }
+
+    func recordRoomExploration(objectID:String,courseVersion:Int,at:Date,eventID:UUID) throws {
+        try courseStore().recordRoomExploration(objectID:objectID,courseVersion:courseVersion,at:at,eventID:eventID)
+    }
+
+    func listeningReviewQueue(validTaskIDs: Set<String>) throws -> [ListeningReviewItem] {
+        try listeningReadStore()?.listeningReviewQueue(validTaskIDs: validTaskIDs) ?? []
+    }
+
     func listeningGrowth(sessionID: UUID, day: String) throws -> ListeningGrowth {
         try listeningReadStore()?.listeningGrowth(sessionID: sessionID, day: day) ?? .empty
     }

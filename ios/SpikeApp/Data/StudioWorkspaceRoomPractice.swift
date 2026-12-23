@@ -1,0 +1,42 @@
+import Foundation
+import StudioDomain
+
+extension StudioWorkspace {
+    /// Explicit learner choice only. Browsing a card calls recordRoomExploration instead.
+    /// Restore/resume is a CAS operation; a concurrent formal session is never overwritten.
+    func beginLinkedRoomPractice(object:String, task:String) throws {
+        let c = try P42FormalCourse.load()
+        guard let t = c.allNodes.first(where:{$0.id == task && $0.target == object}),
+              t.action == "find" || (c.item(object)?.movable == true && ["pickup","place"].contains(t.action))
+        else { throw Issue.fixture }
+        let prior = try listeningLoad()
+        var s=P42FormalState(version:c.version)
+        var rev=prior?.revision ?? 0
+        if let prior {
+            let saved=try JSONDecoder().decode(P42FormalState.self,from:prior.payload)
+            guard saved.session==prior.sessionID,saved.courseVersion==prior.courseVersion else {throw Issue.fixture}
+            s=try saved.upgraded(to:c)
+            guard s.valid(for:c) else {throw Issue.fixture}
+            if s.group == "card" {
+                if s.order == [task], s.node(c) != nil || s.feedback != nil {return}
+                // Never discard a different unfinished card challenge on a second tap.
+                guard s.node(c) == nil,s.feedback == nil,let parent=s.parentMode,
+                      s.switchMode(parent,course:c) else {throw Issue.conflictingCopy}
+            }
+            if let n=s.node(c), s.feedback == nil, c.cardApplies(object,to:n), !s.attempt.help.contains("card") {
+                s.attempt.help.insert("card");s.attempt.permits.insert("card")
+                s.attempt.active=nil
+                rev=try listeningSave(expected:rev,sessionID:s.session,courseVersion:c.version,
+                                      payload:JSONEncoder().encode(s),facts:[.init(attemptID:s.attempt.id,
+                                        taskID:n.id,kind:"helpPresented",detail:"card")])
+            }
+        }
+        guard s.switchMode("card",course:c,ids:[task],restart:true),s.valid(for:c) else {throw Issue.fixture}
+        var facts=[ListeningFact(attemptID:s.attempt.id,taskID:task,kind:"practiceEntry",detail:"card")]
+        if let preset=s.layoutPresetNotice {
+            facts.append(.init(attemptID:s.attempt.id,taskID:task,kind:"practiceLayoutChanged",detail:preset))
+        }
+        _=try listeningSave(expected:rev,sessionID:s.session,courseVersion:c.version,
+                            payload:JSONEncoder().encode(s),facts:facts)
+    }
+}

@@ -13,6 +13,8 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     private var audio: AVAudioPlayer?
     /// Read the active player, not the requested hint, for audio diagnostics and tests.
     var currentBundledRate: Float? { audio.map { $0.rate } }
+    /// Timing tests sample real decoded media position, excluding setup and delegate latency.
+    var currentBundledTime: TimeInterval? { audio?.currentTime }
     private let synth = AVSpeechSynthesizer()
     private var utterance: AVSpeechUtterance?
     private var ownsSession = false

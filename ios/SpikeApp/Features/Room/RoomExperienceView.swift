@@ -122,6 +122,9 @@ struct RoomExperienceView: View {
                     .font(.caption).foregroundStyle(P41Ink.brass)
             }
             Spacer(minLength: 0)
+            NavigationLink(value: StudioRoute.roomListening) {
+                Label("听力互动",systemImage:"ear").labelStyle(.iconOnly).frame(width:44,height:44)
+            }.accessibilityIdentifier("p42f.room.entry")
             Image(systemName: "mic.slash").font(.callout)
                 .foregroundStyle(P41Ink.green).frame(width: 44)
                 .accessibilityLabel("本环节不收音")
@@ -149,6 +152,11 @@ struct RoomExperienceView: View {
                         .accessibilityIdentifier("p41.room.step")
                 }
                 Spacer(minLength: 0)
+            }
+            if session.mode == .free {
+                NavigationLink(value:StudioRoute.roomExploreSix) {
+                    Label("自由探索 · 六个物品与词卡",systemImage:"hand.tap").frame(minHeight:44)
+                }.accessibilityIdentifier("p42f.free.sixObjects")
             }
             Text(instruction).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             if session.step != .finished {

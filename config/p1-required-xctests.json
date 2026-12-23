@@ -83,5 +83,20 @@
   "P42FormalUITests/testAssistedCoreTapPlacementRelaunchAndSameDayRepractice",
   "P42FormalUITests/testLargeTypeDragAndSkipVersusSceneState",
   "P42FormalUITests/testHelpWriteFailureCannotExposeUncreditedAnswerAcrossReload",
-  "P42FormalUITests/testExtensionFromSummaryResumesWithoutMixingGoalsOrIssuingCoreCredit"
+  "P42FormalUITests/testExtensionFromSummaryResumesWithoutMixingGoalsOrIssuingCoreCredit",
+  "P42ContinuityTests/testCommittedActionKeepsFeedbackVisibleThenPlaysNextPromptOnce",
+  "P42ContinuityTests/testInterruptedSavedFeedbackRestoresSilentWithoutSecondAward",
+  "P42ContinuityTests/testFrozenBeatMeasuresOnlyUnpausedMonotonicTime",
+  "P42ContinuityTests/testRealBundledWordAndPromptPlayheadsAtBothRates",
+  "P42DeckTests/testWordDeckContainsSixDistinctSamPromptsAndRestoresParentAttempt",
+  "P42DeckTests/testChallengeUsesOnlyPracticedLegalAudioAndReproducesOrder",
+  "P42DeckTests/testPresetPreventsCreditingStationaryCupAndLocationFollowsSavedBook",
+  "P42DeckTests/testLegacyCheckpointUpgradeIsExplicitAndKeepsIdentity",
+  "P42ContinuityTests/testV1ActiveCheckpointColdOpenNeverWritesOrFinishesOldAudio",
+  "P42ContinuityTests/testWrongDropSpeaksActualRelationAndIgnoresAmbiguousEdge",
+  "P42DeckTests/testCardAndReviewEntryNeverClaimsUncuedFirstResponse",
+  "P42DeckTests/testShadowLayoutMakesDependentMoveReachableAndReportsPresetAfterSkip",
+  "P42ContinuityTests/testStandaloneExplorationPlaybackNeverCreatesFormalCheckpoint",
+  "P42FormalUITests/testSixWordEntryLinkedCardReturnAndRandomRemainSeparateFromCore",
+  "P42DeckTests/testFreshFreeExplorationDoesNotCreateCoreAttemptAndOnlyExplicitLinkStartsCard"
 ]

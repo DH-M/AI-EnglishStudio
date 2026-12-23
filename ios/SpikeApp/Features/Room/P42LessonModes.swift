@@ -1,0 +1,162 @@
+import SwiftUI
+import StudioDomain
+
+@MainActor extension P42ListeningModel {
+    func changeDeck(_ destination:String, ids:[String] = [], restart:Bool = false) {
+        guard ready, let c = course, let old = state else { return }
+        stop("modeChanged")
+        submit({ s, facts in
+            guard s.session == old.session, s.attempt.id == old.attempt.id else { return }
+            if s.switchMode(destination,course:c,ids:ids,restart:restart), let item=s.node(c) {
+                if let context=s.attempt.previewContext { facts.append(.init(attemptID:s.attempt.id,taskID:item.id,kind:"practiceEntry",detail:context)) }
+                if let changed=s.layoutPresetNotice, old.bookmarks?[destination] == nil || restart {
+                    facts.append(.init(attemptID:s.attempt.id,taskID:item.id,kind:"practiceLayoutChanged",detail:changed))
+                }
+            }
+        }, after:{
+            self.notice = "已保留练习位置。准备好时再播放。"
+        })
+    }
+    func reviewMark(_ id:String, remove:Bool = false, after:@escaping ()->Void = {}) {
+        guard let current = state, course?.allNodes.contains(where:{$0.id == id}) == true else { return }
+        submit({ s,f in
+            guard current.session == s.session else { return }
+            let aid = current.results.last(where:{ $0.taskID == id })?.attempt.id ?? current.attempt.id
+            f.append(.init(attemptID:aid,taskID:id,kind:remove ? "reviewRemoved":"reviewMarked"))
+        },after:after)
+    }
+}
+
+@MainActor struct P42LessonModes: View {
+    let course:P42FormalCourse
+    @ObservedObject var model:P42ListeningModel
+    @State private var expanded = false
+    @State private var review = false
+    @State private var error:String?
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            if model.state?.layoutPresetNotice != nil {
+                Text("本题使用新的练习起点，移动之前请先看一眼房间。").font(.footnote).accessibilityIdentifier("p42f.presetNotice")
+            }
+            Button {
+                if !expanded { model.stop("modeMenu") }
+                expanded.toggle()
+            } label:{ Label("听力互动 · 选练习",systemImage:"ear").frame(minHeight:44) }
+                .accessibilityIdentifier("p42f.modes")
+            if model.state?.group == "card", let parent = model.state?.parentMode {
+                Button("返回原来的练习") { choose(parent) }.accessibilityIdentifier("p42f.card.return")
+            } else if expanded {
+                Button("听单词，点物品") { choose("words") }.accessibilityIdentifier("p42f.mode.words")
+                Button("听句子，做动作") { choose("core") }.accessibilityIdentifier("p42f.mode.core")
+                Button("随机挑战") {
+                    guard let state = model.state else { return }
+                    if state.bookmarks?["random"] != nil || (state.group == "random" && model.node != nil) { choose("random"); return }
+                    let revision = model.revision
+                    Task {
+                        do {
+                            let known = try await model.workspace.listeningPracticedTaskIDs(validTaskIDs:Set(course.allNodes.map(\.id)))
+                            guard model.ready, model.revision == revision else { return }
+                            var rng = SystemRandomNumberGenerator()
+                            let installed = course.availableChallengeIDs(known)
+                            let ids = state.challenge(known:installed,course:course,using:&rng)
+                            guard !ids.isEmpty else { error = "先亲自完成一条听力练习，再来试试随机挑战。"; return }
+                            choose("random",ids)
+                        } catch { self.error = "暂时无法核对已练过的内容。原练习仍然保留。" }
+                    }
+                }.accessibilityIdentifier("p42f.mode.random")
+                Button("再练一练") {
+                    model.stop("openReview"); review = true
+                }.accessibilityIdentifier("p42f.mode.review")
+                if let t = model.node { Button("把这题留到下次") { model.reviewMark(t.id) } }
+                if let error { Text(error).font(.footnote) }
+            }
+        }.buttonStyle(.bordered)
+        .sheet(isPresented:$review) {
+            NavigationStack {
+                ScrollView { P42ReviewActions(course:course,model:model,close:{review=false;expanded=false}).padding() }
+                    .navigationTitle("再练一练").toolbar {
+                        ToolbarItem(placement:.confirmationAction) { Button("关闭") { review=false } }
+                    }
+            }
+        }
+    }
+    private func choose(_ group:String,_ ids:[String] = []) {
+        model.changeDeck(group,ids:ids); expanded=false; error=nil
+    }
+}
+
+@MainActor struct P42ReviewActions: View {
+    let course:P42FormalCourse
+    @ObservedObject var model:P42ListeningModel
+    var close:()->Void = {}
+    @State private var items:[ListeningReviewItem] = []
+    @State private var refresh = 0
+    @State private var exploreSummary = false
+    @State private var status:String?
+    var body: some View {
+        VStack(alignment:.leading,spacing:9) {
+            if model.node == nil, model.state?.group == "core",
+               model.state?.results.contains(where:{ $0.taskID == "S05" && $0.outcome != "skipped" }) == true,
+               let next = course.practice.first(where:{ $0.id == "X-cup-desk" }) {
+                Button("换个物品：试着把杯子放上书桌") { model.changeDeck("card",ids:[next.id],restart:true);close() }
+                    .accessibilityIdentifier("p42f.transfer.cup")
+            }
+            Text("待练项目").font(.headline)
+            if let status { Text(status).font(.footnote) }
+            else if items.isEmpty { Text("还没有待练项目。你可以主动把一题留到下次。").font(.footnote) }
+            ForEach(items,id:\.taskID) { item in
+                if let t = course.allNodes.first(where:{$0.id == item.taskID}) {
+                    VStack(alignment:.leading) {
+                        // During a live attempt the queue must not disclose a target.
+                        Text(model.node == nil ? t.instruction : "待练项目 \((items.firstIndex(where:{$0.taskID == item.taskID}) ?? 0) + 1)")
+                        Text(["marked":"你主动标记了这题","afterDemo":"看过示范后操作","correctedError":"答错后再次完成","assisted":"用过提示","repeatedReplay":"多次主动重听"][item.reason] ?? "已记录练习").font(.caption)
+                        HStack {
+                            Button("练这项") { model.changeDeck("review",ids:[t.id],restart:true);close() }
+                            Spacer()
+                            Button("移出待练") { model.reviewMark(t.id,remove:true) { refresh += 1 } }
+                        }
+                    }.accessibilityElement(children:.contain)
+                }
+            }
+            if !items.isEmpty { Button("再练这几项") { model.changeDeck("review",ids:items.map(\.taskID),restart:true);close() } }
+            if model.node == nil {
+                Button("自由探索房间") {model.stop("summaryExplore"); exploreSummary=true}
+                    .accessibilityIdentifier("p42f.summary.explore")
+            }
+        }.sheet(isPresented:$exploreSummary,onDismiss:{ if model.ready {model.load()} }) {
+            NavigationStack {
+                P42FreeExploration(workspace:model.workspace).toolbar {
+                    ToolbarItem(placement:.confirmationAction) {Button("回到听力练习"){exploreSummary=false}}
+                }
+            }
+        }.task(id:"\(model.state?.session.uuidString ?? "")/\(model.state?.results.count ?? 0)/\(refresh)") {
+            let session = model.state?.session
+            do {
+                let rows = try await model.workspace.listeningReviewQueue(validTaskIDs:Set(course.allNodes.map(\.id)))
+                guard !Task.isCancelled, model.state?.session == session else { return }
+                items = rows; status=nil
+            } catch { if !Task.isCancelled { items=[];status="暂时无法读取待练清单，原始记录保留。" } }
+        }
+    }
+}
+
+struct P42SummaryFacts: View {
+    let state:P42FormalState
+    var body: some View {
+        let records = Dictionary(grouping:state.results,by:\.taskID).compactMap { $0.value.last }
+        let independent = records.filter{$0.outcome == "independentFirst"}.count
+        let helped = records.filter{["afterDemo","assisted","visualOnly","slow","afterReplay"].contains($0.outcome)}.count
+        let previewed = records.filter{$0.attempt.previewContext != nil && !["skipped","alreadyThere"].contains($0.outcome)}.count
+        let early = records.filter{$0.outcome == "earlyAction"}.count
+        let corrected = records.filter{["afterRetry","corrected"].contains($0.outcome)}.count
+        VStack(alignment:.leading,spacing:4) {
+            Text("本轮首次独立完成 \(independent) 项，借助提示、慢听或重听完成 \(helped) 项。")
+            if previewed > 0 { Text("其中 \(previewed) 项从词卡或待练清单进入，有先前线索，不算首次独立完成。") }
+            if early > 0 { Text("有 \(early) 项在提示播完前操作，不能判断是否完整听懂。") }
+            if corrected > 0 { Text("另有 \(corrected) 项经更正或重试后完成。") }
+            if let seconds = state.engagedSeconds, seconds.isFinite, seconds >= 0, seconds <= 1_000_000 {
+                Text("有效练习 \(Int(seconds)/60) 分 \(Int(seconds)%60) 秒（不含明确暂停和后台）。")
+            }
+        }.font(.footnote)
+    }
+}

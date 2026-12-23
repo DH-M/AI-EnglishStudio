@@ -21,6 +21,20 @@ ins=[s for s in blocks('ListeningRepository.swift') if 'INSERT INTO listeningFac
 three=[s for s in blocks('ListeningRepository.swift') if 'WITH practice AS' in s][0]
 total=[s for s in blocks('ListeningRepository.swift') if 'WITH firsts' in s][0]
 owner='local-owner'
+# Execute the actual profile upsert + P2 INSERT used for a room-object observation.
+# Idempotent host-side retry/conflict semantics have a separate SwiftPM repository test.
+profile_upsert=blocks('RoomExploration.swift')[0]
+event_sql=re.search(r'db.execute\(sql: "(INSERT INTO events \(id, profileID,[^"]+)"',
+                    (p/'RecordCoding.swift').read_text(encoding='utf8')).group(1)
+name=q.execute('SELECT displayName FROM profiles WHERE id=?',(owner,)).fetchone()
+before_counts=tuple(q.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] for table in
+                    ['listeningFacts','listeningCheckpoints','assessments','offlineCompletions'])
+q.execute(profile_upsert,('unused-profile-display',1000,1000))
+q.execute(event_sql,('p42-explore:synthetic',owner,None,None,'roomObjectExplored','my-room/v2/book',1000,1000))
+assert q.execute('SELECT displayName FROM profiles WHERE id=?',(owner,)).fetchone()==name
+assert q.execute("SELECT result FROM events WHERE id='p42-explore:synthetic'").fetchone()==('my-room/v2/book',)
+assert before_counts==tuple(q.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] for table in
+                           ['listeningFacts','listeningCheckpoints','assessments','offlineCompletions'])
 q.execute("INSERT INTO profiles VALUES ('other','fixture','','en',0,0)")
 i=0
 def event(task,events,profile=owner,version=2,day=1,session='s'):

@@ -44,5 +44,10 @@
   "ListeningPersistenceTests/testV5CollisionRollsBackAndKeepsForeignTable",
   "ListeningPersistenceTests/testCASConflictEventCollisionRollbackAndExactRetry",
   "ListeningPersistenceTests/testGrowthIsBoundedIdempotentProfileAndLocalDayScoped",
-  "ListeningPersistenceTests/testFrozenTimeZoneAndNoHistoryImportAcrossRelaunch"
+  "ListeningPersistenceTests/testFrozenTimeZoneAndNoHistoryImportAcrossRelaunch",
+  "ListeningPracticeQueueTests/testRankUsesPersonalCompletionAndActualPresentedHelpOnly",
+  "ListeningPracticeQueueTests/testRemovalAcrossDaysProfilesAndCourseVersionsNeverReplaysOldSuggestion",
+  "ListeningPracticeQueueTests/testOnlyEffectivePracticeOnThreeDistinctDaysUnlocksWithoutExtraXP",
+  "ListeningPracticeQueueTests/testInterruptedAttemptKeepsV1HelpWhenFinishedUnderV2",
+  "ListeningPracticeQueueTests/testFreeExplorationWritesOnlyIdempotentP2ObservationAndLeavesResumeUntouched"
 ]

@@ -80,3 +80,7 @@ Conditional: natural variants, fading prompts, next to only if validated; disclo
 - F：H01–H12 加既有 V2/07G 门禁，独立工程和教学复审；免费额度确证后同一 SHA 原生测试及未签名 IPA，用户真机验收。参见 [07H 验收](P4.2-07H-ACCEPTANCE.md)。
 
 **07H 收尾（2026-12-23）：** 源码候选 `5ac84539d5883c14d8fee87821d35f5260cf7bca` 已推送，Windows 70/70、课程 29/29、109/109 Git 资产、历史 V2 24/24 及三组 SQLite 合成回归通过；69 在用音频 276 次速度实测。P4.2 全量原生 113/52 和 19 张真实截图、同 SHA Release iPhoneOS/未签名 IPA、iPhone 12 真机、人工听感仍待。原 Windows 听说整合版和 R2 不改。1 月 2 日复查免费额度；P4.3/P5 等另行授权。详见 [07H 实施结果](P4.2-07H-RESULTS.md)。
+
+## 2026-12-23 — 07H 第三轮独立 Review 整改（仍在 P4.2）
+
+用户以 `4df1eb5105e7b66452a3938977b22e1a3733b2b3` 为审查基线，明确授权本轮四项源码核实、窄修、回归与两类独立复审：P1 跨自由探索/关联练习返回旧小结的正式 revision 与原小结保留；P2 仅对实际输出设备变化停双路声音/循环、取消自动推进；P2 随机查询的页面、会话和版本闸；P3 待练弹层明确首页与关闭，沿用安全停播/保存路径。阶段仍只在 07H，不改 Windows 成品、Kristin/Sam 分工、旧数据架构和原 R2；本次不启动 macOS Actions、签名、打包、发布或真机部署。[第三轮验收与复审](P4.2-07H-R3-REVIEW.md)。

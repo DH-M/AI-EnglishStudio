@@ -54,3 +54,15 @@ P1 历史候选和测试记录见 [P1 验收记录](P1-RESULTS.md)。
 保留 Today、Explore、欢迎与旧引导、正式旧课程和录音；增量迁移只验证独立历史夹具，不访问个人真实数据。允许正式离线课程与持久化，不新增麦克风采集、识别、口语评分、AI、个人语料或自适应复习。Windows 本地检查与原生结果分开记录。
 
 交付门槛：Windows 离线体验、数据迁移与保全、分项复审、macOS 原生具名测试、原生截图、与验证提交一致的未签名 IPA 及 iPhone 12 清单。当前 R2 未进行新 macOS 构建（Actions 免费计算额度耗尽），未真机验收；集成开发不等待构建额度，免费额度内再执行关键原生验证。不得付费扩容、合并默认分支、签名或发布。阶段止于集成包交付与真机反馈整改；P4.3 须另行授权。
+
+## 2026-12-23 — P4.2 V2.0 and 07G execution authorization
+
+The user explicitly authorized V2.0 and 07G; the older accelerated brief is superseded only where inconsistent. Continue the existing integration branch, baseline `1a19d982d7a9cfdaa3bd59800d87d92719daaeba`. R2 remains isolated and not device-accepted. Do not merge the default branch.
+
+- [ ] P4.2.1: independent listening entry, six word-only prompts (Sam), stable four core and sixteen extension tasks; guide/new/recovered users without early answer leakage.
+- [ ] P4.2.2: valid object interactions, feedback end + 0.8s + one automatic transition, explicit pause/help/interruption recovery, guided composite action and legal seeded random rounds; preserve actual room layout.
+- [ ] P4.2.3: six Kristin word cards, local translations, independent chunks, linked practice, per-profile cross-day queue and factual summary with active practice duration.
+- [ ] P4.2.4: existing optional XP/targets/badges and historical data; new modes never expand core 4 or exceed 20 XP/day; append-only migrations only as needed.
+- [ ] P4.2.5: Windows offline v2, content/license review, independent engineering and teaching reviews, 07G T01–T16 and V2.0 V01–V14, legacy R1/R2 coverage, exact reviewed SHA macOS build and named tests; then one unsigned ARM64 iPhoneOS IPA and iPhone 12 checklist. Real device and professional listening remain distinct gates.
+
+Conditional: natural variants, fading prompts, next to only if validated; disclose omissions. No P4.3 implementation, cloud AI, new speech capture, actual user DB access, signing, paid construction or publishing. Mac free quota remains an external condition to verify before dispatch. [Acceptance matrix](P4.2-V20-ACCEPTANCE.md).

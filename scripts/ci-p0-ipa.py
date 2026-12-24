@@ -146,7 +146,7 @@ def verify_macho(path: Path) -> str:
 def main() -> None:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     if sys.platform != "darwin" or not authorized_event(os.environ, event, package=True):
-        raise PackageError("no authorized private release-candidate event")
+        raise PackageError("no authorized public/private release-candidate event")
     # Verify directly from official run/job/artifact metadata again at packaging;
     # the Linux preflight result is not a local-file authorization bypass.
     from p42_build import verify_from_environment, VerificationError

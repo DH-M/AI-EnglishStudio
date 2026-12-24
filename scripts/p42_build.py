@@ -16,13 +16,13 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from p1_ci_context import CONFIG, REPO, p42_mode
+from p1_ci_context import CONFIG, REPO, p42_mode, repository_visibility
 from p1_assets import rules, unique
 
 ROOT = Path(__file__).resolve().parents[1]
 BRANCH = CONFIG["candidateRef"].removeprefix("refs/heads/")
 WORKFLOW = CONFIG["buildWorkflow"]
-SCHEMA = 1
+SCHEMA = 2
 API = "https://api.github.com/repos/" + REPO
 MAX_RECORD = 1024 * 1024
 FULL_STEPS = (
@@ -81,7 +81,7 @@ def context():
     env = os.environ
     event = read_json(env["GITHUB_EVENT_PATH"])
     mode = p42_mode(env, event)
-    require(mode is not None, "not an authorized private manual integration build")
+    require(mode is not None, "not an authorized public/private manual integration build")
     sha = env["GITHUB_SHA"]
     require(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip() == sha,
             "checked-out source differs from trigger")
@@ -131,7 +131,7 @@ def normalized_cases(names):
 
 
 def make_record():
-    mode, _ = context()
+    mode, event = context()
     require(mode == "full" and os.environ["GITHUB_JOB"] == "full", "only full verification may issue a record")
     out, gates = evidence(), gate_contract()
     ios = read_json(out / "simulator-summary.json")
@@ -172,8 +172,8 @@ def make_record():
                 "supporting evidence upload not verified")
         support[key] = {"id": int(artifact_id), "digest": "sha256:" + digest}
     now = utc_now()
-    record = {"schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO,
-              "branch": BRANCH, "sha": os.environ["GITHUB_SHA"], "workflow": WORKFLOW,
+    record = {"schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO, "repositoryId": CONFIG["repositoryId"],
+              "visibility": repository_visibility(event["repository"]), "branch": BRANCH, "sha": os.environ["GITHUB_SHA"], "workflow": WORKFLOW,
               "workflowSha": os.environ["GITHUB_WORKFLOW_SHA"], "runId": int(os.environ["GITHUB_RUN_ID"]),
               "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "finishedAt": now,
               "runner": "macos-15", "image": next((x for x in lines if x.startswith("Runner image: ")), ""),
@@ -203,7 +203,7 @@ def check_timing(rows, expected=TIMED_FULL):
 
 def check_record(record, sha, run_id, attempt, gates):
     require(isinstance(record, dict) and all(record.get(k) == v for k, v in {
-        "schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO,
+        "schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO, "repositoryId": CONFIG["repositoryId"],
         "branch": BRANCH, "sha": sha, "workflow": WORKFLOW, "workflowSha": sha,
         "runId": run_id, "runAttempt": attempt, "runner": "macos-15",
         "xcode": "16.4", "xcodeBuild": "16F6", "sdk": "18.5",
@@ -211,6 +211,7 @@ def check_record(record, sha, run_id, attempt, gates):
         "resources": {"count": gates["resourceCount"], "bundleVerified": True},
         "restartVerified": True, "gateSha256": gates["sha256"],
     }.items()), "record identity, counts, named cases, resource or gate digest mismatch")
+    require(record.get("visibility") in ("public", "private"), "verification repository visibility missing or invalid")
     screenshots = record.get("screenshots") or {}
     hashes = screenshots.get("sha256") or {}
     require(screenshots.get("count") == len(gates["screenshots"]) and
@@ -300,10 +301,11 @@ def list_all(api, path, key):
     raise VerificationError("API listing exceeds verification bound")
 
 
-def verify_steps(jobs, name, required):
+def verify_steps(jobs, name, required, label):
     matched = [j for j in jobs if j.get("name") == name]
     require(len(matched) == 1 and matched[0].get("status") == "completed" and
             matched[0].get("conclusion") == "success", f"{name} job did not succeed")
+    require(matched[0].get("labels") == [label], f"{name} did not use the approved standard runner label")
     steps = matched[0].get("steps", [])
     for step in required:
         rows = [s for s in steps if s.get("name") == step]
@@ -317,12 +319,12 @@ def parse_timestamp(s):
     return value
 
 
-def verify_candidate(api, sha, run_id, gates, now=None):
+def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, now=None):
     """Only official API metadata plus its digest-bound record, never user JSON."""
     require(re.fullmatch("[0-9a-f]{40}", sha) and type(run_id) is int and run_id > 0, "invalid SHA or run ID")
     repo = api.get("")
-    require(repo.get("full_name") == REPO and repo.get("private") is True and type(repo.get("id")) is int,
-            "repository is not the authorized private repository")
+    require(dispatch_visibility in ("public", "private") and repository_visibility(repo) == dispatch_visibility,
+            "repository visibility does not match this exact authorized dispatch; start a fresh run")
     wf = api.get("/actions/workflows/p42-ios.yml")
     require(wf.get("path") == WORKFLOW and type(wf.get("id")) is int and wf.get("state") == "active",
             "formal workflow not available; register it on the default branch first")
@@ -340,8 +342,8 @@ def verify_candidate(api, sha, run_id, gates, now=None):
     attempt = run.get("run_attempt")
     require(type(attempt) is int and attempt == 1, "run attempt was not a fresh authorized dispatch")
     jobs = list_all(api, f"/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", "jobs")
-    verify_steps(jobs, "Preflight", PREFLIGHT_STEPS)
-    verify_steps(jobs, "Full Verification", FULL_STEPS)
+    verify_steps(jobs, "Preflight", PREFLIGHT_STEPS, "ubuntu-24.04")
+    verify_steps(jobs, "Full Verification", FULL_STEPS, "macos-15")
     artifacts = list_all(api, f"/actions/runs/{run_id}/artifacts?per_page=100", "artifacts")
     now = now or dt.datetime.now(dt.timezone.utc)
     names = [f"p42-{kind}-{run_id}-{attempt}" for kind in ("full-verification", "full-evidence", "visual-review")]
@@ -371,6 +373,7 @@ def verify_candidate(api, sha, run_id, gates, now=None):
                 "unexpected verification artifact ZIP layout")
         record = json.loads(archive.read(files[0]), object_pairs_hook=unique)
     check_record(record, sha, run_id, attempt, gates)
+    require(record["visibility"] == dispatch_visibility == repository_visibility(repo), "visibility changed since Mode B; run a fresh Full Verification")
     expected_support = {key: {"id": item["id"], "digest": item["digest"]}
                         for key, item in zip(("reports", "visual"), found[1:])}
     require(record["supportingArtifacts"] == expected_support, "supporting artifacts do not match the Mode B receipt")
@@ -385,17 +388,27 @@ def verify_from_environment():
     mode, event = context()
     require(mode == "candidate", "Mode C is required")
     run = int(event["inputs"]["verification_run_id"])
-    result = verify_candidate(GithubAPI(os.environ.get("GH_TOKEN")), os.environ["GITHUB_SHA"], run, gate_contract())
+    result = verify_candidate(GithubAPI(os.environ.get("GH_TOKEN")), os.environ["GITHUB_SHA"], run, gate_contract(),
+                              dispatch_visibility=repository_visibility(event["repository"]))
     summary(f"Trusted Mode B verified for exact SHA: run {result['runId']}, attempt {result['runAttempt']}.")
     return result
+
+
+def verify_live_repository(api, event):
+    """Recheck actual repository state before consuming either runner (and again on Mac)."""
+    expected = repository_visibility(event.get("repository"))
+    require(expected in ("public", "private") and repository_visibility(api.get("")) == expected,
+            "repository visibility changed after dispatch; stop before building")
+    return expected
 
 
 def main():
     action = sys.argv[1]
     if action == "authorize":
-        mode, _ = context()
+        mode, event = context()
+        verify_live_repository(GithubAPI(os.environ.get("GH_TOKEN")), event)
         gate_contract()
-        summary(f"Authorized private manual mode: {mode}; source {os.environ['GITHUB_SHA']}")
+        summary(f"Authorized manual mode: {mode}; source {os.environ['GITHUB_SHA']}")
     elif action == "timed":
         context()
         timed(sys.argv[2], sys.argv[3:])

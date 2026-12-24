@@ -1,10 +1,20 @@
-"""Shared P1 product configuration and private runner event restrictions (no secrets)."""
+"""Shared P1 configuration and exact repository/runner authorization (no secrets)."""
 import json
 import pathlib
 import re
 import sys
 CONFIG = json.loads((pathlib.Path(__file__).resolve().parents[1] / "ios/p1-build.json").read_bytes())
 REPO = "DH-M/AI-EnglishStudio"
+
+
+def repository_visibility(repo):
+    """Only the exact repository may use P4.2 public/private mode; reject internal or ambiguous metadata."""
+    if not isinstance(repo, dict) or repo.get("full_name") != REPO or type(repo.get("id")) is not int or repo["id"] != CONFIG["repositoryId"]:
+        return None
+    if type(repo.get("private")) is not bool:
+        return None
+    visible = "private" if repo["private"] else "public"
+    return visible if repo.get("visibility") == visible else None
 
 
 def p42_mode(env, event):
@@ -16,7 +26,7 @@ def p42_mode(env, event):
             "true", "github-hosted", REPO, "workflow_dispatch", CONFIG["candidateRef"],
             REPO + "/" + CONFIG["buildWorkflow"] + "@" + CONFIG["candidateRef"]):
         return None
-    if repo.get("full_name") != REPO or repo.get("private") is not True:
+    if repository_visibility(repo) is None or env.get("GITHUB_REPOSITORY_ID") != str(CONFIG["repositoryId"]):
         return None
     sha = env.get("GITHUB_SHA", "")
     if not re.fullmatch("[0-9a-f]{40}", sha) or env.get("GITHUB_WORKFLOW_SHA") != sha:

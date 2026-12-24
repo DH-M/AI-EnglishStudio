@@ -14,12 +14,12 @@ SHA="a"*40
 RUN,ATTEMPT=12345,1
 NOW=dt.datetime(2026,12,24,10,tzinfo=dt.timezone.utc)
 
-def event(mode="candidate",run="12345"):
-    return {"repository":{"full_name":REPO,"private":True},"inputs":{"build_mode":mode,"verification_run_id":run,"expected_sha":SHA,"confirm_free_quota":"true"}}
+def event(mode="candidate",run="12345",private=True):
+    return {"repository":{"full_name":REPO,"id":CONFIG["repositoryId"],"private":private,"visibility":"private" if private else "public"},"inputs":{"build_mode":mode,"verification_run_id":run,"expected_sha":SHA,"confirm_free_quota":"true"}}
 
 def env(mode="candidate",job=None,host="macOS"):
     return dict(GITHUB_ACTIONS="true",RUNNER_OS=host,RUNNER_ENVIRONMENT="github-hosted",
-                GITHUB_REPOSITORY=REPO,GITHUB_JOB=job or mode,GITHUB_EVENT_NAME="workflow_dispatch",
+                GITHUB_REPOSITORY=REPO,GITHUB_REPOSITORY_ID=str(CONFIG["repositoryId"]),GITHUB_JOB=job or mode,GITHUB_EVENT_NAME="workflow_dispatch",
                 GITHUB_REF=CONFIG["candidateRef"],GITHUB_WORKFLOW_REF=REPO+"/"+WORKFLOW+"@"+CONFIG["candidateRef"],
                 GITHUB_SHA=SHA,GITHUB_WORKFLOW_SHA=SHA,GITHUB_RUN_ATTEMPT='1',GITHUB_ACTOR='DH-M',GITHUB_TRIGGERING_ACTOR='DH-M')
 
@@ -39,7 +39,7 @@ class P42CandidateContractTests(unittest.TestCase):
             self.assertEqual(job["runs-on"],"macos-15")
             self.assertEqual(job["needs"],"preflight")
             for required in ("needs.preflight.result == 'success'",f"inputs.build_mode == '{mode}'",
-                "github.event_name == 'workflow_dispatch'","github.event.repository.private == true",
+                "github.event_name == 'workflow_dispatch'","github.repository_id == '1501670139'","(github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private')",
                 "github.ref == '"+CONFIG["candidateRef"]+"'","github.repository == '"+REPO+"'"):
                 self.assertIn(required,job["if"])
         self.assertEqual(CONFIG["bundle"],"com.dhm.aienglishstudio.spike")
@@ -91,14 +91,14 @@ class P42CandidateContractTests(unittest.TestCase):
                       {"GITHUB_WORKFLOW_SHA":"b"*40},{"GITHUB_WORKFLOW_REF":"evil"},
                       {"RUNNER_OS":"Linux"},{"GITHUB_ACTIONS":"false"}):
             self.assertIsNone(p42_mode(env()|patch,event()))
-        for repo in ({"full_name":REPO,"private":False},{"full_name":"fork/repo","private":True},{"full_name":REPO,"private":"true"}):
+        for repo in ({"full_name":REPO,"id":CONFIG["repositoryId"],"private":False,"visibility":"private"},{"full_name":"fork/repo","id":CONFIG["repositoryId"],"private":True},{"full_name":REPO,"id":CONFIG["repositoryId"],"private":"true"},{"full_name":REPO,"id":999,"private":False}):
             self.assertIsNone(p42_mode(env(),event()|{"repository":repo}))
 
 class FixtureAPI:
     def __init__(self):
         self.gates=gate_contract()
-        source={"id":100,"full_name":REPO}
-        self.repo=source|{"private":True}
+        source={"id":CONFIG["repositoryId"],"full_name":REPO}
+        self.repo=source|{"private":True,"visibility":"private"}
         self.workflow={"id":200,"path":WORKFLOW,"state":"active"}
         self.run={"id":RUN,"workflow_id":200,"path":WORKFLOW,"event":"workflow_dispatch",
                   "head_branch":BRANCH,"head_sha":SHA,"status":"completed","conclusion":"success",
@@ -106,7 +106,7 @@ class FixtureAPI:
                   "actor":{"login":"DH-M"},"triggering_actor":{"login":"DH-M"},
                   "created_at":"2026-12-24T08:00:00Z","updated_at":"2026-12-24T09:00:00Z"}
         self.jobs=[self.job("Preflight",PREFLIGHT_STEPS),self.job("Full Verification",FULL_STEPS)]
-        self.record={"schema":SCHEMA,"mode":"full","conclusion":"success","repository":REPO,
+        self.record={"schema":SCHEMA,"mode":"full","conclusion":"success","repository":REPO,"repositoryId":CONFIG["repositoryId"],"visibility":"private",
                      "branch":BRANCH,"sha":SHA,"workflow":WORKFLOW,"workflowSha":SHA,
                      "runId":RUN,"runAttempt":ATTEMPT,"finishedAt":"2026-12-24T08:55:00Z",
                      "runner":"macos-15","image":"Runner image: macos-15 / fixture","xcode":"16.4","xcodeBuild":"16F6","sdk":"18.5",
@@ -120,13 +120,13 @@ class FixtureAPI:
                      "preflightElapsedSeconds":2.0}
         self.artifacts=[{"id":300+i,"name":f"p42-{kind}-{RUN}-{ATTEMPT}","expired":False,
                          "expires_at":"2027-01-10T08:00:00Z","size_in_bytes":100,"digest":"sha256:"+"c"*64,
-                         "workflow_run":{"id":RUN,"head_sha":SHA,"repository_id":100}}
+                         "workflow_run":{"id":RUN,"head_sha":SHA,"repository_id":CONFIG["repositoryId"]}}
                         for i,kind in enumerate(("full-verification","full-evidence","visual-review"))]
         self.record["supportingArtifacts"]={"reports":{"id":301,"digest":self.artifacts[1]["digest"]},"visual":{"id":302,"digest":self.artifacts[2]["digest"]}}
         self.sync_record();self.jobs_count=None;self.artifacts_count=None;self.downloads=0
     @staticmethod
     def job(name,steps):
-        return {"name":name,"status":"completed","conclusion":"success","steps":[{"name":x,"status":"completed","conclusion":"success"} for x in steps]}
+        return {"name":name,"status":"completed","conclusion":"success","labels":["ubuntu-24.04" if name=="Preflight" else "macos-15"],"steps":[{"name":x,"status":"completed","conclusion":"success"} for x in steps]}
     def sync_record(self,name="verification.json"):
         buf=io.BytesIO()
         with zipfile.ZipFile(buf,"w",compression=zipfile.ZIP_DEFLATED) as z:z.writestr(name,json.dumps(self.record))
@@ -147,8 +147,9 @@ class FixtureAPI:
         self.downloads+=1;return self.zip
 
 class P42ProofTests(unittest.TestCase):
-    def verify(self,a):
-        return verify_candidate(a,SHA,RUN,a.gates,now=NOW)
+    def verify(self,a,dispatch_visibility=None):
+        state=dispatch_visibility or a.repo.get("visibility")
+        return verify_candidate(a,SHA,RUN,a.gates,dispatch_visibility=state,now=NOW)
 
     def test_success_requires_official_metadata_and_digest_bound_record(self):
         a=FixtureAPI();proof=self.verify(a)
@@ -157,7 +158,7 @@ class P42ProofTests(unittest.TestCase):
 
     def test_wrong_repo_workflow_and_run_fail_before_download(self):
         for target,key,value in [
-            ("repo","private",False),("repo","full_name","other/repo"),("workflow","path","fake.yml"),("workflow","state","disabled_manually"),
+            ("repo","private",False),("repo","id",999),("repo","full_name","other/repo"),("workflow","path","fake.yml"),("workflow","state","disabled_manually"),
             ("run","head_sha","b"*40),("run","head_branch","main"),("run","workflow_id",999),("run","path","other.yml"),
             ("run","event","push"),("run","status","in_progress"),("run","conclusion","failure"),("run","conclusion","cancelled"),
             ("run","conclusion","skipped"),("run","run_attempt",2),("run","actor",{"login":"other"}),("run","triggering_actor",{"login":"other"}),("run","head_repository",{"id":999,"full_name":REPO})]:
@@ -237,7 +238,7 @@ class P42ProofTests(unittest.TestCase):
             environment={"RUNNER_TEMP":temp,"GITHUB_JOB":"full","GITHUB_SHA":SHA,"GITHUB_WORKFLOW_SHA":SHA,"GITHUB_RUN_ID":str(RUN),
                          "GITHUB_RUN_ATTEMPT":str(ATTEMPT),"P42_PREFLIGHT_TIMING":json.dumps(a.record["preflightStages"]),
                          "P42_REPORT_ID":"301","P42_REPORT_DIGEST":"c"*64,"P42_VISUAL_ID":"302","P42_VISUAL_DIGEST":"c"*64}
-            with patch.dict(os.environ,environment),patch.object(build,"context",return_value=("full",{})),patch.object(build,"summary"):
+            with patch.dict(os.environ,environment),patch.object(build,"context",return_value=("full",event("full",""))),patch.object(build,"summary"):
                 # A valid record must not get rejected by the consumer.
                 build.make_record()
                 record=json.loads((Path(temp)/"p42-verification/verification.json").read_bytes())
@@ -329,3 +330,60 @@ class P42ProofTests(unittest.TestCase):
                  patch.dict(main.__globals__,{"app_tree":lambda *_:self.fail("bundle inspected without proof")}):
                 with self.assertRaises(ns["PackageError"]):main()
             self.assertFalse((Path(tmp)/CONFIG["ipaDirectory"]).exists())
+
+    def test_same_repo_public_and_private_modes_and_provenance(self):
+        for private in (True, False):
+            for mode in CONFIG["buildModes"]:
+                with self.subTest(private=private,mode=mode):
+                    ev=event(mode,"12345" if mode=="candidate" else "",private=private)
+                    self.assertEqual(p42_mode(env(mode),ev),mode)
+                    self.assertEqual(p42_mode(env(mode,"preflight","Linux"),ev),mode)
+                    self.assertEqual(authorized_event(env(mode),ev,package=True),mode=="candidate")
+                    self.assertEqual(authorized_event(env(mode),ev),mode=="full")
+                    self.assertIsNone(p42_mode(env(mode)|{"GITHUB_REPOSITORY_ID":"999"},ev))
+                    self.assertIsNone(p42_mode(env(mode)|{"GITHUB_EVENT_NAME":"pull_request"},ev))
+                    forged=event(mode,"12345" if mode=="candidate" else "",private=private)
+                    forged["repository"]["id"]=999
+                    self.assertIsNone(p42_mode(env(mode),forged))
+            a=FixtureAPI()
+            a.repo["private"]=private;a.repo["visibility"]="private" if private else "public"
+            a.record["visibility"]=a.repo["visibility"];a.sync_record()
+            self.assertEqual(self.verify(a)["runId"],RUN)
+            a.record["repositoryId"]=999;a.sync_record()
+            with self.assertRaises(VerificationError):self.verify(a)
+
+    def test_public_fork_or_internal_and_fake_visibility_denied(self):
+        for visibility in ("internal","",None):
+            ev=event(private=False);ev["repository"]["visibility"]=visibility
+            self.assertIsNone(p42_mode(env(),ev))
+            a=FixtureAPI();a.repo.update(private=False,visibility=visibility)
+            with self.assertRaises(VerificationError):self.verify(a)
+        a=FixtureAPI();a.repo.update(private=False,visibility="public")
+        a.run["head_repository"]["id"]=999
+        with self.assertRaises(VerificationError):self.verify(a)
+
+    def test_visibility_must_be_explicit_and_match_current_mode_b_receipt(self):
+        e=event();e["repository"].pop("visibility")
+        self.assertIsNone(p42_mode(env(),e))
+        a=FixtureAPI();a.repo.pop("visibility")
+        with self.assertRaises(VerificationError):self.verify(a)
+        for private in (True,False):
+            a=FixtureAPI();a.repo.update(private=private,visibility="private" if private else "public")
+            a.record["visibility"]="public" if private else "private";a.sync_record()
+            with self.assertRaises(VerificationError):self.verify(a)
+
+    def test_mode_b_proof_requires_standard_runner_job_labels(self):
+        for index, label in ((0,"self-hosted"),(1,"macos-15-large"),(1,"ubuntu-24.04")):
+            a=FixtureAPI();a.jobs[index]["labels"]=[label]
+            with self.assertRaises(VerificationError):self.verify(a)
+
+    def test_dispatch_live_and_full_visibility_must_all_match(self):
+        from p42_build import verify_live_repository
+        for private in (True,False):
+            a=FixtureAPI()
+            a.repo.update(private=private,visibility="private" if private else "public")
+            a.record["visibility"]=a.repo["visibility"];a.sync_record()
+            other="public" if private else "private"
+            with self.assertRaises(VerificationError):self.verify(a,dispatch_visibility=other)
+            self.assertEqual(verify_live_repository(a,event(private=private)),a.repo["visibility"])
+            with self.assertRaises(VerificationError):verify_live_repository(a,event(private=not private))

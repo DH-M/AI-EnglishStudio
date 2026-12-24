@@ -1,124 +1,345 @@
-# Private P4.2 listening integration; the R2 source branch is unchanged.
-name: P4.2 listening integration
-on:
-  push:
-    branches: ['codex/p42-listening-integration']
-    paths-ignore: ['**/*.md', 'docs/**']
-  pull_request:
-    branches: ['codex/p42-listening-integration']
-    paths-ignore: ['**/*.md', 'docs/**']
-  workflow_dispatch:
-    inputs:
-      unsigned_ipa:
-        description: Package the verified iPhoneOS build for local signing
-        type: boolean
-        required: false
-        default: false
-
-permissions:
-  contents: read
-
-concurrency:
-  group: p42-ios-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  simulator:
-    if: >-
-      github.repository == 'DH-M/AI-EnglishStudio' &&
-      github.event.repository.private == true &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository) &&
-      (github.event_name != 'push' ||
-       contains(github.event.head_commit.message, '[p42-native]') ||
-       contains(github.event.head_commit.message, '[p42-ipa]'))
-    runs-on: macos-15
-    timeout-minutes: 56
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-      P41_PREFER_IPHONE12: "1"
-    steps:
-      - name: Check out the triggering commit
-        id: checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-
-      - name: Record and check the build environment
-        id: preflight
-        run: bash scripts/ci-p0-ios.sh preflight
-
-      - name: Generate and validate the Xcode project twice
-        id: generated
-        run: |
-          python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-          python3 scripts/p1-assets.py ci-sentinel
-          python3 scripts/p1-assets.py stage
-          bash scripts/p1-generate.sh
-          python3 scripts/p1-member-proof.py "$RUNNER_TEMP/p1-bin/xcodegen"
-
-      - name: Test GRDB using the host Swift package
-        timeout-minutes: 8
-        run: bash scripts/ci-p0-ios.sh data
-
-      - name: Build the app and run its hosted unit tests on an iPhone simulator
-        id: simulator
-        if: ${{ success() && steps.generated.outcome == 'success' }}
-        timeout-minutes: 37
-        run: bash scripts/ci-p0-ios.sh simulator
-
-      - name: Verify R2 and formal native screenshots
-        id: visuals
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
-        timeout-minutes: 4
-        run: python3 scripts/p42-snapshots.py
-
-      - name: Retain native visual review images
-        if: ${{ success() && steps.visuals.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: p42-visual-review
-          path: ${{ runner.temp }}/p0-evidence/p42-screenshots/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Verify local database survives app termination and relaunch
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
-        timeout-minutes: 4
-        run: python3 scripts/ci-p0-restart.py
-
-      - name: Compile the unsigned physical-device target and verify permission descriptions
-        id: device
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
-        timeout-minutes: 7
-        run: |
-          bash scripts/ci-p0-ios.sh device
-          python3 scripts/p1-assets.py verify-bundle "$RUNNER_TEMP/$(python3 scripts/p1_ci_context.py deviceDerived)/Build/Products/Release-iphoneos/$(python3 scripts/p1_ci_context.py product).app"
-
-      - name: Package verified iPhoneOS candidate for local signing
-        id: unsigned_ipa
-        if: >-
-          success() && github.ref == 'refs/heads/codex/p42-listening-integration' &&
-          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[p42-ipa]')) ||
-           (github.event_name == 'workflow_dispatch' && inputs.unsigned_ipa))
-        timeout-minutes: 4
-        run: python3 scripts/ci-p0-ipa.py
-
-      - name: Retain the verified P4.2 integration IPA
-        if: ${{ success() && steps.unsigned_ipa.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: p42-iphone12-unsigned-ipa
-          path: ${{ runner.temp }}/p42-unsigned-ipa/
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-      - name: Retain evidence (success or failure; never DerivedData)
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: p42-ios-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/p0-evidence/
-          if-no-files-found: error
-          retention-days: 14
+{
+  "name": "AI English Studio · iOS Build",
+  "run-name": "iOS ${{ inputs.build_mode }} · ${{ github.ref_name }}",
+  "on": {
+    "workflow_dispatch": {
+      "inputs": {
+        "build_mode": {
+          "description": "Quick Build / Full Verification / Candidate IPA",
+          "required": true,
+          "type": "choice",
+          "default": "quick",
+          "options": [
+            "quick",
+            "full",
+            "candidate"
+          ]
+        },
+        "verification_run_id": {
+          "description": "Mode C only: successful Mode B run ID for the exact same commit",
+          "required": false,
+          "type": "string",
+          "default": ""
+        },
+        "expected_sha": {
+          "description": "Exact 40-character branch SHA confirmed by the repository owner",
+          "required": true,
+          "type": "string"
+        },
+        "confirm_free_quota": {
+          "description": "I verified free runner allowance and authorize this exact mode/SHA (no paid build)",
+          "required": true,
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "concurrency": {
+    "group": "p42-manual-ios-${{ github.ref }}",
+    "cancel-in-progress": false
+  },
+  "env": {
+    "P42_BUILD_MODE": "${{ inputs.build_mode }}"
+  },
+  "jobs": {
+    "preflight": {
+      "name": "Preflight",
+      "if": "${{ github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 10,
+      "steps": [
+        {
+          "name": "Check out exact source",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Check authorization, locks and resource inventory",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed basic bash -eo pipefail -c 'python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved ios/Package.resolved.xcode && python3 scripts/p1-assets.py git-audit'"
+        },
+        {
+          "name": "Run complete engineering and synthetic data checks",
+          "timeout-minutes": 6,
+          "run": "python3 scripts/p42_build.py timed engineering bash -eo pipefail -c 'python3 -m unittest discover -s scripts/tests -p \"test_*.py\" && python3 scripts/p42_course.py && python3 scripts/p42-listening-sql.py --observations 30000 && python3 scripts/p42-review-queue-sql.py && python3 scripts/p42-history-sql.py'",
+          "if": "${{ inputs.build_mode == 'full' }}"
+        },
+        {
+          "name": "Verify Mode B before allocating macOS",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py verify-candidate",
+          "if": "${{ inputs.build_mode == 'candidate' }}",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
+        },
+        {
+          "name": "Export full preflight timing",
+          "id": "timing",
+          "if": "${{ inputs.build_mode == 'full' }}",
+          "run": "python3 scripts/p42_build.py export-timing"
+        }
+      ],
+      "outputs": {
+        "timing": "${{ steps.timing.outputs.timing }}"
+      }
+    },
+    "quick": {
+      "name": "Quick Build",
+      "needs": "preflight",
+      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'quick' && github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "runs-on": "macos-15",
+      "timeout-minutes": 28,
+      "env": {
+        "DEVELOPER_DIR": "/Applications/Xcode_16.4.app/Contents/Developer",
+        "P41_PREFER_IPHONE12": "1"
+      },
+      "steps": [
+        {
+          "name": "Check out exact source",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Check authorization and toolchain",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight"
+        },
+        {
+          "name": "Generate and validate project",
+          "timeout-minutes": 5,
+          "run": "python3 scripts/p42_build.py timed generate bash -eo pipefail -c 'python3 scripts/p1-assets.py ci-sentinel && python3 scripts/p1-assets.py stage && bash scripts/p1-generate.sh'"
+        },
+        {
+          "name": "Resolve pinned dependencies",
+          "timeout-minutes": 7,
+          "run": "python3 scripts/p42_build.py timed resolve bash scripts/ci-p0-ios.sh resolve"
+        },
+        {
+          "name": "Compile app and test targets without executing tests",
+          "timeout-minutes": 16,
+          "run": "python3 scripts/p42_build.py timed quick bash scripts/ci-p0-ios.sh quick"
+        },
+        {
+          "name": "Upload quick logs and timing",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "p42-quick-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/p0-evidence/*.json\n${{ runner.temp }}/p0-evidence/*.log\n${{ runner.temp }}/p0-evidence/*.txt",
+            "if-no-files-found": "error",
+            "retention-days": 5
+          },
+          "if": "${{ !cancelled() }}"
+        }
+      ]
+    },
+    "full": {
+      "name": "Full Verification",
+      "needs": "preflight",
+      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'full' && github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "runs-on": "macos-15",
+      "timeout-minutes": 80,
+      "env": {
+        "DEVELOPER_DIR": "/Applications/Xcode_16.4.app/Contents/Developer",
+        "P41_PREFER_IPHONE12": "1",
+        "P42_PREFLIGHT_TIMING": "${{ needs.preflight.outputs.timing }}"
+      },
+      "steps": [
+        {
+          "name": "Check out exact source",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "persist-credentials": false
+          },
+          "id": "checkout"
+        },
+        {
+          "name": "Check authorization and toolchain",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight"
+        },
+        {
+          "name": "Run engineering checks on macOS",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py timed mac-engineering python3 -m unittest discover -s scripts/tests -p 'test_*.py'"
+        },
+        {
+          "name": "Generate and validate project",
+          "timeout-minutes": 7,
+          "run": "python3 scripts/p42_build.py timed generate bash -eo pipefail -c 'python3 scripts/p1-assets.py ci-sentinel && python3 scripts/p1-assets.py stage && bash scripts/p1-generate.sh && python3 scripts/p1-member-proof.py \"$RUNNER_TEMP/p1-bin/xcodegen\"'"
+        },
+        {
+          "name": "Resolve pinned dependencies",
+          "timeout-minutes": 7,
+          "run": "python3 scripts/p42_build.py timed resolve bash scripts/ci-p0-ios.sh resolve"
+        },
+        {
+          "name": "Run SwiftPM and GRDB",
+          "timeout-minutes": 10,
+          "run": "python3 scripts/p42_build.py timed data bash scripts/ci-p0-ios.sh data"
+        },
+        {
+          "name": "Run native XCTest and UI tests",
+          "timeout-minutes": 37,
+          "run": "python3 scripts/p42_build.py timed simulator bash scripts/ci-p0-ios.sh simulator",
+          "id": "simulator"
+        },
+        {
+          "name": "Verify all native screenshots",
+          "timeout-minutes": 4,
+          "run": "python3 scripts/p42_build.py timed screenshots python3 scripts/p42-snapshots.py",
+          "id": "visuals",
+          "if": "${{ !cancelled() && steps.simulator.outcome == 'success' }}"
+        },
+        {
+          "name": "Upload native screenshots",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "p42-visual-review-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/p0-evidence/p42-screenshots/",
+            "if-no-files-found": "error",
+            "retention-days": 21
+          },
+          "if": "${{ !cancelled() && steps.visuals.outcome == 'success' }}",
+          "id": "visual_upload"
+        },
+        {
+          "name": "Verify cross-process persistence",
+          "timeout-minutes": 4,
+          "run": "python3 scripts/p42_build.py timed restart python3 scripts/ci-p0-restart.py",
+          "if": "${{ !cancelled() && steps.simulator.outcome == 'success' }}"
+        },
+        {
+          "name": "Build Release iPhoneOS and verify bundle",
+          "timeout-minutes": 12,
+          "run": "python3 scripts/p42_build.py timed release bash -eo pipefail -c 'bash scripts/ci-p0-ios.sh device && python3 scripts/p1-assets.py verify-bundle \"$RUNNER_TEMP/$(python3 scripts/p1_ci_context.py deviceDerived)/Build/Products/Release-iphoneos/$(python3 scripts/p1_ci_context.py product).app\" | tee \"$RUNNER_TEMP/p0-evidence/bundle-audit.log\"'",
+          "if": "${{ !cancelled() && steps.simulator.outcome == 'success' }}"
+        },
+        {
+          "name": "Upload full verification reports",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "p42-full-evidence-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/p0-evidence/\n!${{ runner.temp }}/p0-evidence/p42-screenshots/**",
+            "if-no-files-found": "error",
+            "retention-days": 21
+          },
+          "if": "${{ !cancelled() && steps.checkout.outcome == 'success' }}",
+          "id": "report_upload"
+        },
+        {
+          "name": "Publish validation record",
+          "timeout-minutes": 2,
+          "run": "python3 scripts/p42_build.py record",
+          "env": {
+            "P42_VISUAL_ID": "${{ steps.visual_upload.outputs.artifact-id }}",
+            "P42_VISUAL_DIGEST": "${{ steps.visual_upload.outputs.artifact-digest }}",
+            "P42_REPORT_ID": "${{ steps.report_upload.outputs.artifact-id }}",
+            "P42_REPORT_DIGEST": "${{ steps.report_upload.outputs.artifact-digest }}"
+          }
+        },
+        {
+          "name": "Upload verification record",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "p42-full-verification-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/p42-verification/verification.json",
+            "if-no-files-found": "error",
+            "retention-days": 21
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "name": "Candidate IPA",
+      "needs": "preflight",
+      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'candidate' && github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "runs-on": "macos-15",
+      "timeout-minutes": 35,
+      "env": {
+        "DEVELOPER_DIR": "/Applications/Xcode_16.4.app/Contents/Developer",
+        "P41_PREFER_IPHONE12": "1"
+      },
+      "steps": [
+        {
+          "name": "Check out exact source",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Recheck trusted Mode B before packaging",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py verify-candidate",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
+        },
+        {
+          "name": "Check authorization and toolchain",
+          "timeout-minutes": 3,
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight"
+        },
+        {
+          "name": "Generate and validate project",
+          "timeout-minutes": 5,
+          "run": "python3 scripts/p42_build.py timed generate bash -eo pipefail -c 'python3 scripts/p1-assets.py ci-sentinel && python3 scripts/p1-assets.py stage && bash scripts/p1-generate.sh'"
+        },
+        {
+          "name": "Resolve pinned dependencies",
+          "timeout-minutes": 7,
+          "run": "python3 scripts/p42_build.py timed resolve bash scripts/ci-p0-ios.sh resolve"
+        },
+        {
+          "name": "Build Release iPhoneOS and verify bundle",
+          "timeout-minutes": 12,
+          "run": "python3 scripts/p42_build.py timed release bash -eo pipefail -c 'bash scripts/ci-p0-ios.sh device && python3 scripts/p1-assets.py verify-bundle \"$RUNNER_TEMP/$(python3 scripts/p1_ci_context.py deviceDerived)/Build/Products/Release-iphoneos/$(python3 scripts/p1_ci_context.py product).app\" | tee \"$RUNNER_TEMP/p0-evidence/bundle-audit.log\"'"
+        },
+        {
+          "name": "Package unsigned verified IPA",
+          "timeout-minutes": 5,
+          "run": "python3 scripts/p42_build.py timed package python3 scripts/ci-p0-ipa.py",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
+        },
+        {
+          "name": "Upload unsigned IPA and checksum",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "p42-iphone12-unsigned-ipa-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/p42-unsigned-ipa/",
+            "retention-days": 14,
+            "if-no-files-found": "error",
+            "compression-level": 0
+          }
+        },
+        {
+          "name": "Upload candidate build logs",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "p42-candidate-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/p0-evidence/*.json\n${{ runner.temp }}/p0-evidence/*.log\n${{ runner.temp }}/p0-evidence/*.txt",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          },
+          "if": "${{ !cancelled() }}"
+        }
+      ]
+    }
+  }
+}

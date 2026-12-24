@@ -147,6 +147,13 @@ def main() -> None:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     if sys.platform != "darwin" or not authorized_event(os.environ, event, package=True):
         raise PackageError("no authorized private release-candidate event")
+    # Verify directly from official run/job/artifact metadata again at packaging;
+    # the Linux preflight result is not a local-file authorization bypass.
+    from p42_build import verify_from_environment, VerificationError
+    try:
+        verification = verify_from_environment()
+    except (VerificationError, OSError, ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile) as exc:
+        raise PackageError("trusted Mode B verification unavailable; rerun full verification") from exc
     sha = os.environ["GITHUB_SHA"]
     run_id, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
     if (
@@ -199,9 +206,18 @@ def main() -> None:
             "signing": "linker-ad-hoc" if "linker-ad-hoc" in states else "unsigned",
             "requiresLocalSigning": True, "xcodeVersion": "16.4", "xcodeBuild": "16F6",
             "marketingVersion": info["CFBundleShortVersionString"], "buildNumber": info["CFBundleVersion"],
-            "sdkVersion": sdk, "packageFiles": len(entries),
+            "sdkVersion": sdk, "packageFiles": len(entries), "verification": verification,
         }
         (validated / "package.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        (validated / "BUILD-AND-INSTALL.txt").write_text(
+            f"AI English Studio unsigned iPhoneOS candidate\nSource SHA: {sha}\n"
+            f"Candidate Run: {run_id} (attempt {attempt})\n"
+            f"Full Verification Run: {verification['runId']} (attempt {verification['runAttempt']})\n"
+            f"Bundle: {BUNDLE}; {manifest['marketingVersion']} ({manifest['buildNumber']}); ARM64\n"
+            f"SHA-256: {checksum}\n"
+            "Verify the checksum before local signing. Use the same existing local signing identity for an upgrade.\n"
+            "Do not uninstall or erase existing learning data. No signing or physical-device test occurred in CI.\n",
+            encoding="utf-8")
         out = root / CONFIG["ipaDirectory"]
         if out.exists():
             raise PackageError("refusing to replace previously published IPA artifacts")

@@ -12,16 +12,15 @@ class RunnerTests(unittest.TestCase):
     def setUp(self):
         self.env = {"GITHUB_ACTIONS":"true","RUNNER_OS":"macOS","RUNNER_ENVIRONMENT":"github-hosted",
                     "GITHUB_REPOSITORY":REPO,"GITHUB_JOB":"simulator","GITHUB_EVENT_NAME":"push",
-                    "GITHUB_REF":CONFIG["candidateRef"]}
-        self.event = {"repository":{"full_name":REPO,"private":True},"head_commit":{"message":"build " + CONFIG["candidateMarker"]}}
+                    "GITHUB_REF":"refs/heads/spike/p0-ios"}
+        self.event = {"repository":{"full_name":REPO,"private":True},"head_commit":{"message":"build [p42-ipa]"}}
 
-    def test_candidate_requires_opt_in_and_correct_ref(self):
-        self.assertTrue(authorized_event(self.env, self.event, package=True))
-        self.assertFalse(authorized_event(self.env, self.event | {"head_commit":{"message":"old [p3-ipa]"}}, package=True))
-        self.assertFalse(authorized_event(self.env, self.event | {"head_commit":{}}, package=True))
-        self.assertFalse(authorized_event(self.env | {"GITHUB_REF":"refs/heads/main"}, self.event, package=True))
-        self.assertTrue(authorized_event(self.env | {"GITHUB_EVENT_NAME":"workflow_dispatch"},
-                                        self.event | {"inputs":{"unsigned_ipa":"true"}}, package=True))
+    def test_historical_spike_can_verify_but_not_package_p42(self):
+        self.assertTrue(authorized_event(self.env,self.event))
+        self.assertFalse(authorized_event(self.env,self.event,package=True))
+        self.assertFalse(authorized_event(self.env | {"GITHUB_REF":CONFIG["candidateRef"]},self.event,package=True))
+        self.assertFalse(authorized_event(self.env | {"GITHUB_EVENT_NAME":"workflow_dispatch"},
+                                         self.event | {"inputs":{"unsigned_ipa":"true"}},package=True))
 
     def test_pr_test_only_own_private_repository(self):
         env = self.env | {"GITHUB_EVENT_NAME":"pull_request","GITHUB_REF":"refs/pull/5/merge"}

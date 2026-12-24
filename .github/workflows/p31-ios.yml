@@ -27,6 +27,7 @@ jobs:
     if: >-
       github.repository == 'DH-M/AI-EnglishStudio' &&
       github.event.repository.private == true &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/p3-1-design-alignment') &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-15
     timeout-minutes: 40

@@ -43,6 +43,12 @@
     "EnglishStudioShellUITests": []
   },
   "candidateRef": "refs/heads/codex/p42-listening-integration",
-  "candidateMarker": "[p42-ipa]",
-  "ipaDirectory": "p42-unsigned-ipa"
+  "ipaDirectory": "p42-unsigned-ipa",
+  "buildWorkflow": ".github/workflows/p42-ios.yml",
+  "buildModes": [
+    "quick",
+    "full",
+    "candidate"
+  ],
+  "buildOwner": "DH-M"
 }

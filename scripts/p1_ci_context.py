@@ -7,8 +7,49 @@ CONFIG = json.loads((pathlib.Path(__file__).resolve().parents[1] / "ios/p1-build
 REPO = "DH-M/AI-EnglishStudio"
 
 
+def p42_mode(env, event):
+    """Fail closed for all integration events, including legacy commit markers."""
+    repo = event.get("repository") or {}
+    if (env.get("GITHUB_ACTIONS"), env.get("RUNNER_ENVIRONMENT"),
+        env.get("GITHUB_REPOSITORY"), env.get("GITHUB_EVENT_NAME"),
+        env.get("GITHUB_REF"), env.get("GITHUB_WORKFLOW_REF")) != (
+            "true", "github-hosted", REPO, "workflow_dispatch", CONFIG["candidateRef"],
+            REPO + "/" + CONFIG["buildWorkflow"] + "@" + CONFIG["candidateRef"]):
+        return None
+    if repo.get("full_name") != REPO or repo.get("private") is not True:
+        return None
+    sha = env.get("GITHUB_SHA", "")
+    if not re.fullmatch("[0-9a-f]{40}", sha) or env.get("GITHUB_WORKFLOW_SHA") != sha:
+        return None
+    if (env.get("GITHUB_ACTOR", "").casefold() != CONFIG["buildOwner"].casefold() or
+            env.get("GITHUB_TRIGGERING_ACTOR", "").casefold() != CONFIG["buildOwner"].casefold() or
+            env.get("GITHUB_RUN_ATTEMPT") != "1"):
+        return None
+    inputs = event.get("inputs") or {}
+    if inputs.get("expected_sha") != sha or inputs.get("confirm_free_quota") not in (True, "true"):
+        return None
+    mode = inputs.get("build_mode")
+    run = inputs.get("verification_run_id", "")
+    if mode not in CONFIG["buildModes"] or not isinstance(run, str):
+        return None
+    if (mode == "candidate" and not re.fullmatch("[1-9][0-9]{0,19}", run)) or (mode != "candidate" and run != ""):
+        return None
+    job, os_name = env.get("GITHUB_JOB"), env.get("RUNNER_OS")
+    if (job, os_name) not in {("preflight", "Linux"), (mode, "macOS")}:
+        return None
+    return mode
+
+
 def authorized_event(env, event, *, package=False):
-    if (env.get("GITHUB_ACTIONS"), env.get("RUNNER_OS"), env.get("RUNNER_ENVIRONMENT"),
+    if env.get("GITHUB_REF") == CONFIG["candidateRef"]:
+        mode = p42_mode(env, event)
+        if package:
+            return mode == "candidate" and env.get("GITHUB_JOB") == "candidate"
+        return mode == "full" and env.get("GITHUB_JOB") == "full"
+    # Historical workflows run their own branch's pinned copy of this script.
+    # Preserve read-only legacy simulator/PR checks in this integration checkout,
+    # but never permit a historical branch to package the P4.2 candidate.
+    if package or (env.get("GITHUB_ACTIONS"), env.get("RUNNER_OS"), env.get("RUNNER_ENVIRONMENT"),
         env.get("GITHUB_REPOSITORY"), env.get("GITHUB_JOB")) != (
             "true", "macOS", "github-hosted", REPO, "simulator"):
         return False
@@ -16,22 +57,14 @@ def authorized_event(env, event, *, package=False):
     if repo.get("full_name") != REPO or repo.get("private") is not True:
         return False
     name, ref = env.get("GITHUB_EVENT_NAME"), env.get("GITHUB_REF", "")
-    branches = CONFIG["approvedBranches"]
+    branches = [b for b in CONFIG["approvedBranches"] if "refs/heads/" + b != CONFIG["candidateRef"]]
     if name == "pull_request":
         pr = event.get("pull_request") or {}
         head, base = pr.get("head") or {}, pr.get("base") or {}
-        return (not package and bool(re.fullmatch(r"refs/pull/[1-9]\d*/merge", ref))
+        return (bool(re.fullmatch(r"refs/pull/[1-9]\d*/merge", ref))
                 and (head.get("repo") or {}).get("full_name") == REPO
                 and (base.get("repo") or {}).get("full_name") == REPO and base.get("ref") in branches)
-    if name not in ("push", "workflow_dispatch") or ref not in {"refs/heads/" + b for b in branches}:
-        return False
-    if not package:
-        return True
-    if ref != CONFIG["candidateRef"]:
-        return False
-    if name == "push":
-        return CONFIG["candidateMarker"] in (event.get("head_commit") or {}).get("message", "").lower()
-    return (event.get("inputs") or {}).get("unsigned_ipa") in (True, "true")
+    return name in ("push", "workflow_dispatch") and ref in {"refs/heads/" + b for b in branches}
 
 
 if __name__ == "__main__":

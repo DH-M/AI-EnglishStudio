@@ -17,7 +17,13 @@ printf '%s\n' "$version"
 ln -s "$gen" "$RUNNER_TEMP/p1-bin/xcodegen"
 # A new checkout must not supply a checked-in/stale Xcode project.
 test ! -e ios/EnglishStudioSpike.xcodeproj
-for n in 1 2; do
+generations=(1 2)
+case "${P42_BUILD_MODE:-}" in
+  quick|candidate) generations=(1) ;;
+  full|"") ;;
+  *) exit 64 ;;
+esac
+for n in "${generations[@]}"; do
   if [[ "$n" == 2 ]]; then
     # Move the first generated bundle into job-owned scratch; generation 2 starts clean.
     test -d ios/EnglishStudioSpike.xcodeproj
@@ -26,7 +32,9 @@ for n in 1 2; do
   "$gen" generate --spec ios/project.yml
   python3 scripts/p1_project_contract.py > "$toolroot/generation-$n.json"
 done
-cmp "$toolroot/generation-1.json" "$toolroot/generation-2.json"
+if [[ "${#generations[@]}" == 2 ]]; then
+  cmp "$toolroot/generation-1.json" "$toolroot/generation-2.json"
+fi
 cp "$toolroot/generation-1.json" "$RUNNER_TEMP/p0-evidence/project-contract.json"
 
 # XcodeGen emits the PBX file/scheme, but not always the project's implicit workspace.

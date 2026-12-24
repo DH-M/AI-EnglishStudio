@@ -27,6 +27,7 @@ jobs:
     if: >-
       github.repository == 'DH-M/AI-EnglishStudio' &&
       github.event.repository.private == true &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/feat/p4-1-native-my-room') &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-15
     timeout-minutes: 40

@@ -62,8 +62,8 @@ check_data_tests() {
 }
 
 case "${1:-}" in
-  preflight|data|simulator|device) ;;
-  *) printf >&2 'Usage: bash scripts/ci-p0-ios.sh {preflight|data|simulator|device}\n'; exit 64 ;;
+  preflight|data|resolve|quick|simulator|device) ;;
+  *) printf >&2 'Usage: bash scripts/ci-p0-ios.sh {preflight|data|resolve|quick|simulator|device}\n'; exit 64 ;;
 esac
 
 : "${RUNNER_TEMP:?Set RUNNER_TEMP to a fresh scratch directory for the CI evidence.}"
@@ -78,6 +78,31 @@ derived="$RUNNER_TEMP/$(cfg derived)"
 device_derived="$RUNNER_TEMP/$(cfg deviceDerived)"
 out="$RUNNER_TEMP/$(cfg evidence)"
 mkdir -p "$out"
+# New integration modes share the pinned on-run Xcode source checkout. Historical
+# workflows use their unchanged branch scripts and default behavior.
+package_args=()
+package_checkouts="$derived/SourcePackages/checkouts"
+device_checkouts="$device_derived/SourcePackages/checkouts"
+if [[ -n "${P42_BUILD_MODE:-}" ]]; then
+  case "$P42_BUILD_MODE" in quick|full|candidate) ;; *) exit 64;; esac
+  package_args=(-clonedSourcePackagesDirPath "$RUNNER_TEMP/p42-source-packages")
+  package_checkouts="$RUNNER_TEMP/p42-source-packages/checkouts"
+  device_checkouts="$package_checkouts"
+fi
+resolve_packages() {
+  xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project "$proj" \
+    -scheme "$scheme" -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} \
+    2>&1 | sanitize | tee "$out/xcode-resolve.log"
+  xlock="$proj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+  python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved "$xlock"
+  cp "$xlock" "$out/xcode-Package.resolved.json"
+  python3 scripts/p1-checkout.py "$package_checkouts" "$out/grdb-xcode-checkout.json"
+}
+check_resolved() {
+  xlock="$proj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+  python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved "$xlock"
+  python3 scripts/p1-checkout.py "$package_checkouts" "$out/grdb-xcode-checkout.json"
+}
 case "$1" in
   preflight)
     {
@@ -93,6 +118,7 @@ case "$1" in
       [[ "$(xcrun --sdk "$sdk" --show-sdk-version)" == 18.5 ]] || { echo "$sdk 18.5 required" >&2; exit 1; }
     done
     grep -qx 'Build version 16F6' "$out/toolchain.log"
+    if [[ "${P42_BUILD_MODE:-}" == "candidate" || "${P42_BUILD_MODE:-}" == "quick" ]]; then exit 0; fi
     selected="iPhone 16"
     if [[ "${P41_PREFER_IPHONE12:-0}" == "1" ]]; then
       if xcrun simctl list devices available --json | PREFERRED_IOS_SIM="iPhone 12" choose_device > "$out/simulator-id.txt" 2>/dev/null; then
@@ -116,22 +142,28 @@ case "$1" in
     check_data_tests "$out/grdb.log" "$out/grdb-tests.json"
     python3 scripts/p1-checkout.py packages/LocalDataSpike/.build/checkouts "$out/grdb-host-checkout.json"
     ;;
+  resolve)
+    resolve_packages
+    ;;
+  quick)
+    check_resolved
+    xcodebuild -project "$proj" -scheme "$scheme" \
+      -configuration Debug -destination 'generic/platform=iOS Simulator' \
+      -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} \
+      -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+      build-for-testing 2>&1 | sanitize | tee "$out/quick-build.log"
+    python3 scripts/p1-checkout.py "$package_checkouts" "$out/grdb-xcode-checkout.json"
+    ;;
   simulator)
     read -r udid < "$out/simulator-id.txt"
     read -r model < "$out/simulator-model.txt"
     printf 'Selected %s / iOS 18.5 (%s)\n' "$model" "$udid"
-    xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project "$proj" \
-      -scheme "$scheme" -derivedDataPath "$derived" \
-      2>&1 | sanitize | tee "$out/xcode-resolve.log"
-    xlock="$proj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-    python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved "$xlock"
-    cp "$xlock" "$out/xcode-Package.resolved.json"
-    python3 scripts/p1-checkout.py "$derived/SourcePackages/checkouts" "$out/grdb-xcode-checkout.json"
+    if [[ -n "${P42_BUILD_MODE:-}" ]]; then check_resolved; else resolve_packages; fi
     # Limit the runner to one simulator and a non-parallel test lane.
     xcodebuild -project "$proj" -scheme "$scheme" \
       -configuration Debug -destination "platform=iOS Simulator,id=$udid" \
       -destination-timeout 90 -parallel-testing-enabled NO \
-      -derivedDataPath "$derived" -resultBundlePath "$out/AppTests.xcresult" \
+      -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO test 2>&1 | sanitize | tee "$out/simulator.log"
     xcrun xcresulttool get test-results summary --path "$out/AppTests.xcresult" \
       > "$out/simulator-summary.json"
@@ -142,9 +174,9 @@ case "$1" in
   device)
     xcodebuild -project "$proj" -scheme "$scheme" \
       -configuration Release -destination 'generic/platform=iOS' -sdk iphoneos \
-      -derivedDataPath "$device_derived" \
+      -derivedDataPath "$device_derived" ${package_args[@]+"${package_args[@]}"} \
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | sanitize | tee "$out/device-build.log"
-    python3 scripts/p1-checkout.py "$device_derived/SourcePackages/checkouts" "$out/grdb-device-checkout.json"
+    python3 scripts/p1-checkout.py "$device_checkouts" "$out/grdb-device-checkout.json"
     python3 - "$device_derived/Build/Products/Release-iphoneos/$product.app/Info.plist" <<'PY'
 import pathlib, plistlib, sys
 with pathlib.Path(sys.argv[1]).open("rb") as stream:

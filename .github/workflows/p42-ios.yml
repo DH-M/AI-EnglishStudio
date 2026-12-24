@@ -49,7 +49,7 @@
   "jobs": {
     "preflight": {
       "name": "Preflight",
-      "if": "${{ github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "if": "${{ github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && (github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private') && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
       "runs-on": "ubuntu-24.04",
       "timeout-minutes": 10,
       "steps": [
@@ -64,7 +64,10 @@
         {
           "name": "Check authorization, locks and resource inventory",
           "timeout-minutes": 3,
-          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed basic bash -eo pipefail -c 'python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved ios/Package.resolved.xcode && python3 scripts/p1-assets.py git-audit'"
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed basic bash -eo pipefail -c 'python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved ios/Package.resolved.xcode && python3 scripts/p1-assets.py git-audit'",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
         },
         {
           "name": "Run complete engineering and synthetic data checks",
@@ -95,7 +98,7 @@
     "quick": {
       "name": "Quick Build",
       "needs": "preflight",
-      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'quick' && github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'quick' && github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && (github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private') && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
       "runs-on": "macos-15",
       "timeout-minutes": 28,
       "env": {
@@ -114,7 +117,10 @@
         {
           "name": "Check authorization and toolchain",
           "timeout-minutes": 3,
-          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight"
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
         },
         {
           "name": "Generate and validate project",
@@ -147,7 +153,7 @@
     "full": {
       "name": "Full Verification",
       "needs": "preflight",
-      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'full' && github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'full' && github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && (github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private') && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
       "runs-on": "macos-15",
       "timeout-minutes": 80,
       "env": {
@@ -168,7 +174,10 @@
         {
           "name": "Check authorization and toolchain",
           "timeout-minutes": 3,
-          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight"
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
         },
         {
           "name": "Run engineering checks on macOS",
@@ -265,7 +274,7 @@
     "candidate": {
       "name": "Candidate IPA",
       "needs": "preflight",
-      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'candidate' && github.repository == 'DH-M/AI-EnglishStudio' && github.event.repository.private == true && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
+      "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'candidate' && github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && (github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private') && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true }}",
       "runs-on": "macos-15",
       "timeout-minutes": 35,
       "env": {
@@ -292,7 +301,10 @@
         {
           "name": "Check authorization and toolchain",
           "timeout-minutes": 3,
-          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight"
+          "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
         },
         {
           "name": "Generate and validate project",

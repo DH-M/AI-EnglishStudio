@@ -100,6 +100,17 @@ class NativeNavigationContract(unittest.TestCase):
         self.assertIn("await model.settleForHome()", exit_handler)
         self.assertIn("abandon=true", exit_handler)
 
+    def test_word_card_sheet_defaults_large_preserving_both_detents_and_content_order(self):
+        view = contents(ROOM / "P42ListeningView.swift")
+        cards = contents(ROOM / "P42FormalPanels.swift")
+        self.assertIn('panelDetent = p == .cards ? .large : .medium', view)
+        self.assertIn('.presentationDetents([.medium,.large],selection:$panelDetent)', view)
+        self.assertIn('"p42f.cards.scroll"', view)
+        self.assertIn('.accessibilityAddTraits(opened == card.id ? .isSelected : [])', cards)
+        self.assertLess(cards.index('P42CardDetail('), cards.index('model.changeDeck("card"'))
+        self.assertIn('model.disclose("card",applies:', cards)
+        self.assertIn('model.reportPresented("card",applies:', cards)
+
     def test_linked_sheet_interactive_dismissal_cancels_before_binding_is_cleared(self):
         source = contents(ROOM / "P42FreeExploration.swift")
         self.assertIn(".sheet(item:cardSheet,onDismiss:", source)

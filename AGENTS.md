@@ -38,3 +38,5 @@
 - Intel Full native tests are bounded at 110 min (job 150 min), release step at 25 min (Candidate job 50 min), based on actual standard Intel runner throughput; ARM retains 37/80/12/35 min. Never treat timeout/partial native results as a pass.
 
 - Hosted Full only: require selected synthetic iOS 18.5 simulator boot readiness. One fresh whole-suite retry on exact AX runner initialization timeout with no failed/uncompleted test case or started UI case; preserve first log/xcresult separately. No local or real device reset; no partial evidence or retries of failed assertions. Re-run all exact native gates.
+
+- Native Full run 51522473927 executed all 145 iOS cases: 142 passed, 3 UI failed; 52 host passed. Only repair P2 recording test activation geometry, jointly visible actual large-type drag endpoints and reachable selected word-card sheet, preserving original case identities, interaction, audio and persistence assertions and content order. No result override, test skipping, P4.3/P5, or claimed successful IPA before actual gates.

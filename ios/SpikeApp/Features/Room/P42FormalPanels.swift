@@ -18,6 +18,7 @@ struct P42FormalCards: View {
                     opened = card.id
                 }
             }.frame(minHeight:44).accessibilityIdentifier("p42f.card."+card.objectID)
+                .accessibilityAddTraits(opened == card.id ? .isSelected : [])
             if opened == card.id {
                 VStack(alignment:.leading,spacing:9) {
                     if let task = model.node {

@@ -107,3 +107,5 @@ Public transition completed after audit. Initial ARM Quick succeeded; Full had n
 Intel Full 51500351080 timed out in test 122 (52/52 host and 121 iOS cases passed in logs, no assertion failures recorded). Increase Intel-only finite CI budgets; all exact gates and tests retained. No Full proof or IPA yet.
 
 Native 51515215130 host 52/52 and hosted XCTest 114/114; UI runner failed at AX initialization. Add CI-only simulator readiness and a single exact-error fresh complete suite retry; original full gate remains mandatory.
+
+Full 51522473927 complete native execution 142/145, 52/52 host; actual UI issues isolated, targeted correction and exact full rerun required. No IPA.

@@ -24,6 +24,7 @@ struct P42ListeningView: View {
     @State private var homeTicket:UUID?
     @StateObject private var model: P42ListeningModel
     @State private var panel: Panel?
+    @State private var panelDetent:PresentationDetent = .medium
     @State private var skipConfirm = false
     @AppStorage("p42.formal.goal.v1") private var goal = 2
     @AppStorage("p42.formal.showGrowth.v1") private var showGrowth = true
@@ -100,12 +101,13 @@ struct P42ListeningView: View {
                                 if p == .cards { P42FormalCards(course:c,model:model) }
                                 if p == .listen,let t = model.node { P42FormalListeningPanel(course:c,node:t,model:model).onAppear { model.reportPresented("chunk",applies:true) } }
                             }.padding().disabled(model.busy)
-                        }.background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
+                        }.accessibilityIdentifier(p == .cards ? "p42f.cards.scroll" : "p42f.reference.scroll")
+                            .background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar { ToolbarItem(placement:.cancellationAction) { homeButton }; ToolbarItem(placement:.confirmationAction) {
                                 Button("关闭") { model.stop("sheetClosed"); panel = nil }.accessibilityIdentifier("p42f.closeHelp")
                             } }
-                    }.presentationDetents([.medium,.large])
+                    }.presentationDetents([.medium,.large],selection:$panelDetent)
                 }
             }
             .alert("这一步还不能确认",isPresented:$abandon) {
@@ -310,6 +312,7 @@ struct P42ListeningView: View {
     private func open(_ p:Panel) {
         guard model.ready else { return }
         model.closeHelp()
+        panelDetent = p == .cards ? .large : .medium
         if p == .listen { model.disclose("chunk",applies:true) { panel = p } }
         else { panel = p }
         if p == .help { model.fact("helpMenuOpened") }

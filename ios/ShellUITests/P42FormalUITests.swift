@@ -43,6 +43,88 @@ final class P42FormalUITests: XCTestCase {
         return item
     }
 
+    // Hearing the prompt can scroll the room partially above the viewport.
+    // For a real drag (and pixel comparison) all three original scene frames
+    // must be visible at once; reaching the book alone is not sufficient.
+    @MainActor private func visibleDragRoom(_ app: XCUIApplication,
+                                            file: StaticString = #filePath, line: UInt = #line)
+        -> (book: XCUIElement, desk: XCUIElement, cup: XCUIElement) {
+        let book = e(app,"p42f.object.book"), desk = e(app,"p42f.object.desk"), cup = e(app,"p42f.object.cup")
+        for item in [book,desk,cup] {
+            XCTAssertTrue(item.waitForExistence(timeout:7),file:file,line:line)
+        }
+        func viewport() -> CGRect {
+            var v = app.frame
+            let scroll = app.scrollViews.firstMatch
+            if scroll.exists { v = v.intersection(scroll.frame) }
+            let nav = app.navigationBars.firstMatch, tabs = app.tabBars.firstMatch
+            let top = nav.exists && v.intersects(nav.frame) ? max(v.minY,nav.frame.maxY) : v.minY
+            let bottom = tabs.exists && v.intersects(tabs.frame) ? min(v.maxY,tabs.frame.minY) : v.maxY
+            return CGRect(x:v.minX,y:top,width:v.width,height:max(0,bottom-top)).insetBy(dx:1,dy:2)
+        }
+        for iteration in 0...10 {
+            let v = viewport(), frames = [book.frame,desk.frame,cup.frame]
+            let union = frames.reduce(CGRect.null) { $0.union($1) }
+            let valid = frames.allSatisfy { !$0.isNull && !$0.isEmpty && !$0.isInfinite }
+            if valid && !v.isNull && v.contains(union) && book.isHittable && desk.isHittable { return (book,desk,cup) }
+            guard iteration < 10, !v.isNull, !v.isEmpty, !union.isInfinite,
+                  v.height > 200, union.height < v.height, app.frame.height > 0 else { break }
+            // Move the joint scene toward the center by measured overflow;
+            // small real margin drags avoid overshooting a narrow visible band.
+            let shift:CGFloat
+            if union.minY < v.minY { shift = min(v.height*0.22, v.minY-union.minY+12) }
+            else if union.maxY > v.maxY { shift = -min(v.height*0.22, union.maxY-v.maxY+12) }
+            else {
+                let centerDelta = v.midY-union.midY
+                shift = abs(centerDelta) > 12
+                    ? max(-v.height*0.12,min(v.height*0.12,centerDelta))
+                    : (iteration.isMultiple(of:2) ? 18 : -18)
+            }
+            let a=app.coordinate(withNormalizedOffset:.init(dx:0.035,dy:0.50))
+            let b=app.coordinate(withNormalizedOffset:.init(dx:0.035,dy:0.50+shift/app.frame.height))
+            a.press(forDuration:0.12,thenDragTo:b)
+        }
+        XCTFail("Book and desk must be simultaneously hittable within complete visible scene frames",file:file,line:line)
+        return (book,desk,cup)
+    }
+
+    // The full-height word card is a distinct vertical scroll surface.
+    // Resolve and scroll inside it, not in the obscured parent practice view.
+    @MainActor private func tapCard(_ app: XCUIApplication, _ id: String,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let scroll = app.scrollViews.matching(identifier:"p42f.cards.scroll").firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout:10), "Card sheet missing",file:file,line:line)
+        let target = scroll.buttons.matching(identifier:id).firstMatch
+        for towardTop in [false,true] {
+            for iteration in 0...7 {
+                guard scroll.exists else { XCTFail("Card sheet dismissed during scroll",file:file,line:line); return }
+                let visible = scroll.frame.intersection(app.frame)
+                if target.exists {
+                    let f = target.frame
+                    if !f.isEmpty && !f.isNull && !f.isInfinite &&
+                        visible.contains(f) && target.isHittable {
+                        let enabled = XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:target)
+                        XCTAssertEqual(XCTWaiter.wait(for:[enabled],timeout:8),.completed,id,file:file,line:line)
+                        guard scroll.exists, scroll.frame.intersection(app.frame).contains(target.frame) else {
+                            XCTFail("Card action moved outside its sheet: "+id,file:file,line:line); return
+                        }
+                        XCTAssertTrue(target.isHittable,id,file:file,line:line)
+                        target.tap()
+                        return
+                    }
+                }
+                guard iteration < 7 else { break }
+                let from = scroll.coordinate(withNormalizedOffset:.init(dx:0.10,dy:0.75))
+                let to = scroll.coordinate(withNormalizedOffset:.init(dx:0.10,dy:0.35))
+                let f = target.exists ? target.frame : .null
+                let upToTarget = !f.isNull && !f.isEmpty ? f.minY < visible.minY : towardTop
+                if upToTarget { to.press(forDuration:0.12,thenDragTo:from) }
+                else { from.press(forDuration:0.12,thenDragTo:to) }
+            }
+        }
+        XCTFail("Card action must be visibly reachable within its sheet: "+id,file:file,line:line)
+    }
+
     @MainActor private func tap(_ app: XCUIApplication, _ id: String,
                                 file: StaticString = #filePath, line: UInt = #line) {
         let item = reachable(app, id, file: file, line: line)
@@ -238,8 +320,12 @@ final class P42FormalUITests: XCTestCase {
             return available.first { "p42f.step.W-"+$0 == step.identifier }
         }
         guard let parent = currentWord(excluding:[]) else { return XCTFail("No actual word mode") }
-        tap(app,"p42f.cards"); tap(app,"p42f.card."+parent)
-        tap(app,"p42f.card.practice.W-"+parent)
+        tap(app,"p42f.cards")
+        tapCard(app,"p42f.card."+parent)
+        let selectedCard = app.buttons.matching(identifier:"p42f.card."+parent).firstMatch
+        let disclosed = XCTNSPredicateExpectation(predicate:NSPredicate(format:"selected == true"),object:selectedCard)
+        XCTAssertEqual(XCTWaiter.wait(for:[disclosed],timeout:10),.completed,"Card must actually open")
+        tapCard(app,"p42f.card.practice.W-"+parent)
         state(app,"W-"+parent)
         tap(app,"p42f.card.return")
         state(app,"W-"+parent)
@@ -358,12 +444,12 @@ final class P42FormalUITests: XCTestCase {
         state(app, "S05")
         noAnswer(app, ["Put the book on the desk", "把书放在书桌上", "把书放到书桌上"])
         hear(app)
-        let book = reachable(app, "p42f.object.book")
-        let desk = e(app, "p42f.object.desk")
-        XCTAssertTrue(desk.isHittable)
+        let visibleRoom = visibleDragRoom(app)
+        let book = visibleRoom.book, desk = visibleRoom.desk
+        XCTAssertTrue(book.isHittable && desk.isHittable)
         let start = book.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
         let end = desk.coordinate(withNormalizedOffset: .init(dx: 0.68, dy: 0.5))
-        let old = book.frame, cup = e(app, "p42f.object.cup").frame
+        let old = book.frame, cup = visibleRoom.cup.frame
         let blueBefore = try blueCoverFraction(app.screenshot(), in: old, screen: app.frame)
         XCTAssertGreaterThan(blueBefore, 0.035, "The chair hotspot must actually show a blue cover before dragging.")
         snap(app, "P42-FormalLarge")

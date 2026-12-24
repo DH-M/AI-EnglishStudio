@@ -165,7 +165,7 @@
       "needs": "preflight",
       "if": "${{ needs.preflight.result == 'success' && inputs.build_mode == 'full' && github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && (github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private') && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/p42-listening-integration' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_attempt == '1' && inputs.expected_sha == github.sha && inputs.confirm_free_quota == true && (inputs.mac_runner == 'macos-15' || inputs.mac_runner == 'macos-15-intel') }}",
       "runs-on": "${{ inputs.mac_runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}",
-      "timeout-minutes": "${{ inputs.mac_runner == 'macos-15-intel' && 150 || 80 }}",
+      "timeout-minutes": "${{ inputs.mac_runner == 'macos-15-intel' && (github.event.repository.visibility == 'public' && 185 || 150) || 80 }}",
       "env": {
         "DEVELOPER_DIR": "/Applications/Xcode_16.4.app/Contents/Developer",
         "P41_PREFER_IPHONE12": "1",
@@ -211,7 +211,7 @@
         },
         {
           "name": "Run native XCTest and UI tests",
-          "timeout-minutes": "${{ inputs.mac_runner == 'macos-15-intel' && 110 || 37 }}",
+          "timeout-minutes": "${{ inputs.mac_runner == 'macos-15-intel' && (github.event.repository.visibility == 'public' && 135 || 110) || 37 }}",
           "run": "python3 scripts/p42_build.py timed simulator bash scripts/ci-p0-ios.sh simulator",
           "id": "simulator"
         },

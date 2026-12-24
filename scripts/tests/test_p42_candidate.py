@@ -9,7 +9,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
 from p1_ci_context import CONFIG,REPO,authorized_event,p42_mode
-from p42_build import BRANCH,WORKFLOW,SCHEMA,FULL_STEPS,PREFLIGHT_STEPS,TIMED_FULL,VerificationError,gate_contract,sha256,test_totals,verify_candidate
+from p42_build import BRANCH,WORKFLOW,SCHEMA,FULL_STEPS,PREFLIGHT_STEPS,TIMED_FULL,VerificationError,gate_contract,sha256,test_totals,verify_candidate,check_timing
 SHA="a"*40
 RUN,ATTEMPT=12345,1
 NOW=dt.datetime(2026,12,24,10,tzinfo=dt.timezone.utc)
@@ -66,6 +66,24 @@ class P42CandidateContractTests(unittest.TestCase):
             for step in j["steps"]:
                 if "uses" in step:self.assertRegex(step["uses"],r"@[a-f0-9]{40}$")
                 self.assertNotIn("$"+"{{ inputs.",step.get("run",""))
+
+    def test_intel_simulator_closeout_timing_keeps_all_other_bounds(self):
+        rows = [{"stage":x,"seconds":2,"startedAt":"2026-12-24T08:00:00Z","exitCode":0} for x in TIMED_FULL]
+        simulator = next(r for r in rows if r["stage"] == "simulator")
+        simulator["seconds"] = 8100
+        check_timing(rows, runner_label="macos-15-intel", visibility="public")
+        with self.assertRaises(VerificationError):
+            check_timing(rows, runner_label="macos-15", visibility="public")
+        simulator["seconds"] = 7201
+        with self.assertRaises(VerificationError):
+            check_timing(rows, runner_label="macos-15-intel", visibility="private")
+        simulator["seconds"] = 8101
+        with self.assertRaises(VerificationError):
+            check_timing(rows, runner_label="macos-15-intel", visibility="public")
+        simulator["seconds"] = 2
+        rows[0]["seconds"] = 7201
+        with self.assertRaises(VerificationError):
+            check_timing(rows, runner_label="macos-15-intel", visibility="public")
 
     def test_mode_and_package_authorization(self):
         for mode in CONFIG["buildModes"]:

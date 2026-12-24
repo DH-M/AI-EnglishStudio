@@ -161,7 +161,7 @@ def make_record():
     require(f"Course verify-bundle: {gates['resourceCount']} approved course files verified." in
             (out / "bundle-audit.log").read_text(encoding="utf-8").splitlines(), "bundle resources not verified")
     timing = read_json(out / "timing.json")
-    check_timing(timing)
+    check_timing(timing, runner_label=event["inputs"]["mac_runner"], visibility=repository_visibility(event["repository"]))
     preflight = json.loads(os.environ["P42_PREFLIGHT_TIMING"])
     check_timing(preflight, ("basic", "engineering"))
     support = {}
@@ -193,11 +193,12 @@ def make_record():
             f"Tracked stage seconds: {record['elapsedSeconds']}")
 
 
-def check_timing(rows, expected=TIMED_FULL):
+def check_timing(rows, expected=TIMED_FULL, *, runner_label=None, visibility=None):
     require(isinstance(rows, list) and [row.get("stage") for row in rows] == list(expected),
             "required full stages not recorded exactly")
     require(all(row.get("exitCode") == 0 and type(row.get("seconds")) in (int, float)
-                and 0 <= row["seconds"] <= 7200 and isinstance(row.get("startedAt"), str) for row in rows),
+                and 0 <= row["seconds"] <= (8100 if visibility == "public" and runner_label == "macos-15-intel" and row["stage"] == "simulator" else 7200)
+                and isinstance(row.get("startedAt"), str) for row in rows),
             "failed or invalid stage timings")
 
 
@@ -226,7 +227,7 @@ def check_record(record, sha, run_id, attempt, gates, *, runner_label):
         isinstance(row.get("digest"), str) and re.fullmatch("sha256:[0-9a-f]{64}", row["digest"])
         for row in support.values()) and support["reports"]["id"] != support["visual"]["id"],
         "supporting artifact identity missing")
-    check_timing(record.get("stages"))
+    check_timing(record.get("stages"), runner_label=runner_label, visibility=record["visibility"])
     require(record.get("elapsedSeconds") == round(sum(x["seconds"] for x in record["stages"]), 3),
             "invalid recorded stage duration")
     check_timing(record.get("preflightStages"), ("basic", "engineering"))

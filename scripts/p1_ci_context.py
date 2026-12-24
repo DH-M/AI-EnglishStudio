@@ -38,6 +38,9 @@ def p42_mode(env, event):
     inputs = event.get("inputs") or {}
     if inputs.get("expected_sha") != sha or inputs.get("confirm_free_quota") not in (True, "true"):
         return None
+    runner = inputs.get("mac_runner")
+    if runner not in CONFIG["macRunners"]:
+        return None
     mode = inputs.get("build_mode")
     run = inputs.get("verification_run_id", "")
     if mode not in CONFIG["buildModes"] or not isinstance(run, str):
@@ -46,6 +49,8 @@ def p42_mode(env, event):
         return None
     job, os_name = env.get("GITHUB_JOB"), env.get("RUNNER_OS")
     if (job, os_name) not in {("preflight", "Linux"), (mode, "macOS")}:
+        return None
+    if env.get("RUNNER_ARCH") != ("X64" if job == "preflight" else CONFIG["macRunners"][runner]):
         return None
     return mode
 

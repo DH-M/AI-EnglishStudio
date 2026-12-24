@@ -22,7 +22,7 @@ from p1_assets import rules, unique
 ROOT = Path(__file__).resolve().parents[1]
 BRANCH = CONFIG["candidateRef"].removeprefix("refs/heads/")
 WORKFLOW = CONFIG["buildWorkflow"]
-SCHEMA = 2
+SCHEMA = 3
 API = "https://api.github.com/repos/" + REPO
 MAX_RECORD = 1024 * 1024
 FULL_STEPS = (
@@ -176,7 +176,7 @@ def make_record():
               "visibility": repository_visibility(event["repository"]), "branch": BRANCH, "sha": os.environ["GITHUB_SHA"], "workflow": WORKFLOW,
               "workflowSha": os.environ["GITHUB_WORKFLOW_SHA"], "runId": int(os.environ["GITHUB_RUN_ID"]),
               "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "finishedAt": now,
-              "runner": "macos-15", "image": next((x for x in lines if x.startswith("Runner image: ")), ""),
+              "runner": event["inputs"]["mac_runner"], "runnerArchitecture": os.environ["RUNNER_ARCH"], "image": next((x for x in lines if x.startswith("Runner image: ")), ""),
               "xcode": "16.4", "xcodeBuild": "16F6", "sdk": "18.5",
               "ios": test_totals(gates["ios"]), "host": test_totals(gates["host"]),
               "screenshots": {"count": len(hashes), "sha256": hashes, "simulator": meta["deviceType"]},
@@ -184,7 +184,7 @@ def make_record():
               "restartVerified": True, "gateSha256": gates["sha256"], "supportingArtifacts": support,
               "stages": timing, "elapsedSeconds": round(sum(x["seconds"] for x in timing), 3),
               "preflightStages": preflight, "preflightElapsedSeconds": round(sum(x["seconds"] for x in preflight), 3)}
-    check_record(record, record["sha"], record["runId"], record["runAttempt"], gates)
+    check_record(record, record["sha"], record["runId"], record["runAttempt"], gates, runner_label=event["inputs"]["mac_runner"])
     record_dir = Path(os.environ["RUNNER_TEMP"]) / "p42-verification"
     record_dir.mkdir()
     (record_dir / "verification.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
@@ -201,11 +201,12 @@ def check_timing(rows, expected=TIMED_FULL):
             "failed or invalid stage timings")
 
 
-def check_record(record, sha, run_id, attempt, gates):
+def check_record(record, sha, run_id, attempt, gates, *, runner_label):
+    require(runner_label in CONFIG["macRunners"], "non-standard macOS runner label")
     require(isinstance(record, dict) and all(record.get(k) == v for k, v in {
         "schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO, "repositoryId": CONFIG["repositoryId"],
         "branch": BRANCH, "sha": sha, "workflow": WORKFLOW, "workflowSha": sha,
-        "runId": run_id, "runAttempt": attempt, "runner": "macos-15",
+        "runId": run_id, "runAttempt": attempt, "runner": runner_label, "runnerArchitecture": CONFIG["macRunners"][runner_label],
         "xcode": "16.4", "xcodeBuild": "16F6", "sdk": "18.5",
         "ios": test_totals(gates["ios"]), "host": test_totals(gates["host"]),
         "resources": {"count": gates["resourceCount"], "bundleVerified": True},
@@ -319,9 +320,10 @@ def parse_timestamp(s):
     return value
 
 
-def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, now=None):
+def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, runner_label, now=None):
     """Only official API metadata plus its digest-bound record, never user JSON."""
     require(re.fullmatch("[0-9a-f]{40}", sha) and type(run_id) is int and run_id > 0, "invalid SHA or run ID")
+    require(runner_label in CONFIG["macRunners"], "non-standard macOS runner label")
     repo = api.get("")
     require(dispatch_visibility in ("public", "private") and repository_visibility(repo) == dispatch_visibility,
             "repository visibility does not match this exact authorized dispatch; start a fresh run")
@@ -343,7 +345,7 @@ def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, now=None):
     require(type(attempt) is int and attempt == 1, "run attempt was not a fresh authorized dispatch")
     jobs = list_all(api, f"/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", "jobs")
     verify_steps(jobs, "Preflight", PREFLIGHT_STEPS, "ubuntu-24.04")
-    verify_steps(jobs, "Full Verification", FULL_STEPS, "macos-15")
+    verify_steps(jobs, "Full Verification", FULL_STEPS, runner_label)
     artifacts = list_all(api, f"/actions/runs/{run_id}/artifacts?per_page=100", "artifacts")
     now = now or dt.datetime.now(dt.timezone.utc)
     names = [f"p42-{kind}-{run_id}-{attempt}" for kind in ("full-verification", "full-evidence", "visual-review")]
@@ -372,7 +374,7 @@ def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, now=None):
                 not files[0].is_dir() and files[0].file_size <= MAX_RECORD and not files[0].flag_bits & 1,
                 "unexpected verification artifact ZIP layout")
         record = json.loads(archive.read(files[0]), object_pairs_hook=unique)
-    check_record(record, sha, run_id, attempt, gates)
+    check_record(record, sha, run_id, attempt, gates, runner_label=runner_label)
     require(record["visibility"] == dispatch_visibility == repository_visibility(repo), "visibility changed since Mode B; run a fresh Full Verification")
     expected_support = {key: {"id": item["id"], "digest": item["digest"]}
                         for key, item in zip(("reports", "visual"), found[1:])}
@@ -381,7 +383,7 @@ def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, now=None):
     require(parse_timestamp(run["created_at"]) <= parse_timestamp(record["finishedAt"]) <=
             parse_timestamp(run["updated_at"]) <= now + dt.timedelta(minutes=5), "record timestamp not bound to run")
     return {"runId": run_id, "runAttempt": attempt, "artifactId": artifact["id"],
-            "artifactDigest": artifact["digest"], "supportingArtifacts": expected_support, "sha": sha, "verifiedAt": utc_now()}
+            "artifactDigest": artifact["digest"], "supportingArtifacts": expected_support, "sha": sha, "runner": runner_label, "verifiedAt": utc_now()}
 
 
 def verify_from_environment():
@@ -389,7 +391,7 @@ def verify_from_environment():
     require(mode == "candidate", "Mode C is required")
     run = int(event["inputs"]["verification_run_id"])
     result = verify_candidate(GithubAPI(os.environ.get("GH_TOKEN")), os.environ["GITHUB_SHA"], run, gate_contract(),
-                              dispatch_visibility=repository_visibility(event["repository"]))
+                              dispatch_visibility=repository_visibility(event["repository"]), runner_label=event["inputs"]["mac_runner"])
     summary(f"Trusted Mode B verified for exact SHA: run {result['runId']}, attempt {result['runAttempt']}.")
     return result
 

@@ -51,5 +51,9 @@
     "candidate"
   ],
   "buildOwner": "DH-M",
-  "repositoryId": 1501670139
+  "repositoryId": 1501670139,
+  "macRunners": {
+    "macos-15": "ARM64",
+    "macos-15-intel": "X64"
+  }
 }

@@ -100,3 +100,6 @@ Conditional: natural variants, fading prompts, next to only if validated; disclo
 用户正式授权仅在公开风险审查通过后对指定仓库 Public 切换、工作流单文件注册和 Quick/Full/Candidate 原生验证。三模式已固定仓库名称及 immutable ID 1501670139，同时接受明确 private/public；禁止 internal、缺少/矛盾 visibility、fork/PR、冒用 repo ID、错误 owner/ref/SHA 或重跑。正式 Linux preflight 和 Mac 开始用官方 API 核对当前 visibility 与 dispatch 一致；Mode B schema 2 凭据含仓库 ID、visibility，Mode C 要求同 SHA、同 visibility、官方 run/attempt/所有门禁及准确标准 runner labels（ubuntu-24.04、macos-15），不得跨可见性沿用旧 B。切换 visibility 后如需打包应先新 B。历史 branch 仍 Private-only；默认 P0 仅登记 workflow 文件，不合并 P4.2 产品代码。
 
 当前功能基线不变，Windows 工程 94 项、109 资产、三组 SQL 和 P4.0 音频/交付回归通过，原生 145/52/19 待实际运行。公开前审查另存用户交付目录，不将敏感检查细节或文件发到公开仓库。来源许可确认、原数据及现有资源保留，不新增 P4.3/P5，不签名、不部署、不创建公开 Release。
+
+### P4.2 Public native build capacity contingency (2026-12-24)
+Public transition completed after audit. Initial ARM Quick succeeded; Full had no runner allocation, no native tests. Explicit standard Intel fallback preserves all native gates and same-SHA evidence; A/B/C must be repeated before candidate delivery. No P4.3/P5, signing, deployment or real-device acceptance.

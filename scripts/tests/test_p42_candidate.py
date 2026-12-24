@@ -14,11 +14,11 @@ SHA="a"*40
 RUN,ATTEMPT=12345,1
 NOW=dt.datetime(2026,12,24,10,tzinfo=dt.timezone.utc)
 
-def event(mode="candidate",run="12345",private=True):
-    return {"repository":{"full_name":REPO,"id":CONFIG["repositoryId"],"private":private,"visibility":"private" if private else "public"},"inputs":{"build_mode":mode,"verification_run_id":run,"expected_sha":SHA,"confirm_free_quota":"true"}}
+def event(mode="candidate",run="12345",private=True,runner="macos-15"):
+    return {"repository":{"full_name":REPO,"id":CONFIG["repositoryId"],"private":private,"visibility":"private" if private else "public"},"inputs":{"build_mode":mode,"verification_run_id":run,"expected_sha":SHA,"confirm_free_quota":"true","mac_runner":runner}}
 
-def env(mode="candidate",job=None,host="macOS"):
-    return dict(GITHUB_ACTIONS="true",RUNNER_OS=host,RUNNER_ENVIRONMENT="github-hosted",
+def env(mode="candidate",job=None,host="macOS",runner="macos-15"):
+    return dict(GITHUB_ACTIONS="true",RUNNER_OS=host,RUNNER_ARCH="X64" if host=="Linux" else CONFIG["macRunners"][runner],RUNNER_ENVIRONMENT="github-hosted",
                 GITHUB_REPOSITORY=REPO,GITHUB_REPOSITORY_ID=str(CONFIG["repositoryId"]),GITHUB_JOB=job or mode,GITHUB_EVENT_NAME="workflow_dispatch",
                 GITHUB_REF=CONFIG["candidateRef"],GITHUB_WORKFLOW_REF=REPO+"/"+WORKFLOW+"@"+CONFIG["candidateRef"],
                 GITHUB_SHA=SHA,GITHUB_WORKFLOW_SHA=SHA,GITHUB_RUN_ATTEMPT='1',GITHUB_ACTOR='DH-M',GITHUB_TRIGGERING_ACTOR='DH-M')
@@ -36,7 +36,7 @@ class P42CandidateContractTests(unittest.TestCase):
         self.assertEqual(wf["jobs"]["preflight"]["runs-on"],"ubuntu-24.04")
         for mode in CONFIG["buildModes"]:
             job=wf["jobs"][mode]
-            self.assertEqual(job["runs-on"],"macos-15")
+            self.assertEqual(job["runs-on"],"$"+"{{ inputs.mac_runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}")
             self.assertEqual(job["needs"],"preflight")
             for required in ("needs.preflight.result == 'success'",f"inputs.build_mode == '{mode}'",
                 "github.event_name == 'workflow_dispatch'","github.repository_id == '1501670139'","(github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private')",
@@ -109,7 +109,7 @@ class FixtureAPI:
         self.record={"schema":SCHEMA,"mode":"full","conclusion":"success","repository":REPO,"repositoryId":CONFIG["repositoryId"],"visibility":"private",
                      "branch":BRANCH,"sha":SHA,"workflow":WORKFLOW,"workflowSha":SHA,
                      "runId":RUN,"runAttempt":ATTEMPT,"finishedAt":"2026-12-24T08:55:00Z",
-                     "runner":"macos-15","image":"Runner image: macos-15 / fixture","xcode":"16.4","xcodeBuild":"16F6","sdk":"18.5",
+                     "runner":"macos-15","runnerArchitecture":"ARM64","image":"Runner image: macos-15 / fixture","xcode":"16.4","xcodeBuild":"16F6","sdk":"18.5",
                      "ios":test_totals(self.gates["ios"]),"host":test_totals(self.gates["host"]),
                      "screenshots":{"count":len(self.gates["screenshots"]),"simulator":"iPhone 12","sha256":{x+".png":"b"*64 for x in self.gates["screenshots"]}},
                      "resources":{"count":self.gates["resourceCount"],"bundleVerified":True},
@@ -147,9 +147,9 @@ class FixtureAPI:
         self.downloads+=1;return self.zip
 
 class P42ProofTests(unittest.TestCase):
-    def verify(self,a,dispatch_visibility=None):
+    def verify(self,a,dispatch_visibility=None,runner_label="macos-15"):
         state=dispatch_visibility or a.repo.get("visibility")
-        return verify_candidate(a,SHA,RUN,a.gates,dispatch_visibility=state,now=NOW)
+        return verify_candidate(a,SHA,RUN,a.gates,dispatch_visibility=state,runner_label=runner_label,now=NOW)
 
     def test_success_requires_official_metadata_and_digest_bound_record(self):
         a=FixtureAPI();proof=self.verify(a)
@@ -236,13 +236,13 @@ class P42ProofTests(unittest.TestCase):
             (out/"toolchain.log").write_text("Runner image: macos-15 / fixture\nXcode 16.4\nBuild version 16F6\n18.5\n",encoding="utf-8")
             (out/"bundle-audit.log").write_text(f"Course verify-bundle: {g['resourceCount']} approved course files verified.\n",encoding="utf-8")
             environment={"RUNNER_TEMP":temp,"GITHUB_JOB":"full","GITHUB_SHA":SHA,"GITHUB_WORKFLOW_SHA":SHA,"GITHUB_RUN_ID":str(RUN),
-                         "GITHUB_RUN_ATTEMPT":str(ATTEMPT),"P42_PREFLIGHT_TIMING":json.dumps(a.record["preflightStages"]),
+                         "GITHUB_RUN_ATTEMPT":str(ATTEMPT),"RUNNER_ARCH":"ARM64","P42_PREFLIGHT_TIMING":json.dumps(a.record["preflightStages"]),
                          "P42_REPORT_ID":"301","P42_REPORT_DIGEST":"c"*64,"P42_VISUAL_ID":"302","P42_VISUAL_DIGEST":"c"*64}
             with patch.dict(os.environ,environment),patch.object(build,"context",return_value=("full",event("full",""))),patch.object(build,"summary"):
                 # A valid record must not get rejected by the consumer.
                 build.make_record()
                 record=json.loads((Path(temp)/"p42-verification/verification.json").read_bytes())
-                build.check_record(record,SHA,RUN,ATTEMPT,g)
+                build.check_record(record,SHA,RUN,ATTEMPT,g,runner_label="macos-15")
                 # Invalid restart receipt fails before any credential can be issued.
                 put("simulator-restart.json",{k:v for k,v in restart.items() if k!="readPID"})
                 with self.assertRaises(VerificationError):build.make_record()
@@ -387,3 +387,18 @@ class P42ProofTests(unittest.TestCase):
             with self.assertRaises(VerificationError):self.verify(a,dispatch_visibility=other)
             self.assertEqual(verify_live_repository(a,event(private=private)),a.repo["visibility"])
             with self.assertRaises(VerificationError):verify_live_repository(a,event(private=not private))
+
+    def test_standard_intel_fallback_only_and_proof_runner_bound(self):
+        for mode in CONFIG["buildModes"]:
+            ev=event(mode,"12345" if mode=="candidate" else "",private=False,runner="macos-15-intel")
+            self.assertEqual(p42_mode(env(mode,runner="macos-15-intel"),ev),mode)
+            self.assertEqual(p42_mode(env(mode,"preflight","Linux"),ev),mode)
+            self.assertIsNone(p42_mode(env(mode),ev))
+            wrong=event(mode,"12345" if mode=="candidate" else "",private=False,runner="macos-15-large")
+            self.assertIsNone(p42_mode(env(mode),wrong))
+        a=FixtureAPI();a.repo.update(private=False,visibility="public")
+        a.record.update(visibility="public",runner="macos-15-intel",runnerArchitecture="X64")
+        a.jobs[1]["labels"]=["macos-15-intel"];a.sync_record()
+        self.assertEqual(self.verify(a,runner_label="macos-15-intel")["runner"],"macos-15-intel")
+        with self.assertRaises(VerificationError):self.verify(a,runner_label="macos-15")
+        with self.assertRaises(VerificationError):self.verify(a,runner_label="macos-15-large")

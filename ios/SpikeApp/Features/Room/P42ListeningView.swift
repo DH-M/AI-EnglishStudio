@@ -61,6 +61,7 @@ struct P42ListeningView: View {
                 }.frame(maxWidth:580,alignment:.leading).padding(.horizontal,16).padding(.bottom,26)
                     .frame(maxWidth:.infinity)
             }
+            .accessibilityIdentifier("p42f.practice.scroll")
             .onChange(of:model.state?.attempt.id) { _,_ in
                 panel = nil; scroll.scrollTo("top",anchor:.top)
             }

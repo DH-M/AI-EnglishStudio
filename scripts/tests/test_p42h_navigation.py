@@ -111,6 +111,15 @@ class NativeNavigationContract(unittest.TestCase):
         self.assertIn('model.disclose("card",applies:', cards)
         self.assertIn('model.reportPresented("card",applies:', cards)
 
+    def test_accessibility_summary_preserves_recap_order_and_scoped_scroll(self):
+        view = contents(ROOM / "P42ListeningView.swift")
+        summary = view.split("private func summary(", 1)[1].split("private func actionLine", 1)[0]
+        self.assertGreater(summary.index('"p42f.repractice"'), summary.index("ForEach(s.results"))
+        self.assertNotIn("dynamicTypeSize", summary)
+        self.assertEqual(summary.count('"p42f.repractice"'), 1)
+        self.assertIn('model.startRound(group:"core")', summary)
+        self.assertIn('.accessibilityIdentifier("p42f.practice.scroll")', view)
+
     def test_linked_sheet_interactive_dismissal_cancels_before_binding_is_cleared(self):
         source = contents(ROOM / "P42FreeExploration.swift")
         self.assertIn(".sheet(item:cardSheet,onDismiss:", source)

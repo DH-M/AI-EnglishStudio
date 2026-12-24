@@ -402,6 +402,43 @@ final class P42FormalUITests: XCTestCase {
         XCTAssertEqual(e(app,"p42f.play").value as? String,"待播放")
     }
 
+    @MainActor private func tapLargeSummaryRepeat(_ app: XCUIApplication) throws {
+        let scroll = app.scrollViews.matching(identifier:"p42f.practice.scroll").firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout:10))
+        let button = scroll.buttons.matching(identifier:"p42f.repractice").firstMatch
+        for iteration in 0...24 {
+            var viewport = scroll.frame.intersection(app.frame)
+            let nav = app.navigationBars.firstMatch, tabs = app.tabBars.firstMatch
+            let top = nav.exists && viewport.intersects(nav.frame) ? max(viewport.minY,nav.frame.maxY) : viewport.minY
+            let bottom = tabs.exists && viewport.intersects(tabs.frame) ? min(viewport.maxY,tabs.frame.minY) : viewport.maxY
+            viewport = CGRect(x:viewport.minX,y:top,width:viewport.width,height:max(0,bottom-top)).insetBy(dx:2,dy:2)
+            guard !viewport.isNull, !viewport.isEmpty, !viewport.isInfinite else {
+                return XCTFail("Missing visible practice scroll viewport")
+            }
+            let frame = button.exists ? button.frame : .null
+            let valid = !frame.isNull && !frame.isEmpty && !frame.isInfinite
+            if valid && viewport.contains(frame) && button.isHittable && button.isEnabled {
+                button.tap()
+                return
+            }
+            guard iteration < 24, viewport.height > 120 else { break }
+            let shift:CGFloat
+            if valid {
+                shift = max(-viewport.height*0.68,min(viewport.height*0.68,viewport.midY-frame.midY))
+            } else {
+                shift = -viewport.height*0.60
+            }
+            let safeShift = abs(shift) < 12 ? (iteration.isMultiple(of:2) ? 18.0 : -18.0) : shift
+            // Both endpoints remain inside the actual viewport.
+            let startY = viewport.midY - safeShift/2
+            let start = app.coordinate(withNormalizedOffset:.init(dx:(viewport.minX+8-app.frame.minX)/app.frame.width,
+                dy:(startY-app.frame.minY)/app.frame.height))
+            let end = start.withOffset(.init(dx:0,dy:safeShift))
+            start.press(forDuration:0.12,thenDragTo:end)
+        }
+        XCTFail("Accessibility summary repeat action not fully visible, enabled and hittable")
+    }
+
     @MainActor private func blueCoverFraction(_ screenshot: XCUIScreenshot, in rect: CGRect,
                                    screen: CGRect) throws -> Double {
         let cg = try XCTUnwrap(screenshot.image.cgImage)
@@ -472,7 +509,9 @@ final class P42FormalUITests: XCTestCase {
         XCTAssertLessThan(try blueCoverFraction(image, in: oldChair, screen: app.frame), blueBefore * 0.15)
         app.terminate(); open(app,summary:true); awaitView(app, "p42f.summary")
         XCTAssertEqual(e(app, "p42f.object.book").value as? String, "在书桌上")
-        tap(app, "p42f.repractice")
+        // Keep the full recap before the next actions even at accessibility sizes.
+        // Scroll within the actual practice surface using the target geometry.
+        try tapLargeSummaryRepeat(app)
         for step in ["S04a", "S04b", "S04c", "S05"] { state(app, step); skip(app) }
         awaitView(app, "p42f.summary")
         XCTAssertNotEqual(e(app, "p42f.object.book").value as? String, "在书桌上")

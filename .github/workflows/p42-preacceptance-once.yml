@@ -1,0 +1,117 @@
+{
+  "name": "P4.2 one-time PRE-ACCEPTANCE IPA (not Candidate)",
+  "run-name": "P4.2 PRE-ACCEPTANCE only 4550a3d",
+  "on": {
+    "workflow_dispatch": {
+      "inputs": {
+        "confirm_one_time_preview": {
+          "description": "Owner authorized one-time unsigned preview after exact failed Full; NOT Mode C",
+          "type": "boolean",
+          "required": true,
+          "default": false
+        }
+      }
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "concurrency": {
+    "group": "p42-preacceptance-once-4550a3d",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "authorize": {
+      "if": "${{ github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && github.event.repository.visibility == 'public' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/spike/p0-ios' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_number == 1 && github.run_attempt == '1' && inputs.confirm_one_time_preview == true }}",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 5,
+      "steps": [
+        {
+          "name": "Check exact owner authorized conditional pre-acceptance",
+          "timeout-minutes": 3,
+          "run": "python3 - <<'PYCODE'\nimport json,os,sys,urllib.request\nbase=\"https://api.github.com/repos/DH-M/AI-EnglishStudio\"\nsha=\"4550a3d2ef629e7839bb4998e9760815904cf641\"\nquick=51577236742; full=51578221488\ndef need(v,msg):\n    if not v: raise SystemExit(msg)\ndef get(path):\n    with urllib.request.urlopen(urllib.request.Request(base+path,headers={\"Authorization\":\"Bearer \"+os.environ[\"GH_TOKEN\"],\"Accept\":\"application/vnd.github+json\",\"User-Agent\":\"P42-one-time-preview\"}),timeout=30) as r: return json.load(r)\ne=json.load(open(os.environ[\"GITHUB_EVENT_PATH\"],encoding=\"utf-8\")); repo=get(\"\")\nneed(repo[\"id\"]==1501670139 and repo[\"full_name\"]==\"DH-M/AI-EnglishStudio\" and repo[\"visibility\"]==\"public\" and repo[\"private\"] is False,\"live repo not Public\")\nneed(e[\"repository\"][\"id\"]==1501670139 and e[\"repository\"][\"full_name\"]==\"DH-M/AI-EnglishStudio\" and e[\"repository\"][\"visibility\"]==\"public\" and e[\"repository\"][\"private\"] is False,\"event repo not Public\")\nneed(os.environ[\"GITHUB_REPOSITORY\"]==\"DH-M/AI-EnglishStudio\" and os.environ[\"GITHUB_REPOSITORY_ID\"]==\"1501670139\" and os.environ[\"GITHUB_EVENT_NAME\"]==\"workflow_dispatch\" and os.environ[\"GITHUB_REF\"]==\"refs/heads/spike/p0-ios\" and os.environ[\"GITHUB_ACTOR\"]==os.environ[\"GITHUB_TRIGGERING_ACTOR\"]==\"DH-M\" and os.environ[\"GITHUB_RUN_NUMBER\"]==\"1\" and os.environ[\"GITHUB_RUN_ATTEMPT\"]==\"1\" and os.environ[\"GITHUB_WORKFLOW_REF\"]==\"DH-M/AI-EnglishStudio/.github/workflows/p42-preacceptance-once.yml@refs/heads/spike/p0-ios\" and os.environ[\"GITHUB_WORKFLOW_SHA\"]==os.environ[\"GITHUB_SHA\"] and os.environ[\"RUNNER_ENVIRONMENT\"]==\"github-hosted\" and os.environ[\"RUNNER_ARCH\"]==\"X64\",\"unauthorized preview runner\")\nneed(e[\"inputs\"][\"confirm_one_time_preview\"] in (True,\"true\"),\"owner must acknowledge preview\")\nneed(get(\"/branches/codex%2Fp42-listening-integration\")[\"commit\"][\"sha\"]==sha,\"integration source moved\")\nme=int(os.environ[\"GITHUB_RUN_ID\"])\nruns=get(\"/actions/workflows/p42-preacceptance-once.yml/runs?per_page=100\")\nneed(runs[\"total_count\"]==1 and runs[\"workflow_runs\"][0][\"id\"]==me,\"one-time workflow has another run\")\nfor rid,wanted,jobname in ((quick,\"success\",\"Quick Build\"),(full,\"failure\",\"Full Verification\")):\n    r=get(\"/actions/runs/\"+str(rid))\n    need(r[\"id\"]==rid and r[\"head_sha\"]==sha and r[\"head_branch\"]==\"codex/p42-listening-integration\" and r[\"workflow_id\"]==462336863 and r[\"repository\"][\"id\"]==r[\"head_repository\"][\"id\"]==1501670139 and r[\"event\"]==\"workflow_dispatch\" and r[\"run_attempt\"]==1 and r[\"actor\"][\"login\"]==r[\"triggering_actor\"][\"login\"]==\"DH-M\" and r[\"status\"]==\"completed\" and r[\"conclusion\"]==wanted,\"required exact prior run missing\")\n    jobs=get(f\"/actions/runs/{rid}/attempts/1/jobs?per_page=100\")[\"jobs\"]\n    for name,label,conclusion in ((\"Preflight\",\"ubuntu-24.04\",\"success\"),(jobname,\"macos-15-intel\",wanted)):\n        selected=[j for j in jobs if j[\"name\"]==name]\n        need(len(selected)==1 and selected[0][\"labels\"]==[label] and selected[0][\"conclusion\"]==conclusion,\"prior job mismatch\")\n    if rid==full:\n        steps={s[\"name\"]:s[\"conclusion\"] for s in next(j for j in jobs if j[\"name\"]==jobname)[\"steps\"]}\n        need(steps.get(\"Run SwiftPM and GRDB\")==\"success\" and steps.get(\"Run native XCTest and UI tests\")==\"failure\" and steps.get(\"Build Release iPhoneOS and verify bundle\")==\"skipped\" and steps.get(\"Publish validation record\")==\"skipped\",\"not the authorized failed Full result\")\nprint(\"One-time PRE-ACCEPTANCE only: exact Quick passed and exact Full failed. No Mode B proof.\")\nPYCODE",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
+        }
+      ]
+    },
+    "preview": {
+      "name": "One-time unsigned PRE-ACCEPTANCE IPA",
+      "needs": "authorize",
+      "if": "${{ github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && github.event.repository.visibility == 'public' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/spike/p0-ios' && github.actor == 'DH-M' && github.triggering_actor == 'DH-M' && github.run_number == 1 && github.run_attempt == '1' && inputs.confirm_one_time_preview == true }}",
+      "runs-on": "macos-15-intel",
+      "timeout-minutes": 50,
+      "env": {
+        "DEVELOPER_DIR": "/Applications/Xcode_16.4.app/Contents/Developer",
+        "P42_BUILD_MODE": "quick"
+      },
+      "steps": [
+        {
+          "name": "Check exact owner authorized conditional pre-acceptance",
+          "timeout-minutes": 3,
+          "run": "python3 - <<'PYCODE'\nimport json,os,sys,urllib.request\nbase=\"https://api.github.com/repos/DH-M/AI-EnglishStudio\"\nsha=\"4550a3d2ef629e7839bb4998e9760815904cf641\"\nquick=51577236742; full=51578221488\ndef need(v,msg):\n    if not v: raise SystemExit(msg)\ndef get(path):\n    with urllib.request.urlopen(urllib.request.Request(base+path,headers={\"Authorization\":\"Bearer \"+os.environ[\"GH_TOKEN\"],\"Accept\":\"application/vnd.github+json\",\"User-Agent\":\"P42-one-time-preview\"}),timeout=30) as r: return json.load(r)\ne=json.load(open(os.environ[\"GITHUB_EVENT_PATH\"],encoding=\"utf-8\")); repo=get(\"\")\nneed(repo[\"id\"]==1501670139 and repo[\"full_name\"]==\"DH-M/AI-EnglishStudio\" and repo[\"visibility\"]==\"public\" and repo[\"private\"] is False,\"live repo not Public\")\nneed(e[\"repository\"][\"id\"]==1501670139 and e[\"repository\"][\"full_name\"]==\"DH-M/AI-EnglishStudio\" and e[\"repository\"][\"visibility\"]==\"public\" and e[\"repository\"][\"private\"] is False,\"event repo not Public\")\nneed(os.environ[\"GITHUB_REPOSITORY\"]==\"DH-M/AI-EnglishStudio\" and os.environ[\"GITHUB_REPOSITORY_ID\"]==\"1501670139\" and os.environ[\"GITHUB_EVENT_NAME\"]==\"workflow_dispatch\" and os.environ[\"GITHUB_REF\"]==\"refs/heads/spike/p0-ios\" and os.environ[\"GITHUB_ACTOR\"]==os.environ[\"GITHUB_TRIGGERING_ACTOR\"]==\"DH-M\" and os.environ[\"GITHUB_RUN_NUMBER\"]==\"1\" and os.environ[\"GITHUB_RUN_ATTEMPT\"]==\"1\" and os.environ[\"GITHUB_WORKFLOW_REF\"]==\"DH-M/AI-EnglishStudio/.github/workflows/p42-preacceptance-once.yml@refs/heads/spike/p0-ios\" and os.environ[\"GITHUB_WORKFLOW_SHA\"]==os.environ[\"GITHUB_SHA\"] and os.environ[\"RUNNER_ENVIRONMENT\"]==\"github-hosted\" and os.environ[\"RUNNER_ARCH\"]==\"X64\",\"unauthorized preview runner\")\nneed(e[\"inputs\"][\"confirm_one_time_preview\"] in (True,\"true\"),\"owner must acknowledge preview\")\nneed(get(\"/branches/codex%2Fp42-listening-integration\")[\"commit\"][\"sha\"]==sha,\"integration source moved\")\nme=int(os.environ[\"GITHUB_RUN_ID\"])\nruns=get(\"/actions/workflows/p42-preacceptance-once.yml/runs?per_page=100\")\nneed(runs[\"total_count\"]==1 and runs[\"workflow_runs\"][0][\"id\"]==me,\"one-time workflow has another run\")\nfor rid,wanted,jobname in ((quick,\"success\",\"Quick Build\"),(full,\"failure\",\"Full Verification\")):\n    r=get(\"/actions/runs/\"+str(rid))\n    need(r[\"id\"]==rid and r[\"head_sha\"]==sha and r[\"head_branch\"]==\"codex/p42-listening-integration\" and r[\"workflow_id\"]==462336863 and r[\"repository\"][\"id\"]==r[\"head_repository\"][\"id\"]==1501670139 and r[\"event\"]==\"workflow_dispatch\" and r[\"run_attempt\"]==1 and r[\"actor\"][\"login\"]==r[\"triggering_actor\"][\"login\"]==\"DH-M\" and r[\"status\"]==\"completed\" and r[\"conclusion\"]==wanted,\"required exact prior run missing\")\n    jobs=get(f\"/actions/runs/{rid}/attempts/1/jobs?per_page=100\")[\"jobs\"]\n    for name,label,conclusion in ((\"Preflight\",\"ubuntu-24.04\",\"success\"),(jobname,\"macos-15-intel\",wanted)):\n        selected=[j for j in jobs if j[\"name\"]==name]\n        need(len(selected)==1 and selected[0][\"labels\"]==[label] and selected[0][\"conclusion\"]==conclusion,\"prior job mismatch\")\n    if rid==full:\n        steps={s[\"name\"]:s[\"conclusion\"] for s in next(j for j in jobs if j[\"name\"]==jobname)[\"steps\"]}\n        need(steps.get(\"Run SwiftPM and GRDB\")==\"success\" and steps.get(\"Run native XCTest and UI tests\")==\"failure\" and steps.get(\"Build Release iPhoneOS and verify bundle\")==\"skipped\" and steps.get(\"Publish validation record\")==\"skipped\",\"not the authorized failed Full result\")\nprint(\"One-time PRE-ACCEPTANCE only: exact Quick passed and exact Full failed. No Mode B proof.\")\nPYCODE",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          }
+        },
+        {
+          "name": "Check out exact reviewed integration source",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "4550a3d2ef629e7839bb4998e9760815904cf641",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Check pinned toolchain and source",
+          "timeout-minutes": 3,
+          "run": "test \"$(git rev-parse HEAD)\" = 4550a3d2ef629e7839bb4998e9760815904cf641\nbash scripts/ci-p0-ios.sh preflight"
+        },
+        {
+          "name": "Generate and verify approved resources",
+          "timeout-minutes": 5,
+          "run": "python3 scripts/p1-assets.py ci-sentinel\npython3 scripts/p1-assets.py stage\nbash scripts/p1-generate.sh"
+        },
+        {
+          "name": "Resolve pinned dependencies",
+          "timeout-minutes": 7,
+          "run": "bash scripts/ci-p0-ios.sh resolve"
+        },
+        {
+          "name": "Build Release iPhoneOS and verify bundle",
+          "timeout-minutes": 25,
+          "run": "set -eo pipefail\nbash scripts/ci-p0-ios.sh device\npython3 scripts/p1-assets.py verify-bundle \"$RUNNER_TEMP/$(python3 scripts/p1_ci_context.py deviceDerived)/Build/Products/Release-iphoneos/$(python3 scripts/p1_ci_context.py product).app\" | tee \"$RUNNER_TEMP/p0-evidence/bundle-audit.log\""
+        },
+        {
+          "name": "Package verified unsigned PRE-ACCEPTANCE IPA (not Candidate)",
+          "timeout-minutes": 5,
+          "run": "python3 - <<'PYCODE'\nimport importlib.util,sys,os,pathlib,plistlib,hashlib,json,tempfile\nsys.path.insert(0,str(pathlib.Path(\"scripts\").resolve()))\nspec=importlib.util.spec_from_file_location(\"ipa_helpers\",\"scripts/ci-p0-ipa.py\")\nm=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)\nsha=\"4550a3d2ef629e7839bb4998e9760815904cf641\"\nassert m.run(\"git\",\"rev-parse\",\"HEAD\").stdout.strip()==sha\nroot=pathlib.Path(os.environ[\"RUNNER_TEMP\"])\napp=root/m.CONFIG[\"deviceDerived\"]/\"Build\"/\"Products\"/\"Release-iphoneos\"/m.APP\nentries,code=m.app_tree(app)\ninfo=plistlib.loads((app/\"Info.plist\").read_bytes())\nassert all(info.get(k)==v for k,v in {\"DTPlatformName\":\"iphoneos\",\"CFBundleIdentifier\":m.BUNDLE,\"CFBundleExecutable\":m.APP_EXECUTABLE,\"MinimumOSVersion\":m.CONFIG[\"minimumOS\"],\"CFBundleVersion\":m.CONFIG[\"build\"],\"CFBundleShortVersionString\":m.CONFIG[\"version\"]}.items())\nstates={m.verify_macho(binary) for binary in code}\nm.signing_state(m.run(\"codesign\",\"--display\",\"--verbose=4\",str(app),checked=False))\nassert m.run(\"xcodebuild\",\"-version\").stdout.splitlines()==[\"Xcode 16.4\",\"Build version 16F6\"]\nassert m.run(\"xcrun\",\"--sdk\",\"iphoneos\",\"--show-sdk-version\").stdout.strip()==\"18.5\"\nout=root/\"p42-preacceptance\";out.mkdir()\nfilename=\"AI-English-Studio-P4.2-PRE-ACCEPTANCE-unsigned.ipa\"\nwith tempfile.TemporaryDirectory(prefix=\"p42-preview-\",dir=root) as tmp:\n    payload=pathlib.Path(tmp)/\"Payload\";payload.mkdir()\n    m.run(\"/usr/bin/ditto\",\"--norsrc\",str(app),str(payload/m.APP))\n    archive=out/filename\n    m.run(\"/usr/bin/ditto\",\"-c\",\"-k\",\"--norsrc\",\"--keepParent\",str(payload),str(archive))\n    m.check_archive(archive,entries)\n    m.run(sys.executable,\"scripts/p1-assets.py\",\"verify-ipa\",str(archive))\n    with archive.open(\"rb\") as f: digest=hashlib.file_digest(f,\"sha256\").hexdigest()\n    (out/(filename+\".sha256\")).write_text(f\"{digest}  {filename}\\n\",encoding=\"ascii\")\n    manifest={\"schemaVersion\":1,\"classification\":\"PRE-ACCEPTANCE ONLY; NOT MODE C\",\"sourceSha\":sha,\"repository\":m.REPO,\"runId\":int(os.environ[\"GITHUB_RUN_ID\"]),\"runAttempt\":1,\"quickRun\":51577236742,\"failedFullRun\":51578221488,\"fullVerification\":\"failed / timed out; no Mode B proof\",\"iOSLogCounts\":{\"passed\":135,\"failed\":1,\"inProgressAtTimeout\":1,\"notStarted\":8},\"hostPassed\":52,\"hostRequired\":52,\"screenshotsVerified\":False,\"standaloneRestartVerified\":False,\"deviceTested\":False,\"filename\":filename,\"sha256\":digest,\"sizeBytes\":archive.stat().st_size,\"bundleId\":m.BUNDLE,\"platform\":\"iphoneos\",\"architectures\":[\"arm64\"],\"signing\":\"linker-ad-hoc\" if \"linker-ad-hoc\" in states else \"unsigned\",\"requiresLocalSigning\":True,\"xcodeVersion\":\"16.4\",\"xcodeBuild\":\"16F6\",\"sdkVersion\":\"18.5\",\"minimumOSVersion\":info[\"MinimumOSVersion\"],\"marketingVersion\":info[\"CFBundleShortVersionString\"],\"buildNumber\":info[\"CFBundleVersion\"],\"packageFiles\":len(entries)}\n    (out/\"PRE-ACCEPTANCE.json\").write_text(json.dumps(manifest,indent=2)+\"\\n\",encoding=\"utf-8\")\n    (out/\"READ-ME.txt\").write_text(\"PRE-ACCEPTANCE ONLY. NOT a fully verified candidate. Full 51578221488: one playback wait failure, timeout; 135 of 145 passed. Screenshots and standalone restart not verified. This build verifies the Release-iphoneos binary and bundle only. Verify SHA256 and sign locally with the same identity. Do not uninstall or erase existing learner data. No signing or device testing occurred in CI.\\n\",encoding=\"utf-8\")\nprint(\"Verified unsigned ARM64 iPhoneOS pre-acceptance IPA; no Mode B or C claim.\")\nPYCODE"
+        },
+        {
+          "name": "Upload PRE-ACCEPTANCE IPA and checksum",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "P42-PRE-ACCEPTANCE-4550a3d-${{ github.run_id }}",
+            "path": "${{ runner.temp }}/p42-preacceptance/",
+            "retention-days": 14,
+            "if-no-files-found": "error",
+            "compression-level": 0
+          }
+        },
+        {
+          "name": "Upload PRE-ACCEPTANCE build evidence",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "if": "${{ !cancelled() }}",
+          "with": {
+            "name": "P42-PRE-ACCEPTANCE-logs-${{ github.run_id }}",
+            "path": "${{ runner.temp }}/p0-evidence/*.json\n${{ runner.temp }}/p0-evidence/*.log\n${{ runner.temp }}/p0-evidence/*.txt",
+            "retention-days": 7,
+            "if-no-files-found": "warn"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -151,8 +151,11 @@ def make_record():
     hashes = {name: sha256((screenshots / name).read_bytes()) for name in sorted(expected)}
     restart = read_json(out / "simulator-restart.json")
     require(restart.get("result") == "passed" and restart.get("terminateBetweenLaunches") is True
-            and restart.get("rowCount") == 1 and isinstance(restart.get("rowID"), str) and bool(restart["rowID"])
-            and all(type(restart.get(k)) is int and restart[k] > 0 for k in ("writePID", "readPID"))
+            # Match ci-p0-restart.py's app-side synthetic row contract, not a string fixture.
+            and restart.get("label") == "synthetic-cup"
+            and type(restart.get("rowCount")) is int and restart["rowCount"] == 1
+            and type(restart.get("rowID")) is int and 0 < restart["rowID"] < 2**63
+            and all(type(restart.get(k)) is int and 0 < restart[k] < 2**31 for k in ("writePID", "readPID"))
             and restart["writePID"] != restart["readPID"], "cross-process persistence not verified")
     toolchain = (out / "toolchain.log").read_text(encoding="utf-8")
     lines = toolchain.splitlines()

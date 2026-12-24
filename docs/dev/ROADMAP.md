@@ -113,3 +113,5 @@ Full 51522473927 complete native execution 142/145, 52/52 host; actual UI issues
 ### P4.2 pre-acceptance (2026-12-24)
 
 One-time verified unsigned arm64 iPhoneOS trial IPA 0.1 (10) delivered, not formal Mode C. Formal Full failed/timeout, 135/145 iOS and 52/52 host; fix verified AX-query bottlenecks without changing gates. Remaining: full named tests, 19 screenshots/standalone restart, Release and Mode C proof, separate iPhone acceptance. No P4.3/P5. See [build evidence](P4.2-BUILD-MODES.md).
+
+Full 51616516844 completed 145 iOS/52 host/19 screenshot/cold restart/Release, but formal B record publication failed at integer row ID schema mismatch. Strict producer/consumer type correction only; repeat exact-SHA A/B/C; pre-acceptance remains separate.

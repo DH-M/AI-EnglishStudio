@@ -248,7 +248,7 @@ class P42ProofTests(unittest.TestCase):
             for x in g["screenshots"]:(shots/(x+".png")).write_bytes(x.encode())
             put("p42-screenshots/metadata.json",{"pixels":{x+".png":[1170,2532] for x in g["screenshots"]},
                                                 "source":SHA,"isPhysicalDevice":False,"deviceType":"iPhone 12"})
-            restart={"result":"passed","terminateBetweenLaunches":True,"rowCount":1,"rowID":"fixture","writePID":20,"readPID":21}
+            restart={"result":"passed","label":"synthetic-cup","terminateBetweenLaunches":True,"rowCount":1,"rowID":1,"writePID":20,"readPID":21}
             put("simulator-restart.json",restart)
             put("timing.json",a.record["stages"])
             (out/"toolchain.log").write_text("Runner image: macos-15 / fixture\nXcode 16.4\nBuild version 16F6\n18.5\n",encoding="utf-8")
@@ -262,8 +262,18 @@ class P42ProofTests(unittest.TestCase):
                 record=json.loads((Path(temp)/"p42-verification/verification.json").read_bytes())
                 build.check_record(record,SHA,RUN,ATTEMPT,g,runner_label="macos-15")
                 # Invalid restart receipt fails before any credential can be issued.
-                put("simulator-restart.json",{k:v for k,v in restart.items() if k!="readPID"})
-                with self.assertRaises(VerificationError):build.make_record()
+                # Exact integer row contract from ci-p0-restart.py; no coercion of strings/bools.
+                for changes in ({"rowID":"fixture"},{"rowID":"1"},{"rowID":True},{"rowID":0},
+                                {"rowID":-1},{"rowID":2**63},{"rowID":1.0},{"rowCount":True},
+                                {"label":"wrong"},{"readPID":20},{"readPID":2**31},
+                                {"writePID":True},{"terminateBetweenLaunches":False},{"result":"failed"}):
+                    with self.subTest(changes=changes):
+                        put("simulator-restart.json",restart|changes)
+                        with self.assertRaises(VerificationError):build.make_record()
+                for missing in ("rowID","label","readPID"):
+                    with self.subTest(missing=missing):
+                        put("simulator-restart.json",{k:v for k,v in restart.items() if k!=missing})
+                        with self.assertRaises(VerificationError):build.make_record()
                 put("simulator-restart.json",restart)
                 put("simulator-summary.json",{"totalTestCount":len(g["ios"]),"passedTests":len(g["ios"])-1,"failedTests":0,"skippedTests":1})
                 with self.assertRaises(VerificationError):build.make_record()

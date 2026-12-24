@@ -90,3 +90,7 @@ Conditional: natural variants, fading prompts, next to only if validated; disclo
 ## 07H 第四轮独立 Review 源码收尾（2026-12-23）
 
 第四轮根因是入口旧 presentation 校验失败后只丢回调，缺少终态。已统一入口状态/点击 lease，废弃迟读可主动重试/首页，已接受切换保存等待并只读核对最新版本，禁止过期查询/确认/未被接受的关联写入、重复执行或自动播放。独立复审核实并修复后台迟读、旧示范挂载、原小结保存失败重试、待练确认、词卡滑动关闭等同类边界；最终定向复审通过。源码候选 `75e43e51aab598a0f3f7f4b8c75ea4119e059ea1`；Windows 75/75 工程、29/29 课程、109/109 资源、三组 SQLite 合成检查、冻结历史 V2 24/24 通过。H01–H12 与 R4-01–R4-08 保留，新增17项原生测试（总145 iOS、52 GRDB、19图），均未 macOS 执行。无 IPA、签名、部署或真机验收；原 Windows v1.0、Kristin/Sam 及 R2 未改。按最新授权暂停新增开发，仅待明确恢复授权和免费额度确认后开始原生验证。详情见 [第四轮复审报告](P4.2-07H-R4-REVIEW.md)。
+
+## 2026-12-24 — GitHub Actions 三模式构建工程优化
+
+仅配置、脚本和文档，本轮不运行 Actions、IPA、不改产品。现改为 `quick`、`full`、`candidate` 三个 manual dispatch 模式，owner DH-M 明确确认相同 SHA 与已核对免费额度（不自动付费），仅 fresh attempt；旧 P4.2 push/PR 和构建标记退役。B 完整保留 145 iOS/52 GRDB/19图、跨进程及 Release Bundle，凭据来自官方成功 run/attempt+digest-bound artifact；C 必须同 SHA B，Linux 前置不通过不开 Mac。Windows 89/89、109资产、24/24冻结历史、三组SQL、actionlint、两轮独立复审及闭环复核通过，未实际运行原生。源码 `90e9d3718b3468c395ab3c333bad912ed8af2064`，详见 [三模式使用说明](P4.2-BUILD-MODES.md)。默认分支历史 P0 无正式工作流，预制仅本地单文件登记提交 `59b683df44606194aeaff43f002cab7e88fde96c`（未推送默认分支，禁止合并产品）；等待用户授权登记及首次真实验证，已复查免费额度后才开始。不进入 P4.3/P5。

@@ -36,3 +36,5 @@
 - Standard Public macOS hosted runners are restricted to macos-15 (ARM64) or macos-15-intel (X64); use Intel only as an available standard alternative, never larger or paid runners. Full proof schema 3 and Candidate must bind the same explicit runner label and architecture as well as SHA and visibility. Preserve exact Xcode/SDK and every native gate.
 
 - Intel Full native tests are bounded at 110 min (job 150 min), release step at 25 min (Candidate job 50 min), based on actual standard Intel runner throughput; ARM retains 37/80/12/35 min. Never treat timeout/partial native results as a pass.
+
+- Hosted Full only: require selected synthetic iOS 18.5 simulator boot readiness. One fresh whole-suite retry on exact AX runner initialization timeout with no failed/uncompleted test case or started UI case; preserve first log/xcresult separately. No local or real device reset; no partial evidence or retries of failed assertions. Re-run all exact native gates.

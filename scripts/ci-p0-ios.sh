@@ -160,11 +160,33 @@ case "$1" in
     printf 'Selected %s / iOS 18.5 (%s)\n' "$model" "$udid"
     if [[ -n "${P42_BUILD_MODE:-}" ]]; then check_resolved; else resolve_packages; fi
     # Limit the runner to one simulator and a non-parallel test lane.
-    xcodebuild -project "$proj" -scheme "$scheme" \
-      -configuration Debug -destination "platform=iOS Simulator,id=$udid" \
-      -destination-timeout 90 -parallel-testing-enabled NO \
-      -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \
-      -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO test 2>&1 | sanitize | tee "$out/simulator.log"
+    run_native_suite() {
+      xcodebuild -project "$proj" -scheme "$scheme" \
+        -configuration Debug -destination "platform=iOS Simulator,id=$udid" \
+        -destination-timeout 90 -parallel-testing-enabled NO \
+        -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \
+        -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO test 2>&1 | sanitize | tee "$out/simulator.log"
+    }
+    if [[ "${P42_BUILD_MODE:-}" == "full" ]]; then
+      python3 scripts/p42_simulator_recovery.py prepare "$udid" 2>&1 | sanitize | tee "$out/simulator-boot.log"
+      if run_native_suite; then
+        :
+      else
+        status=$?
+        # Exactly one fresh whole-suite retry, only if no UI case/assertion
+        # failed and the exact infrastructure initialization error occurred.
+        if [[ "$status" != 65 ]] || ! python3 scripts/p42_simulator_recovery.py eligible "$out/simulator.log"; then
+          exit "$status"
+        fi
+        mkdir "$out/ax-initialization-attempt"
+        mv "$out/simulator.log" "$out/AppTests.xcresult" "$out/ax-initialization-attempt/"
+        printf '%s\n' 'Exact AX initialization failure; one fresh complete native suite retry.' | tee "$out/simulator-recovery.txt"
+        python3 scripts/p42_simulator_recovery.py reset "$udid" 2>&1 | sanitize | tee "$out/simulator-retry-boot.log"
+        run_native_suite
+      fi
+    else
+      run_native_suite
+    fi
     xcrun xcresulttool get test-results summary --path "$out/AppTests.xcresult" \
       > "$out/simulator-summary.json"
     check_xcode_summary < "$out/simulator-summary.json"

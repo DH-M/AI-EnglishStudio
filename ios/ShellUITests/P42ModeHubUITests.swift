@@ -14,10 +14,16 @@ final class P42ModeHubUITests:XCTestCase {
     }
     @MainActor private func tap(_ a:XCUIApplication,_ id:String,file:StaticString=#filePath,line:UInt=#line) {
         let e=el(a,id)
-        _=e.waitForExistence(timeout:2)
-        for _ in 0..<7 { if e.exists && e.isHittable {break};a.swipeUp() }
-        for _ in 0..<7 { if e.exists && e.isHittable {break};a.swipeDown() }
-        XCTAssertTrue(e.waitForExistence(timeout:6),id,file:file,line:line)
+        let onScreen = (e.exists || e.waitForExistence(timeout:2)) && e.isHittable
+        if !onScreen {
+            search: for upward in [true,false] {
+                for _ in 0..<7 {
+                    if e.exists && e.isHittable { break search }
+                    if upward { a.swipeUp() } else { a.swipeDown() }
+                }
+            }
+        }
+        XCTAssertTrue(e.exists || e.waitForExistence(timeout:6),id,file:file,line:line)
         XCTAssertTrue(e.isHittable,id,file:file,line:line);e.tap()
     }
     @MainActor private func snap(_ a:XCUIApplication,_ name:String){

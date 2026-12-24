@@ -17,7 +17,8 @@ final class P41RoomUITests: XCTestCase {
     @MainActor private func tap(_ app: XCUIApplication, _ id: String,
                                 file: StaticString = #filePath, line: UInt = #line) {
         let view = element(app, id)
-        if !view.waitForExistence(timeout: 3) || !view.isHittable {
+        let onScreen = (view.exists || view.waitForExistence(timeout: 3)) && view.isHittable
+        if !onScreen {
             // At accessibility sizes both the scene and its controls scroll. After an
             // S01 button low in the tray, the S03 book may be ABOVE it. A learner may
             // scroll in either direction; leave the actual hit and state assertions intact.
@@ -25,15 +26,15 @@ final class P41RoomUITests: XCTestCase {
             let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.84))
             let frame = view.exists ? view.frame : .null
             let above = !frame.isNull && frame.midY < app.frame.midY
-            for towardTop in [above, !above] {
-                for _ in 0..<5 where !view.isHittable {
+            search: for towardTop in [above, !above] {
+                for _ in 0..<5 {
+                    if view.exists && view.isHittable { break search }
                     let (start, end) = towardTop ? (high, low) : (low, high)
                     start.press(forDuration: 0.1, thenDragTo: end)
                 }
-                if view.isHittable { break }
             }
         }
-        XCTAssertTrue(view.waitForExistence(timeout: 8), id, file: file, line: line)
+        XCTAssertTrue(view.exists || view.waitForExistence(timeout: 8), id, file: file, line: line)
         XCTAssertTrue(view.isHittable, id, file: file, line: line)
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: view)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, id, file: file, line: line)

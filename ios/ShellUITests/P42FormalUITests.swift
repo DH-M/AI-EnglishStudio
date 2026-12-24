@@ -25,21 +25,27 @@ final class P42FormalUITests: XCTestCase {
                                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let matches=app.descendants(matching:.any).matching(identifier:id)
         let item = matches.allElementsBoundByIndex.first(where:{$0.isHittable}) ?? e(app,id)
-        if !item.waitForExistence(timeout: 1) || !item.isHittable {
+        // A real hit on the chosen element already supplies both reachability facts.
+        // Query again only after a scroll or if that initial check did not succeed.
+        var exists = item.waitForExistence(timeout: 1)
+        var hittable = exists && item.isHittable
+        if !hittable {
             // Scroll on the margin. Swiping through the illustration may be a valid placement gesture.
             let top = app.coordinate(withNormalizedOffset: .init(dx: 0.035, dy: 0.34))
             let low = app.coordinate(withNormalizedOffset: .init(dx: 0.035, dy: 0.78))
             let above = item.exists && item.frame.midY < app.frame.midY
-            for towardTop in [above, !above] {
-                for _ in 0..<8 where !item.isHittable {
+            search: for towardTop in [above, !above] {
+                for _ in 0..<8 {
+                    if item.isHittable { break search }
                     let (from, to) = towardTop ? (top, low) : (low, top)
                     from.press(forDuration: 0.12, thenDragTo: to)
                 }
-                if item.isHittable { break }
             }
+            exists = item.waitForExistence(timeout: 7)
+            hittable = item.isHittable
         }
-        XCTAssertTrue(item.waitForExistence(timeout: 7), id, file: file, line: line)
-        XCTAssertTrue(item.isHittable, id, file: file, line: line)
+        XCTAssertTrue(exists, id, file: file, line: line)
+        XCTAssertTrue(hittable, id, file: file, line: line)
         return item
     }
 
@@ -154,13 +160,14 @@ final class P42FormalUITests: XCTestCase {
     }
 
     @MainActor private func hear(_ app: XCUIApplication, slow: Bool = false) {
-        let play = e(app,"p42f.play")
+        let play = app.buttons.matching(identifier: "p42f.play").firstMatch
         if slow { tap(app,"p42f.slow") }
         else if !["正在准备","正在播放","已完整播放"].contains(play.value as? String ?? "") { tap(app,"p42f.play") }
-        // This value must be emitted by the real same-task audio end callback, not a delay.
-        let ok = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "已完整播放"),
-                                           object: e(app, "p42f.play"))
-        XCTAssertEqual(XCTWaiter.wait(for: [ok], timeout: 12), .completed, "No confirmed production prompt playback")
+        // Match ID and exact completion value in the same accessibility snapshot. An
+        // existing button, an elapsed timer, or a feedback/preview clip is not a receipt.
+        let confirmed = app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@",
+                                                         "p42f.play", "已完整播放")).firstMatch
+        XCTAssertTrue(confirmed.waitForExistence(timeout: 12), "No confirmed production prompt playback")
     }
 
     @MainActor private func noAnswer(_ app: XCUIApplication, _ phrases: [String],

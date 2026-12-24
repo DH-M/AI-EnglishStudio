@@ -20,21 +20,22 @@ final class P42PrototypeUITests: XCTestCase {
     @MainActor private func tap(_ app: XCUIApplication, _ id: String,
                                 file: StaticString = #filePath, line: UInt = #line) {
         let e = element(app, id)
-        if !e.waitForExistence(timeout: 2) || !e.isHittable {
+        let onScreen = (e.exists || e.waitForExistence(timeout: 2)) && e.isHittable
+        if !onScreen {
             // A ScrollView may keep an offscreen accessibility item alive.
             // Swipe away from the illustrated room so a scroll cannot become a book drag.
             let high = app.coordinate(withNormalizedOffset: .init(dx: 0.06, dy: 0.42))
             let low = app.coordinate(withNormalizedOffset: .init(dx: 0.06, dy: 0.82))
             let above = e.exists && e.frame.midY < app.frame.midY
-            for towardTop in [above, !above] {
-                for _ in 0..<4 where !e.isHittable {
+            search: for towardTop in [above, !above] {
+                for _ in 0..<4 {
+                    if e.exists && e.isHittable { break search }
                     let (start, end) = towardTop ? (high, low) : (low, high)
                     start.press(forDuration: 0.1, thenDragTo: end)
                 }
-                if e.isHittable { break }
             }
         }
-        XCTAssertTrue(e.waitForExistence(timeout: 5), id, file: file, line: line)
+        XCTAssertTrue(e.exists || e.waitForExistence(timeout: 5), id, file: file, line: line)
         XCTAssertTrue(e.isHittable, id, file: file, line: line)
         XCTAssertTrue(e.isEnabled, id, file: file, line: line)
         e.tap()

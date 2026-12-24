@@ -109,3 +109,7 @@ Intel Full 51500351080 timed out in test 122 (52/52 host and 121 iOS cases passe
 Native 51515215130 host 52/52 and hosted XCTest 114/114; UI runner failed at AX initialization. Add CI-only simulator readiness and a single exact-error fresh complete suite retry; original full gate remains mandatory.
 
 Full 51522473927 complete native execution 142/145, 52/52 host; actual UI issues isolated, targeted correction and exact full rerun required. No IPA.
+
+### P4.2 pre-acceptance (2026-12-24)
+
+One-time verified unsigned arm64 iPhoneOS trial IPA 0.1 (10) delivered, not formal Mode C. Formal Full failed/timeout, 135/145 iOS and 52/52 host; fix verified AX-query bottlenecks without changing gates. Remaining: full named tests, 19 screenshots/standalone restart, Release and Mode C proof, separate iPhone acceptance. No P4.3/P5. See [build evidence](P4.2-BUILD-MODES.md).

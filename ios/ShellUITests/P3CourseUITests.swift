@@ -6,9 +6,15 @@ final class P3CourseUITests: XCTestCase {
     }
     @MainActor private func tap(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = e(app, id)
-        XCTAssertTrue(button.waitForExistence(timeout: 12), id, file: file, line: line)
-        for _ in 0..<4 where !button.isHittable { app.swipeUp() }
-        for _ in 0..<6 where !button.isHittable { app.swipeDown() }
+        XCTAssertTrue(button.exists || button.waitForExistence(timeout: 12), id, file: file, line: line)
+        // A successful AX hit probe ends the search, not just this iteration.
+        search: for upward in [true, false] {
+            let limit = upward ? 4 : 6
+            for _ in 0..<limit {
+                if button.isHittable { break search }
+                if upward { app.swipeUp() } else { app.swipeDown() }
+            }
+        }
         XCTAssertTrue(button.isHittable, id, file: file, line: line)
         let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: button)
         XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 8), .completed, id, file: file, line: line)

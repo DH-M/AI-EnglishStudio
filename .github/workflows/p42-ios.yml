@@ -183,7 +183,7 @@
         },
         {
           "name": "Check authorization and toolchain",
-          "timeout-minutes": 3,
+          "timeout-minutes": "${{ inputs.mac_runner == 'macos-15-intel' && 8 || 3 }}",
           "run": "python3 scripts/p42_build.py authorize\npython3 scripts/p42_build.py timed toolchain bash scripts/ci-p0-ios.sh preflight",
           "env": {
             "GH_TOKEN": "${{ github.token }}"

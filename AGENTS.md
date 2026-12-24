@@ -34,3 +34,5 @@
 - All P4.2 jobs and official API evidence require the exact repository name and ID, owner, fresh dispatch, correct branch and SHA, explicit public/private visibility, live API matching dispatch visibility, and standard runner labels. Mode C also requires successful same-SHA and same-visibility Mode B proof. Prior Private-only restriction is superseded only for this authorized P4.2 manual lane; historical workflows keep Private job guards. Stop any unexpected costs or newly identified public-risk issues, and preserve true-device acceptance as separate.
 
 - Standard Public macOS hosted runners are restricted to macos-15 (ARM64) or macos-15-intel (X64); use Intel only as an available standard alternative, never larger or paid runners. Full proof schema 3 and Candidate must bind the same explicit runner label and architecture as well as SHA and visibility. Preserve exact Xcode/SDK and every native gate.
+
+- Intel Full native tests are bounded at 110 min (job 150 min), release step at 25 min (Candidate job 50 min), based on actual standard Intel runner throughput; ARM retains 37/80/12/35 min. Never treat timeout/partial native results as a pass.

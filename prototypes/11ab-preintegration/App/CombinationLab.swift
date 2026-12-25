@@ -69,7 +69,7 @@ import AI08Core
                 .modifier(StudioControlWriteGate(busy: lab.busy, admission: .init(locked: { lab.busy }),
                     waitForLongWrite: { while !lab.longWrite { try await Task.sleep(for: .milliseconds(20)) } }))
                 Text("play:\(lab.plays) translate:\(lab.shows) slow:\(lab.toggle ? 1 : 0)").accessibilityIdentifier("lab.facts")
-                Button("Change simulated write") { lab.longWrite = false; lab.busy.toggle() }.accessibilityIdentifier("lab.lock")
+                Button("Change simulated write") { lab.longWrite = false; lab.busy.toggle() }.accessibilityValue(Text(lab.busy ? (lab.longWrite ? "busy-long" : "busy-short") : "idle")).accessibilityIdentifier("lab.lock")
                 Button("Signal sustained write") { lab.longWrite = true }.accessibilityIdentifier("lab.long")
                 Button("Toggle local mock") { lab.setReady() }.accessibilityIdentifier("lab.mock")
                 HStack {

@@ -202,7 +202,20 @@ class CompositionSourceChecks(unittest.TestCase):
         self.assertEqual(PRODUCT['targets']['StudioCombinationLab']['settings']['base']['PRODUCT_BUNDLE_IDENTIFIER'],'com.dhm.aienglishstudio.synthetic.combination')
     def test_ui_tests_use_real_touch_and_rendered_controls_not_shadow_actions(self):
         self.assertIn('StudioGatedButton("Play fixture")',APP);self.assertIn('StudioGatedToggle("Slow"',APP)
-        self.assertIn('coordinate(withNormalizedOffset:',UI);self.assertIn('p.tap(); t.tap(); s.tap()',UI)
+        self.assertIn('coordinate(withNormalizedOffset:',UI)
+        # A locked miss alone is not proof. Reuse absolute calibrated physical points,
+        # require state and the native switch value, and isolate both recovered inputs.
+        for literal in ('origin.withOffset(', 'sf.maxX - min(22, sf.width / 2)',
+                        'facts.label == label && stateValue() == on', 'until: sameTargets',
+                        'lockValue() == "busy-short"', 'lockValue() == "busy-long"',
+                        'XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")', 'XCTFail(msg,'):
+            self.assertIn(literal,UI)
+        phases=['p.tap(); prove("idle-play"', 's.tap(); prove("idle-switch-on"', 's.tap(); prove("idle-switch-off"',
+                'p.tap(); prove("short-reject-play"', 't.tap(); prove("short-reject-translation"', 's.tap(); prove("short-reject-switch"',
+                'require("long-presentation"', 'require("unlock-ready"', 't.tap(); prove("unlocked-translation", "play:1 translate:1 slow:0"',
+                's.tap(); prove("unlocked-switch", "play:1 translate:1 slow:1"']
+        positions=[UI.index(x) for x in phases];self.assertEqual(positions,sorted(positions))
+        self.assertIn('accessibilityValue(Text(lab.busy ?',APP)
         for synthetic_entry in ('StudioWriteAdmission(','.perform(','.binding('):
             self.assertNotIn(synthetic_entry,UI)
         self.assertIn('requests:2 cards:1',UI)

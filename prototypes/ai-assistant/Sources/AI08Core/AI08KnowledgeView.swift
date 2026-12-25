@@ -10,7 +10,8 @@ import SwiftUI
     let open: (KnowledgeSourceV1) -> Bool
     let ask: (AI08KnowledgeCard) -> Void
     @State private var cards: [AI08KnowledgeCard] = []
-    @State private var query = "", notice = ""
+    @State private var query = ""
+    @State private var notice = ""
     @State private var scene: AI08KnowledgeSceneSelection = .all
     @State private var selection: AI08KnowledgeCard?
     @State private var loadFailed = false
@@ -85,8 +86,14 @@ import SwiftUI
     let open: (KnowledgeSourceV1) -> Bool
     let ask: (AI08KnowledgeCard) -> Void
     let finished: () -> Void
-    @State private var editing = false, confirmDelete = false
-    @State private var title = "", explanation = "", word = "", phrase = "", example = "", caveat = ""
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @State private var title = ""
+    @State private var explanation = ""
+    @State private var word = ""
+    @State private var phrase = ""
+    @State private var example = ""
+    @State private var caveat = ""
     @State private var message = ""
     var body: some View {
         NavigationStack {

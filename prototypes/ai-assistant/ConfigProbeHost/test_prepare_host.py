@@ -34,6 +34,17 @@ class PrepareHostTests(unittest.TestCase):
                 self.reject_settings(lambda doc:doc["targets"][t]["settings"]["base"].update(
                     PRODUCT_BUNDLE_IDENTIFIER="com.dhm.aienglishstudio.spike"))
 
+    def test_product_names_have_distinct_modules_and_outputs(self):
+        for n in ("AI08ConfigProbe","AI08ConfigProbeTests","AI08ConfigProbeUITests"):
+            for value in ("", "Shared", "$(PRODUCT_NAME)"):
+                with self.subTest(n=n,value=value):
+                    self.reject_settings(lambda d:d["targets"][n]["settings"]["base"].update(PRODUCT_NAME=value))
+            self.reject_settings(lambda d:d["targets"][n]["settings"]["base"].pop("PRODUCT_NAME"))
+        self.reject_settings(lambda d:d["targets"]["AI08ConfigProbeTests"]["settings"]["base"].update(TEST_HOST="unexpected"))
+        self.reject_settings(lambda d:d["targets"]["AI08ConfigProbeTests"]["settings"]["base"].update(BUNDLE_LOADER="unexpected"))
+        self.reject_settings(lambda d:d["targets"]["AI08ConfigProbeUITests"]["settings"]["base"].update(TEST_TARGET_NAME="other"))
+        self.reject_settings(lambda d:d["schemes"]["AI08ConfigProbe"]["build"]["targets"].pop("AI08ConfigProbeTests"))
+
     def test_signing_overrides_rejected_at_target_and_configuration(self):
         self.reject_settings(lambda d:d["targets"]["AI08ConfigProbe"]["settings"]["base"].update(CODE_SIGNING_ALLOWED="YES"))
         self.reject_settings(lambda d:d["targets"]["AI08ConfigProbeTests"]["settings"].update(

@@ -125,15 +125,15 @@ def check(pkg, host):
     expected_target_keys={
         "AI08ConfigProbe":{"PRODUCT_BUNDLE_IDENTIFIER","PRODUCT_NAME","SUPPORTS_MACCATALYST","INFOPLIST_KEY_CFBundleDisplayName",
                            "INFOPLIST_KEY_UIApplicationSceneManifest_Generation","INFOPLIST_KEY_UILaunchScreen_Generation"},
-        "AI08ConfigProbeTests":{"PRODUCT_BUNDLE_IDENTIFIER"},
-        "AI08ConfigProbeUITests":{"PRODUCT_BUNDLE_IDENTIFIER","TEST_TARGET_NAME"},
+        "AI08ConfigProbeTests":{"PRODUCT_BUNDLE_IDENTIFIER","PRODUCT_NAME"},
+        "AI08ConfigProbeUITests":{"PRODUCT_BUNDLE_IDENTIFIER","TEST_TARGET_NAME","PRODUCT_NAME"},
     }
     for name,target in targets.items():
         need(name in expected_ids and set(target)=={"type","platform","sources","dependencies","settings"},
              "Unexpected target or target-level overrides")
         scope=target["settings"]
         need(set(scope)=={"base"} and set(scope["base"])==expected_target_keys[name] and
-             scope["base"]["PRODUCT_BUNDLE_IDENTIFIER"]==expected_ids[name],
+             scope["base"]["PRODUCT_BUNDLE_IDENTIFIER"]==expected_ids[name] and scope["base"]["PRODUCT_NAME"]=="$(TARGET_NAME)",
              "Target must inherit disabled signing and use its exact isolated bundle ID")
     need(targets["AI08ConfigProbeUITests"]["settings"]["base"]["TEST_TARGET_NAME"]=="AI08ConfigProbe",
          "UI test host must be the isolated probe")
@@ -143,6 +143,7 @@ def check(pkg, host):
     unit=targets["AI08ConfigProbeTests"]; ui=targets["AI08ConfigProbeUITests"]
     need(unit["sources"]==[{"path":"../FrozenAI02/"+UNIT}] and unit["dependencies"]==app["dependencies"],"Unit source not frozen")
     need(ui["sources"]==[{"path":"UITests"}] and ui["dependencies"]==[{"target":"AI08ConfigProbe"}],"Unexpected UI source")
+    need(spec["schemes"]["AI08ConfigProbe"]["build"]["targets"]=={"AI08ConfigProbe":"all", "AI08ConfigProbeTests":["test"], "AI08ConfigProbeUITests":["test"]}, "Build-for-testing membership mismatch")
     need(spec["schemes"]["AI08ConfigProbe"]["test"]["targets"]==["AI08ConfigProbeTests","AI08ConfigProbeUITests"],"Test scheme mismatch")
     need(all(not set(t).intersection({"preBuildScripts","postBuildScripts","buildRules","entitlements","info"})
              for t in targets.values()),"Unexpected script, entitlement or plist")

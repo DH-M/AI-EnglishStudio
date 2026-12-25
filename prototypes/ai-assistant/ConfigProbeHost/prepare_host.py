@@ -117,7 +117,8 @@ def check(pkg, host):
         "AI08_PROBE_BUNDLE_ID","SDKROOT","SUPPORTED_PLATFORMS","IPHONEOS_DEPLOYMENT_TARGET","SWIFT_VERSION",
         "TARGETED_DEVICE_FAMILY","CODE_SIGNING_ALLOWED","CODE_SIGNING_REQUIRED","GENERATE_INFOPLIST_FILE",
         "CLANG_ENABLE_MODULES","CURRENT_PROJECT_VERSION","MARKETING_VERSION"},"Unexpected top-level build setting")
-    need(spec["settings"]["configs"]=={"Debug":{"SWIFT_OPTIMIZATION_LEVEL":"-Onone","ENABLE_TESTABILITY":"YES"},
+    need(spec["settings"]["configs"]=={"Debug":{"SWIFT_OPTIMIZATION_LEVEL":"-Onone","ENABLE_TESTABILITY":"YES",
+         "ONLY_ACTIVE_ARCH[sdk=iphonesimulator*]":"YES"},
          "Release":{"SWIFT_COMPILATION_MODE":"wholemodule"}},"Unexpected configuration override")
     targets=spec["targets"]; app=targets["AI08ConfigProbe"]
     expected_ids={"AI08ConfigProbe":"$(AI08_PROBE_BUNDLE_ID)","AI08ConfigProbeTests":"$(AI08_PROBE_BUNDLE_ID).tests",

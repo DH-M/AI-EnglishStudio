@@ -34,6 +34,13 @@ class PrepareHostTests(unittest.TestCase):
                 self.reject_settings(lambda doc:doc["targets"][t]["settings"]["base"].update(
                     PRODUCT_BUNDLE_IDENTIFIER="com.dhm.aienglishstudio.spike"))
 
+    def test_active_arch_only_for_debug_simulator(self):
+        self.reject_settings(lambda d:d["settings"]["configs"]["Debug"].pop("ONLY_ACTIVE_ARCH[sdk=iphonesimulator*]"))
+        self.reject_settings(lambda d:d["settings"]["configs"]["Debug"].update(ONLY_ACTIVE_ARCH="YES"))
+        self.reject_settings(lambda d:d["settings"]["configs"]["Release"].update(ARCHS="x86_64"))
+        self.reject_settings(lambda d:d["settings"]["base"].update(ARCHS="x86_64"))
+        self.reject_settings(lambda d:d["targets"]["AI08ConfigProbeTests"]["settings"]["base"].update(ARCHS="arm64"))
+
     def test_product_names_have_distinct_modules_and_outputs(self):
         for n in ("AI08ConfigProbe","AI08ConfigProbeTests","AI08ConfigProbeUITests"):
             for value in ("", "Shared", "$(PRODUCT_NAME)"):

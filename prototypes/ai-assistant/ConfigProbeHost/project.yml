@@ -1,0 +1,134 @@
+{
+  "name": "AI08ConfigProbe",
+  "options": {
+    "minimumXcodeGenVersion": "2.44.1",
+    "xcodeVersion": "16.4",
+    "deploymentTarget": {
+      "iOS": "17.0"
+    },
+    "settingPresets": "none"
+  },
+  "configs": {
+    "Debug": "debug",
+    "Release": "release"
+  },
+  "packages": {
+    "FrozenAI02": {
+      "path": "../FrozenAI02"
+    }
+  },
+  "settings": {
+    "base": {
+      "AI08_PROBE_BUNDLE_ID": "com.dhm.aienglishstudio.spike.ai08probe",
+      "SDKROOT": "iphoneos",
+      "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+      "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+      "SWIFT_VERSION": "5.0",
+      "TARGETED_DEVICE_FAMILY": "1",
+      "CODE_SIGNING_ALLOWED": "NO",
+      "CODE_SIGNING_REQUIRED": "NO",
+      "GENERATE_INFOPLIST_FILE": "YES",
+      "CLANG_ENABLE_MODULES": "YES",
+      "CURRENT_PROJECT_VERSION": "1",
+      "MARKETING_VERSION": "0.1"
+    },
+    "configs": {
+      "Debug": {
+        "SWIFT_OPTIMIZATION_LEVEL": "-Onone",
+        "ENABLE_TESTABILITY": "YES"
+      },
+      "Release": {
+        "SWIFT_COMPILATION_MODE": "wholemodule"
+      }
+    }
+  },
+  "targets": {
+    "AI08ConfigProbe": {
+      "type": "application",
+      "platform": "iOS",
+      "sources": [
+        {
+          "path": "App"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "FrozenAI02",
+          "product": "AI08Core"
+        }
+      ],
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(AI08_PROBE_BUNDLE_ID)",
+          "PRODUCT_NAME": "$(TARGET_NAME)",
+          "SUPPORTS_MACCATALYST": "NO",
+          "INFOPLIST_KEY_CFBundleDisplayName": "AI 配置验证",
+          "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
+          "INFOPLIST_KEY_UILaunchScreen_Generation": "YES"
+        }
+      }
+    },
+    "AI08ConfigProbeUITests": {
+      "type": "bundle.ui-testing",
+      "platform": "iOS",
+      "sources": [
+        {
+          "path": "UITests"
+        }
+      ],
+      "dependencies": [
+        {
+          "target": "AI08ConfigProbe"
+        }
+      ],
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(AI08_PROBE_BUNDLE_ID).uitests",
+          "TEST_TARGET_NAME": "AI08ConfigProbe"
+        }
+      }
+    },
+    "AI08ConfigProbeTests": {
+      "type": "bundle.unit-test",
+      "platform": "iOS",
+      "sources": [
+        {
+          "path": "../FrozenAI02/Tests/AI08CoreTests/AI08DeepSeekTests.swift"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "FrozenAI02",
+          "product": "AI08Core"
+        }
+      ],
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "$(AI08_PROBE_BUNDLE_ID).tests"
+        }
+      }
+    }
+  },
+  "schemes": {
+    "AI08ConfigProbe": {
+      "build": {
+        "targets": {
+          "AI08ConfigProbe": "all",
+          "AI08ConfigProbeUITests": [
+            "test"
+          ],
+          "AI08ConfigProbeTests": [
+            "test"
+          ]
+        }
+      },
+      "test": {
+        "config": "Debug",
+        "targets": [
+          "AI08ConfigProbeTests",
+          "AI08ConfigProbeUITests"
+        ]
+      }
+    }
+  }
+}

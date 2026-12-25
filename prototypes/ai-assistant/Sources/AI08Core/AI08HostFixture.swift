@@ -12,6 +12,7 @@ import Foundation
     public private(set) var advanceGeneration = 0
     public private(set) var pendingAdvance = false
     public private(set) var awaitingUser = false
+    public private(set) var lastManualResume: HostContextToken?
     public private(set) var isBackground = false
     public private(set) var interrupted = false
     public private(set) var helpByAttempt: [UUID: Set<UUID>] = [:]
@@ -59,13 +60,21 @@ import Foundation
                      visibleText: displayed, helpPolicy: displayed == nil ? .generalOnly : .visibleOnly)
     }
     private func stopAndInvalidateAdvance() {
-        playing = false; pendingAdvance = false; advanceGeneration += 1
+        playing = false; pendingAdvance = false; advanceGeneration += 1; lastManualResume = nil
     }
     @discardableResult public func startExample() -> Int? {
         guard capture == .idle, receipt == nil, !isBackground, !interrupted else { return nil }
         playing = true; awaitingUser = false; advanceGeneration += 1
         pendingAdvance = exercise == .listen
         return advanceGeneration
+    }
+    /// Resume exactly this synthetic question once, only after a real user action.
+    /// No playback, capture, advance or answer/help evidence is scheduled by resuming.
+    @discardableResult public func resumeQuestion(_ proposed: HostContextToken) -> Bool {
+        guard token == proposed, awaitingUser, receipt == nil, capture == .idle,
+              !isBackground, !interrupted else { return false }
+        awaitingUser = false; lastManualResume = proposed
+        return true
     }
     public func completePlayback(generation: Int) {
         guard generation == advanceGeneration, playing, capture == .idle, receipt == nil,

@@ -108,7 +108,9 @@ import XCTest
         f.engine.sendForFixture(.freeText("another example?"), using:f.selected, consent:true)
         let b = try await f.provider.waitFor(1)
         XCTAssertEqual(b.messages.last?.content, "another example?")
-        XCTAssertTrue(b.messages.contains { $0.content == "private-to-this-turn" })
+        XCTAssertEqual(b.messages,[.init(role:.user,content:"another example?")],
+                       "visibility in this local conversation is not permission to retransmit a removed citation or a derived answer")
+        XCTAssertEqual(f.engine.visibleExchanges.map(\.answer),["private-to-this-turn"])
         await f.finish(b,text:"example")
         f.engine.pageChanged(); f.host.move(to:.s08); XCTAssertTrue(f.open())
         XCTAssertNil(f.engine.previewReference); XCTAssertTrue(f.engine.visibleExchanges.isEmpty)

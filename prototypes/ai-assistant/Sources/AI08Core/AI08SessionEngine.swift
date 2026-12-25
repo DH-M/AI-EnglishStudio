@@ -111,6 +111,9 @@ public final class AI08SessionEngine: AI08SessionObservable {
         }
     }
     private var removedReferences: [RemovedReference] = []
+    // These turns can still be read locally, but their questions *or answers* may repeat an
+    // explicitly withdrawn reference. Never rebuild a provider request from them.
+    private var locallyRetainedOnly = Set<UUID>()
 
     public init(provider: AI08TextProvider,
                 availability: @escaping () -> AssistantAvailability,
@@ -221,6 +224,17 @@ public final class AI08SessionEngine: AI08SessionObservable {
         guard hasLivePresentation, !checkExpiry() else { return }; changed(); includesReference = false; userInteracted()
         if let reference {
             let key = RemovedReference(reference)
+            // A prior presentation of the same item may have another token. Exclude its
+            // dependent follow-ups too, not just the literal visible-reference field.
+            var scopes = Set(exchanges.compactMap { x -> HostContextToken? in
+                guard let source = x.source, RemovedReference(source) == key else { return nil }
+                return x.token
+            })
+            scopes.insert(reference.token)
+            locallyRetainedOnly.formUnion(exchanges.compactMap { x in
+                x.token.map { scopes.contains($0) } == true ? x.id : nil
+            })
+            if isReceiving { cancelStream(status: .stopped) }
             if !removedReferences.contains(key) { removedReferences.append(key) }
         }
     }
@@ -301,7 +315,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     private func discard(status: AI08SessionNotice, retainExtractionGrant: Bool = false) {
         changed(); activeRequest = nil; extractionID = nil; liveTask?.cancel(); liveTask = nil
         timerTask?.cancel(); timerTask = nil; releasePanel(); binding = nil; sessionID = nil
-        exchanges.removeAll(); buffer = ""; promptInFlight = nil; removedReferences.removeAll()
+        exchanges.removeAll(); buffer = ""; promptInFlight = nil; removedReferences.removeAll(); locallyRetainedOnly.removeAll()
         activeAttempt = nil; retryAttempt = nil
         lastInteraction = nil; sendingConsent = false; extractionConsent = retainExtractionGrant; notice = status
     }
@@ -324,7 +338,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
         case .invalid: show(.invalidInput); return
         }
         let scope = token, session = sessionID ?? UUID(), request = UUID()
-        let prior = outbound.mayIncludeHistory ? exchanges.filter { $0.token == scope }.suffix(5) : []
+        let prior = outbound.mayIncludeHistory ? exchanges.filter { $0.token == scope && !locallyRetainedOnly.contains($0.id) }.suffix(5) : []
         var messages: [AI08ProviderMessage] = []
         for pair in prior {
             messages.append(.init(role: .user, content: Self.content(pair.question, pair.reference)))
@@ -418,7 +432,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
             if isPresented { changed(); releasePanel() }
             return // repeated termination must not replace a saved/not-saved terminal receipt
         }
-        let completed = exchanges, canExtract = isForeground && extractionConsent &&
+        let completed = exchanges.filter { !locallyRetainedOnly.contains($0.id) }, canExtract = isForeground && extractionConsent &&
             (!isPresented || hasLivePresentation) && valid(locked) && availability() == .ready && sink != nil
         discard(status: completed.isEmpty ? .noNewCards : .notSaved,
                 retainExtractionGrant: !completed.isEmpty && canExtract)

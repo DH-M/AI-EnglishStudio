@@ -151,7 +151,7 @@ extension AI08SessionNotice {
                         } else {
                             Text("本次不附带课程原文").font(.subheadline)
                         }
-                        Text("移除只影响新引用；此前发过的内容可能留在这次对话中。要完全隔离，请结束后新开。")
+                        Text("移除后，这个引用及此前相关问答不会再随追问或提炼发送。已发送的请求无法撤回；旧问答仍可在本机会话中查看。")
                             .font(.caption).foregroundStyle(.secondary)
                         ForEach(engine.visibleExchanges) { item in
                             Text(verbatim: item.question).bold()

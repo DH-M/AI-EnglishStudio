@@ -30,6 +30,7 @@ import SwiftUI
     let engine: AI08SessionEngine
     let repository: AI08KnowledgeRepository
     let library: AI08HostLibraryBridge
+    func notifyHostChange() { objectWillChange.send() }
     init(repository: AI08KnowledgeRepository?) {
         let host = AI08HostFixture(), item = AI08ProviderBinding(configID: UUID(), providerID: "本地模拟",
             modelID: "合成响应（不联网）", credentialRef: UUID(), revision: 1)
@@ -83,7 +84,6 @@ import SwiftUI
     @State private var sourcePreview: AI08SourcePreviewTicket?
     @State private var libraryNotice = ""
     @State private var helpVisible = false
-    @State private var continued = false
     var body: some View {
         NavigationStack {
             AI08FloatingPortal(enabled: owner.runtime?.store.enabled ?? enabled, onOpen: open) {
@@ -116,9 +116,12 @@ import SwiftUI
                             if let visible = owner.host.reference.visibleText { Text(verbatim: visible) }
                             if helpVisible { Text("合成课程帮助：先听问题，再用一个词回应。") }
                             if owner.host.awaitingUser {
-                                Button("继续原题（不自动播放）") { continued = true }.frame(minHeight: 44)
+                                let target = owner.host.token
+                                Button("继续原题（不自动播放）") {
+                                    if owner.host.resumeQuestion(target) { owner.notifyHostChange() }
+                                }.frame(minHeight: 44)
                             }
-                            if continued { Text("仍在同一练习") }
+                            if !owner.host.awaitingUser, owner.host.lastManualResume == owner.host.token { Text("仍在同一练习") }
                         }.ai08ProtectFromFloatingButton()
                         Button(recordingPhase ? "结束模拟录音" : "模拟录音中") {
                             recordingPhase.toggle()
@@ -152,7 +155,7 @@ import SwiftUI
             .onChange(of: lesson) { value in
                 guard owner.host.exercise != value else { return }
                 clearSourcePreview(); engine.pageChanged(); owner.host.move(to: value)
-                helpVisible = false; continued = false
+                helpVisible = false
             }
             .onChange(of: online) { value in
                 owner.host.online = value

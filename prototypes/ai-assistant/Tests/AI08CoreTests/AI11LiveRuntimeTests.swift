@@ -124,4 +124,51 @@ import FoundationNetworking
         f.runtime.room.setCapture(.preparing);XCTAssertFalse(f.runtime.openIndependent())
         XCTAssertFalse(f.runtime.openCourse(.floating));XCTAssertTrue(f.wire.sent.isEmpty)
     }
+
+    func testWithdrawnCitationAndOldAnswersNotReattachedOnNextRealSendOrExtraction() async throws {
+        let f=try AI11RuntimeFixture(), e=f.runtime.engine, b=try await f.verified("one","fixture-one")
+        f.wire.sent.removeAll()
+        XCTAssertTrue(f.runtime.openCourse(.selection)); e.setSendingConsent(true); e.setExtractionConsent(true)
+        e.send(.freeText("OLD-QUESTION"),using:b); await f.settle()
+        XCTAssertEqual(e.visibleExchanges.count,1)
+        XCTAssertTrue(try XCTUnwrap(f.wire.sent.first).messages.contains { $0["content"]?.contains("On the desk.") == true })
+        e.removeReference(); e.collapse(); XCTAssertTrue(f.runtime.openCourse(.floating))
+        XCTAssertNil(e.previewReference); XCTAssertEqual(e.visibleExchanges.count,1,"history stays local")
+        e.send(.freeText("NEW independent question"),using:b); await f.settle()
+        XCTAssertEqual(f.wire.sent.count,2); XCTAssertEqual(f.wire.sent.last?.messages,[["role":"user","content":"NEW independent question"]])
+        e.end(); await f.settle(); XCTAssertEqual(f.wire.sent.count,3)
+        let extraction=try XCTUnwrap(f.wire.sent.last).messages
+        XCTAssertFalse(extraction.contains {
+            ($0["content"]?.contains("On the desk.") == true) || ($0["content"]?.contains("OLD-QUESTION") == true) })
+        XCTAssertTrue(extraction.contains { $0["content"] == "NEW independent question" })
+        XCTAssertEqual(extraction.filter { $0["role"] == "assistant" }.count,1)
+        XCTAssertNil(try f.runtime.repository.list().first?.courseExcerpt)
+    }
+    func testWithdrawWhileReceivingCancelsLateCompletionAndDoesNotExtractIt() async throws {
+        let f=try AI11RuntimeFixture(), e=f.runtime.engine, b=try await f.verified("one","fixture-one")
+        f.wire.sent.removeAll(); XCTAssertTrue(f.runtime.openCourse(.floating))
+        e.setSendingConsent(true);e.setExtractionConsent(true);f.wire.pauseNext=true
+        e.send(.freeText("old"),using:b)
+        for _ in 0..<1500 where f.wire.resume == nil { await Task.yield() }
+        let release=try XCTUnwrap(f.wire.resume); e.removeReference(); release()
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertFalse(e.isReceiving);XCTAssertTrue(e.visibleExchanges.isEmpty); XCTAssertNil(e.previewReference)
+        e.end();await f.settle();XCTAssertEqual(f.wire.sent.count,1);XCTAssertTrue(try f.runtime.repository.list().isEmpty)
+    }
+    func testManualResumeIsSameQuestionSingleUseAndNeverAutoPlaysOrPreemptsRecording() throws {
+        let r=AI08HostFixture(.listen);r.enabled=true;r.online=true;r.hasConfiguration=true
+        let t=r.token
+        let gen=try XCTUnwrap(r.startExample()); guard case let .prepared(lease)=r.prepareAssistant(source:.floating,token:t) else { return XCTFail("missing pause") }
+        XCTAssertFalse(r.resumeQuestion(t)); r.completePlayback(generation:gen)
+        XCTAssertEqual(r.dismissAssistant(lease),.awaitUser); XCTAssertTrue(r.awaitingUser)
+        XCTAssertTrue(r.resumeQuestion(t));XCTAssertFalse(r.resumeQuestion(t));XCTAssertFalse(r.awaitingUser)
+        XCTAssertEqual(r.token,t);XCTAssertFalse(r.playing);XCTAssertFalse(r.pendingAdvance);XCTAssertEqual(r.capture,.idle)
+        r.setCapture(.preparing);XCTAssertFalse(r.resumeQuestion(t));XCTAssertFalse(r.resumeQuestion(r.token))
+        r.setCapture(.recording);XCTAssertFalse(r.resumeQuestion(r.token))
+        r.setCapture(.finishing);XCTAssertFalse(r.resumeQuestion(r.token))
+        r.setCapture(.idle);r.setBackground(true);XCTAssertFalse(r.resumeQuestion(r.token))
+        r.setBackground(false);r.setInterruption(true);XCTAssertFalse(r.resumeQuestion(r.token)); r.setInterruption(false)
+        r.move(to:.s08);XCTAssertFalse(r.resumeQuestion(t));XCTAssertTrue(r.resumeQuestion(r.token))
+        XCTAssertTrue(r.helpEvents.isEmpty);XCTAssertFalse(r.playing);XCTAssertFalse(r.pendingAdvance)
+    }
 }

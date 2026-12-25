@@ -10,13 +10,13 @@ struct StudioValidationView: View {
         List {
             Section {
                 Text("独立合成测试库，不是学习进度。只有点按写入才建立样例；不访问你的录音或学习档案。")
-                Button("写入并验证合成样例") { run(write: true) }
+                StudioGatedButton("写入并验证合成样例") { run(write: true) }
                     .accessibilityIdentifier("p2.write")
-                Button("仅读取已有样例") { run(write: false) }
+                StudioGatedButton("仅读取已有样例") { run(write: false) }
                     .accessibilityIdentifier("p2.read")
                 Text(status).accessibilityIdentifier("p2.status")
             } header: { Text("离线数据库与音频关联") }
-            .disabled(busy)
+            .studioControlWriteGate(busy: busy, locked: { busy })
             if let r = report {
                 Section("已从数据库读回") {
                     Text("档案 \(r.profiles) · 课程 \(r.courses) · 知识项 \(r.knowledge)")

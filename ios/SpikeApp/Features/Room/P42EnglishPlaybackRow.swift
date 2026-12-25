@@ -25,7 +25,7 @@ struct P42EnglishPlaybackRow: View {
 
     var body: some View {
         P42PlaybackLineLayout(bodyInset: speakerWidth + speakerSpacing) {
-            Button(action: play) {
+            StudioGatedButton(action: play) {
                 HStack(alignment: .firstTextBaseline, spacing: speakerSpacing) {
                     Image(systemName: "speaker.wave.2.fill")
                         .frame(width: speakerWidth)
@@ -44,7 +44,7 @@ struct P42EnglishPlaybackRow: View {
             .accessibilityIdentifier(playIdentifier ?? identifier + ".play")
 
             if let chinese {
-                Button { showsTranslation.toggle() } label: {
+                StudioGatedButton { showsTranslation.toggle() } label: {
                     Text("译")
                         .font(.callout.weight(.medium))
                         .padding(.horizontal, 7)

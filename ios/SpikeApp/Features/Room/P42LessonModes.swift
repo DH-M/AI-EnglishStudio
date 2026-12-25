@@ -42,29 +42,29 @@ import StudioDomain
             if model.state?.layoutPresetNotice != nil {
                 Text("本题使用新的练习起点，移动之前请先看一眼房间。").font(.footnote).accessibilityIdentifier("p42f.presetNotice")
             }
-            Button {
+            StudioGatedButton {
                 invalidateRandom()
                 if !expanded { model.stop(model.hasPausedLine ? "helpOpened" : "modeMenu") }
                 expanded.toggle()
             } label:{ Label("本轮练习工具",systemImage:"ear").frame(minHeight:44) }
                 .accessibilityIdentifier("p42f.modes")
             if model.state?.group == "card", let parent = model.state?.parentMode {
-                Button("返回原来的练习") { choose(parent) }.accessibilityIdentifier("p42f.card.return")
+                StudioGatedButton("返回原来的练习") { choose(parent) }.accessibilityIdentifier("p42f.card.return")
             } else if expanded {
-                Button("听单词，点物品") { choose("words") }.accessibilityIdentifier("p42f.mode.words").disabled(model.pickerEntry.isOpening)
-                Button("听句子，做动作") { choose("core") }.accessibilityIdentifier("p42f.mode.core").disabled(model.pickerEntry.isOpening)
-                Button("随机挑战") { beginRandom() }.accessibilityIdentifier("p42f.mode.random")
+                StudioGatedButton("听单词，点物品") { choose("words") }.accessibilityIdentifier("p42f.mode.words").disabled(model.pickerEntry.isOpening)
+                StudioGatedButton("听句子，做动作") { choose("core") }.accessibilityIdentifier("p42f.mode.core").disabled(model.pickerEntry.isOpening)
+                StudioGatedButton("随机挑战") { beginRandom() }.accessibilityIdentifier("p42f.mode.random")
                     .disabled(model.pickerEntry.isOpening)
-                Button("再练一练") {
+                StudioGatedButton("再练一练") {
                     invalidateRandom();model.stop(model.hasPausedLine ? "helpOpened" : "openReview"); review = true
                 }.accessibilityIdentifier("p42f.mode.review").disabled(model.pickerEntry.isOpening)
-                if let t = model.node { Button("把这题留到下次") { model.reviewMark(t.id) } }
+                if let t = model.node { StudioGatedButton("把这题留到下次") { model.reviewMark(t.id) } }
                 if let error { Text(error).font(.footnote) }
             }
             if model.pickerEntry.isOpening {ProgressView("正在核对已练任务…")}
             if model.pickerEntry == .interrupted {
                 Text(P42EntryPhase.interruptedMessage).font(.footnote)
-                Button("重试随机挑战"){expanded=true;beginRandom()}.accessibilityIdentifier("p42h.retryRandom")
+                StudioGatedButton("重试随机挑战"){expanded=true;beginRandom()}.accessibilityIdentifier("p42h.retryRandom")
             }
         }.buttonStyle(.bordered)
         .onDisappear {invalidateRandom()}
@@ -136,7 +136,7 @@ enum P42ReviewReason {
             if model.node == nil, model.state?.group == "core",
                model.state?.results.contains(where:{ $0.taskID == "S05" && $0.outcome != "skipped" }) == true,
                let next = course.practice.first(where:{ $0.id == "X-cup-desk" }) {
-                Button("换个物品：试着把杯子放上书桌") { model.changeDeck("card",ids:[next.id],restart:true);close() }
+                StudioGatedButton("换个物品：试着把杯子放上书桌") { model.changeDeck("card",ids:[next.id],restart:true);close() }
                     .accessibilityIdentifier("p42f.transfer.cup")
             }
             Text("待练项目").font(.headline)
@@ -149,16 +149,16 @@ enum P42ReviewReason {
                         Text(model.node == nil ? t.instruction : "待练项目 \((items.firstIndex(where:{$0.taskID == item.taskID}) ?? 0) + 1)")
                         Text(P42ReviewReason.label(item.reason)).font(.caption)
                         HStack {
-                            Button("练这项") { openReview([t.id]) }
+                            StudioGatedButton("练这项") { openReview([t.id]) }
                             Spacer()
-                            Button("移出待练") { model.reviewMark(t.id,remove:true) { refresh += 1 } }
+                            StudioGatedButton("移出待练") { model.reviewMark(t.id,remove:true) { refresh += 1 } }
                         }
                     }.accessibilityElement(children:.contain)
                 }
             }
-            if !items.isEmpty { Button("再练这几项") { openReview(items.map(\.taskID)) } }
+            if !items.isEmpty { StudioGatedButton("再练这几项") { openReview(items.map(\.taskID)) } }
             if model.node == nil {
-                Button("自由探索房间") {model.stop("summaryExplore");close();push(.roomExploreSix)}
+                StudioGatedButton("自由探索房间") {model.stop("summaryExplore");close();push(.roomExploreSix)}
                     .accessibilityIdentifier("p42f.summary.explore")
             }
         }.alert("替换这组未完成的练习？",isPresented:Binding(get:{pendingReview != nil},set:{if !$0 {pendingReview=nil}}),presenting:pendingReview) { consent in

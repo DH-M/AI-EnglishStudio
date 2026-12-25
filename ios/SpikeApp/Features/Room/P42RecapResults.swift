@@ -53,7 +53,7 @@ struct P42RecapResults: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("慢听 0.8 倍", isOn: $slow)
+            StudioGatedToggle("慢听 0.8 倍", isOn: $slow)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("p42f.recapSlow")
                 .onChange(of: slow) { _, _ in stopReplay() }

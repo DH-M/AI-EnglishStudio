@@ -9,7 +9,7 @@ struct P42FormalCards: View {
         Text("词与实物").font(.title2.weight(.semibold))
         Text("选择想探索的物品。").font(.subheadline)
         ForEach(course.cards) { card in
-            Button(course.item(card.objectID)?.label ?? card.objectID) {
+            StudioGatedButton(course.item(card.objectID)?.label ?? card.objectID) {
                 guard model.ready else { return }
                 model.stop("cardSwitch")
                 // A card about an unrelated object is still a real exposure, not
@@ -31,7 +31,7 @@ struct P42FormalCards: View {
                                    (course.item(card.objectID)?.movable == true && ["pickup","place"].contains($0.action)))
                             }
                             ForEach(related) { target in
-                                Button(target.group == "word" ? "听单词，点物品" : target.instruction) {
+                                StudioGatedButton(target.group == "word" ? "听单词，点物品" : target.instruction) {
                                     model.changeDeck("card",ids:[target.id],restart:true)
                                 }.frame(minHeight:44).accessibilityIdentifier("p42f.card.practice."+target.id)
                             }
@@ -55,8 +55,8 @@ struct P42FormalListeningPanel: View {
     var body: some View {
         Text("整句 → 固定词块 → 回到整句").font(.headline)
         Text("词块是单独录制的示范，不是从原句任意裁出的切片。").font(.footnote)
-        Toggle("慢速 · 0.8 倍",isOn:$slow).onChange(of:slow) { _,_ in model.stop("rateChanged") }
-        Toggle("循环播放",isOn:$loop).onChange(of:loop) { _,_ in model.stop("loopChanged") }
+        StudioGatedToggle("慢速 · 0.8 倍",isOn:$slow).onChange(of:slow) { _,_ in model.stop("rateChanged") }
+        StudioGatedToggle("循环播放",isOn:$loop).onChange(of:loop) { _,_ in model.stop("loopChanged") }
         listen(node.instruction,node.audioID)
         P42LineTranslation(course:course,audioID:node.audioID,onReveal:{model.translationShown(node.audioID)})
         ForEach(node.chunkIDs,id:\.self) { id in
@@ -66,13 +66,13 @@ struct P42FormalListeningPanel: View {
                 P42LineTranslation(course:course,audioID:chunk.audioID,onReveal:{model.translationShown(chunk.audioID)})
             }
         }
-        Button("回到整句") { play(node.audioID) }.frame(minHeight:44)
-        Button("停止播放与循环") { model.stop("loopStopped"); loop = false }
+        StudioGatedButton("回到整句") { play(node.audioID) }.frame(minHeight:44)
+        StudioGatedButton("停止播放与循环") { model.stop("loopStopped"); loop = false }
             .frame(minHeight:44).accessibilityIdentifier("p42f.stopLoop")
         if let src = model.voiceSource { Text(src).font(.caption) }
     }
     private func listen(_ text:String,_ id:String)->some View {
-        Button(text) { play(id) }.frame(minHeight:44).accessibilityIdentifier("p42f.segment."+id)
+        StudioGatedButton(text) { play(id) }.frame(minHeight:44).accessibilityIdentifier("p42f.segment."+id)
     }
     private func play(_ id:String) { model.play(id,task:node.id,entry:"intensive",slow:slow,repeatClip:loop) }
 }
@@ -84,7 +84,7 @@ struct P42LineTranslation: View {
     var body:some View {
         if let cn = course.translations[audioID] {
             VStack(alignment:.leading) {
-                Button(visible ? "收起译文" : "译") { visible.toggle() }.frame(minHeight:44)
+                StudioGatedButton(visible ? "收起译文" : "译") { visible.toggle() }.frame(minHeight:44)
                 if visible { Text(cn).font(.footnote).onAppear(perform:onReveal) }
             }.onChange(of:audioID) { _,_ in visible=false }
         }

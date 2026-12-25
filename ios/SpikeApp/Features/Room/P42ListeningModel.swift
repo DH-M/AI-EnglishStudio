@@ -60,7 +60,8 @@ final class P42ListeningModel: ObservableObject {
         landingEntry=tracksLanding ? .waiting : .result(.ready)
     }
     var node: Node? { guard let course else { return nil }; return feedbackNode ?? state?.node(course) }
-    var ready: Bool { !returnSync.blocksActions && !busy && !loading && failure == nil && state != nil }
+    var practiceContentAvailable: Bool { !returnSync.blocksActions && !loading && failure == nil && state != nil }
+    var ready: Bool { !busy && practiceContentAvailable }
     var displayedHelp: Help? { help?.attempt == state?.attempt.id ? help : nil }
     func load() { load(readCurrent:{ try await self.workspace.listeningLoad() }) }
     @discardableResult func load(readCurrent:@escaping @MainActor () async throws->ListeningCheckpoint?) -> Task<Void,Never>? {

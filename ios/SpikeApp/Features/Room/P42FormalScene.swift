@@ -3,6 +3,7 @@ import SwiftUI
 /// Hit regions, VoiceOver semantics, both movable sprites and legal drop targets use
 /// the same normalized projection. Only the learner's saved action changes the scene.
 struct P42FormalScene: View {
+    @Environment(\.studioWriteAdmission) private var admission
     let course: P42FormalCourse
     let state: P42FormalState
     let node: P42FormalCourse.Node?
@@ -64,7 +65,7 @@ struct P42FormalScene: View {
                     movable("cup", Array(layers.front.prefix(7)))
                     P41Vectors.draw(Array(layers.front.dropFirst(7)),context:ctx)
                 }
-                .contentShape(Rectangle()).onTapGesture { if node != nil { blank() } }.accessibilityHidden(true)
+                .contentShape(Rectangle()).onTapGesture { if node != nil { admission.perform(blank) } }.accessibilityHidden(true)
                 if broad {
                     ForEach([0.18,0.64],id:\.self) { x in
                         RoundedRectangle(cornerRadius:12).strokeBorder(style:.init(lineWidth:2,dash:[6,3]))
@@ -81,8 +82,9 @@ struct P42FormalScene: View {
                             Rectangle().fill(.clear).contentShape(Rectangle())
                                 .gesture(DragGesture(minimumDistance:0,coordinateSpace:.named("p42f.room"))
                                     .updating($drag) { event,v,_ in
-                                        if hypot(event.translation.width,event.translation.height) >= 7 { v = Moving(id:obj.id,offset:event.translation) }
+                                        if !admission.locked(), hypot(event.translation.width,event.translation.height) >= 7 { v = Moving(id:obj.id,offset:event.translation) }
                                     }.onEnded { e in
+                                        guard !admission.locked() else { return }
                                         if hypot(e.translation.width,e.translation.height) < 7 { choose(obj.id) }
                                         else {
                                             let zone = pointZone(e.location,in:size)
@@ -93,9 +95,9 @@ struct P42FormalScene: View {
                                         }
                                     })
                                 .accessibilityElement().accessibilityAddTraits(.isButton)
-                                .accessibilityAction { choose(obj.id) }
+                                .accessibilityAction { admission.perform { choose(obj.id) } }
                         } else {
-                            Button { choose(obj.id) } label: { Rectangle().fill(.clear).contentShape(Rectangle()) }
+                            StudioGatedButton { choose(obj.id) } label: { Rectangle().fill(.clear).contentShape(Rectangle()) }
                                 .buttonStyle(.plain)
                         }
                     }

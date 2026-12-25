@@ -54,10 +54,8 @@ struct SettingsFeature: View {
                     .accessibilityIdentifier("route.resources")
             }
             Section {
-                Button("写入测试标记") { Task { await model.run(.prepare) } }
-                    .disabled(model.state == .checking)
-                Button("读取已有标记") { Task { await model.run(.read) } }
-                    .disabled(model.state == .checking)
+                StudioGatedButton("写入测试标记") { Task { await model.run(.prepare) } }
+                StudioGatedButton("读取已有标记") { Task { await model.run(.read) } }
                 Text(model.status)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("deviceCheck.status")
@@ -65,7 +63,7 @@ struct SettingsFeature: View {
                 Text("跨重启数据库验证")
             } footer: {
                 Text("仅使用独立的合成标记，不读写录音或学习记录。")
-            }
+            }.studioControlWriteGate(busy: model.state == .checking, locked: { model.state == .checking })
         }
         .navigationTitle(StudioFeature.settings.title)
     }

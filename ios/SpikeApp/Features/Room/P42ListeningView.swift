@@ -48,7 +48,7 @@ struct P42ListeningView: View {
                     } else if model.state != nil && model.landingEntry != .result(.ready) {
                         entryStatus
                     } else if let c = model.course, let s = model.state {
-                        Group {
+                        VStack(alignment: .leading, spacing: 13) {
                             scene(c,s)
                             if let gate = s.feedback, let t = model.feedbackNode { feedbackPanel(c,gate,t) }
                             else if let t = model.node {
@@ -56,7 +56,7 @@ struct P42ListeningView: View {
                                 taskPanel(c,s,t)
                             }
                             else { P42LessonModes(course:c,model:model); summary(c,s) }
-                        }.disabled(model.busy)
+                        }.studioControlWriteGate(busy: model.busy, locked: { model.busy })
                     } else { ProgressView("正在打开离线课程…") }
                 }.frame(maxWidth:580,alignment:.leading).padding(.horizontal,16).padding(.bottom,26)
                     .frame(maxWidth:.infinity)
@@ -101,7 +101,7 @@ struct P42ListeningView: View {
                                 if p == .help { helpMenu }
                                 if p == .cards { P42FormalCards(course:c,model:model) }
                                 if p == .listen,let t = model.node { P42FormalListeningPanel(course:c,node:t,model:model).onAppear { model.reportPresented("chunk",applies:true) } }
-                            }.padding().disabled(model.busy)
+                            }.padding().studioControlWriteGate(busy: model.busy, locked: { model.busy })
                         }.accessibilityIdentifier(p == .cards ? "p42f.cards.scroll" : "p42f.reference.scroll")
                             .background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
                             .navigationBarTitleDisplayMode(.inline)
@@ -177,7 +177,7 @@ struct P42ListeningView: View {
         P42FormalScene(course:c,state:s,node:model.node,selected:model.selected ?? (s.feedback == nil || model.exploring ? nil : model.feedbackNode?.target),demo:model.demo,
             exploring:model.exploring,broad:model.displayedHelp?.kind == "range",
             choose:{model.choose($0)},drop:{model.drag($0,to:$1,other:$2)},blank:{if model.ready { model.blank() }})
-            .clipShape(RoundedRectangle(cornerRadius:18)).disabled(!model.ready)
+            .clipShape(RoundedRectangle(cornerRadius:18)).disabled(!model.practiceContentAvailable)
     }
     @ViewBuilder private func taskPanel(_ c:P42FormalCourse,_ s:P42FormalState,_ t:P42FormalCourse.Node) -> some View {
         let track = ["extension":"拓展练习","words":"听单词，点物品","random":"随机挑战","card":"词卡关联练习","review":"再练一练"][s.group] ?? "听力练习"
@@ -194,7 +194,7 @@ struct P42ListeningView: View {
             Text(t.action == "place" ? "听完后，拖动物品；也可以先点物品，再点位置。" :
                 (t.action == "pickup" ? "听完后，点一下你想拿起的物品。" : (isWord ? "先听单词，再点房间里的物品。" : "先听指令，再点房间里的物品。")))
                 .font(.subheadline).fixedSize(horizontal:false,vertical:true)
-            Button {
+            StudioGatedButton {
                 if model.playingEntry == "prompt" && (model.playing == "playing" || model.playing == "preparing") { model.stop("userStop") }
                 else { model.playPrompt() }
             } label: {
@@ -210,9 +210,9 @@ struct P42ListeningView: View {
                     Text(h.text).font(.headline).accessibilityIdentifier("p42f.caption")
                     if h.kind == "english" {
                         P42CaptionLinks(course:c,model:model,node:t)
-                        Button("译") { model.requestHelp("chinese") }.frame(minHeight:44)
+                        StudioGatedButton("译") { model.requestHelp("chinese") }.frame(minHeight:44)
                     }
-                    Button("收起提示") { model.closeHelp() }
+                    StudioGatedButton("收起提示") { model.closeHelp() }
                 }.id(h.attempt.uuidString+h.kind).onAppear { model.appeared(h) }
             }
             if let n = model.notice {
@@ -227,15 +227,15 @@ struct P42ListeningView: View {
             if !model.destinationChoices.isEmpty {
                 Text("你想放在哪里？").font(.headline)
                 ForEach(model.destinationChoices) { z in
-                    Button((c.item(z.destination)?.label ?? "物品") + (z.relation == "under" ? "下方" : "上面")) {
+                    StudioGatedButton((c.item(z.destination)?.label ?? "物品") + (z.relation == "under" ? "下方" : "上面")) {
                         if let i = model.selected { model.land(i,zone:z) }
                     }.frame(minHeight:44).accessibilityIdentifier("p42f.zone."+z.id)
                 }
             }
             if t.action == "place", let moving = model.selected, model.destinationChoices.isEmpty {
-                DisclosureGroup("选择具体位置（也可直接点房间）") {
+                StudioGatedDisclosure("选择具体位置（也可直接点房间）") {
                     ForEach(c.zones) { z in
-                        Button((c.item(z.destination)?.label ?? "物品") + (z.relation == "under" ? "下方" : "上面")) {
+                        StudioGatedButton((c.item(z.destination)?.label ?? "物品") + (z.relation == "under" ? "下方" : "上面")) {
                             model.land(moving,zone:z)
                         }.frame(minHeight:44).accessibilityIdentifier("p42f.specificZone."+z.id)
                     }
@@ -321,7 +321,7 @@ struct P42ListeningView: View {
     @ViewBuilder private var helpMenu: some View {
         Text("需要多少提示，由你决定。").font(.subheadline)
         ForEach(["range","keyword","english","chinese","demo"],id:\.self) { kind in
-            Button(["range":"看看范围","keyword":"看关键词","english":"看英文","chinese":"中文帮助","demo":"看动作示范"][kind] ?? "帮助") {
+            StudioGatedButton(["range":"看看范围","keyword":"看关键词","english":"看英文","chinese":"中文帮助","demo":"看动作示范"][kind] ?? "帮助") {
                 guard model.ready else { return }
                 panel = nil; model.requestHelp(kind)
             }.frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
@@ -332,7 +332,7 @@ struct P42ListeningView: View {
         ViewThatFits(in:.horizontal) { HStack { controls() }; VStack { controls() } }
     }
     private func button(_ text:String,_ id:String,_ action:@escaping ()->Void) -> some View {
-        Button(action:action) { Text(text).font(.subheadline.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
+        StudioGatedButton(action:action) { Text(text).font(.subheadline.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
                 .frame(maxWidth:.infinity,minHeight:44).padding(.horizontal,8)
                 .background(P41LandingColors.mist,in:RoundedRectangle(cornerRadius:12)) }
             .buttonStyle(.plain).accessibilityIdentifier(id)
@@ -348,7 +348,7 @@ struct P42ListeningView: View {
         Text(suggestion(s))
             .font(.subheadline)
         Divider()
-        Toggle("显示成长记录",isOn:$showGrowth).accessibilityIdentifier("p42f.growthToggle")
+        StudioGatedToggle("显示成长记录",isOn:$showGrowth).accessibilityIdentifier("p42f.growthToggle")
         if showGrowth {
             if let g = model.growth {
                 VStack(alignment:.leading,spacing:5) {
@@ -370,7 +370,7 @@ struct P42ListeningView: View {
         }
         Text("每日练习目标").font(.headline)
         ForEach(0...min(4,c.core.count),id:\.self) { n in
-            Button { goal = n } label:{
+            StudioGatedButton { goal = n } label:{
                 HStack { Text(n == 0 ? "关闭" : "\(n) 项"); Spacer(); if n == goal { Image(systemName:"checkmark") } }.frame(minHeight:44)
             }.accessibilityAddTraits(goal == n ? .isSelected : []).accessibilityIdentifier("p42f.goal."+String(n))
         }
@@ -401,7 +401,7 @@ private struct P42FeedbackLineTranslation: View {
     @State private var showing = false
     var body: some View {
         VStack(alignment:.leading) {
-            Button(showing ? "收起译文" : "译") { if !showing { onReveal() }; showing.toggle() }.frame(minHeight:44)
+            StudioGatedButton(showing ? "收起译文" : "译") { if !showing { onReveal() }; showing.toggle() }.frame(minHeight:44)
             if showing { Text(chinese).font(.subheadline).onAppear(perform:onShown) }
         }
     }

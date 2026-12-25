@@ -11,11 +11,11 @@ import SwiftUI
     var body:some View {
         if node.id == "S05", !declined, model.state?.feedback == nil {
             HStack {
-                Button("先看一遍") {
+                StudioGatedButton("先看一遍") {
                     model.stop("guidedPreview")
                     model.disclose("demo",applies:true) { presented = true }
                 }.accessibilityIdentifier("p42f.guide.watch")
-                Button("自己试试") { declined = true }.accessibilityIdentifier("p42f.guide.try")
+                StudioGatedButton("自己试试") { declined = true }.accessibilityIdentifier("p42f.guide.try")
             }.buttonStyle(.bordered)
             .sheet(isPresented:$presented,onDismiss:{ model.stop("guideClosed") }) {
                 if let s = model.state {
@@ -57,7 +57,7 @@ import SwiftUI
                             },drop:{_,_,_ in},blank:{})
                         Text(["先看看书，听这个词。","先听示范，再点书试着拿起。","看看书桌的位置。","看完整动作。返回后书会回到原位，由你完成。"][stage])
                         if let message {Text(message).font(.footnote)}
-                        Button(shown ? "再看示范" : "听并看示范") {
+                        StudioGatedButton(shown ? "再看示范" : "听并看示范") {
                             shown=true
                             model.play(clips[stage],task:node.id,entry:"guide",then:{
                                 if stage == 1 { shown=false }
@@ -72,10 +72,10 @@ import SwiftUI
                             })
                         }.frame(minHeight:44)
                         if stage < 3 {
-                            Button("下一步") {
+                            StudioGatedButton("下一步") {
                                 model.stop("guideStep");stage+=1;shown=false;lifted=false;message=nil
                             }.frame(minHeight:44)
-                        } else { Button("回原位，亲自试试") { model.stop("guideClosed"); close() }.frame(minHeight:44) }
+                        } else { StudioGatedButton("回原位，亲自试试") { model.stop("guideClosed"); close() }.frame(minHeight:44) }
                     }.padding()
                 }.navigationTitle("先看一遍").toolbar {
                     ToolbarItem(placement:.cancellationAction) { Button("首页") { close(); requestHome() }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.guide.home") }
@@ -96,7 +96,7 @@ import SwiftUI
     var body:some View {
         let words = Set(node.instruction.lowercased().split(whereSeparator:{!$0.isLetter}).map(String.init))
         ForEach(course.cards.filter { words.contains($0.word.lowercased()) }) { card in
-            Button("查词 · "+card.word) {
+            StudioGatedButton("查词 · "+card.word) {
                 model.stop("captionLookup")
                 model.disclose("card",applies:course.cardApplies(card.objectID,to:node)) { selected=card }
             }.frame(minHeight:44).accessibilityIdentifier("p42r3.lookup."+card.objectID)
@@ -130,7 +130,7 @@ import SwiftUI
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
             Text(card.word).font(.title2); Text(card.ipa); Text(card.phonics)
-            Toggle("慢听 0.8 倍",isOn:$slow).frame(minHeight:44)
+            StudioGatedToggle("慢听 0.8 倍",isOn:$slow).frame(minHeight:44)
                 .onChange(of:slow) { _,_ in stop() }
                 .accessibilityIdentifier("p42f.word.slow")
             ForEach([card.wordAudioID]+card.chunkIDs.compactMap{course.chunk($0)?.audioID}+[card.exampleAudioID],id:\.self) { id in

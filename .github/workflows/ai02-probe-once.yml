@@ -1,0 +1,113 @@
+{
+  "name": "AI-02 isolated configuration probe",
+  "run-name": "AI-02 probe \u00b7 ${{ github.sha }}",
+  "on": {
+    "push": {
+      "branches": [
+        "codex/ai02-config-probe-verify"
+      ],
+      "paths": [
+        ".github/workflows/ai02-probe-once.yml"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "concurrency": {
+    "group": "ai02-config-probe-once-${{ github.repository_id }}",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "preflight": {
+      "name": "Guard AI-02 authorization",
+      "if": "${{ github.event_name == 'push' && github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && github.repository_owner_id == '62165304' && github.event.repository.private == false && github.event.repository.visibility == 'public' && github.actor == 'DH-M' && github.actor_id == '62165304' && github.triggering_actor == 'DH-M' && github.ref == 'refs/heads/codex/ai02-config-probe-verify' && github.event.created == true && github.event.deleted == false && github.event.forced == false && github.event.before == '0000000000000000000000000000000000000000' && github.event.after == github.sha && github.event.head_commit.id == github.sha && github.run_attempt == '1' && github.event.head_commit.message == 'Verify frozen AI-02 configuration probe [ai02-free-once]' }}",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 6,
+      "steps": [
+        {
+          "name": "Check out exact verification commit",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "fetch-depth": 8,
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Verify public owner, event, branch and immutable source",
+          "env": {
+            "AI02_REPO_TOKEN": "${{ github.token }}"
+          },
+          "run": "python3 -B prototypes/ai-assistant/ConfigProbeCI/gate.py authorize"
+        },
+        {
+          "name": "Check frozen host and local structural regressions",
+          "run": "python3 -B prototypes/ai-assistant/ConfigProbeCI/test_gate.py\npython3 -B prototypes/ai-assistant/ConfigProbeHost/prepare_host.py --check\npython3 -B prototypes/ai-assistant/ConfigProbeHost/test_prepare_host.py\npython3 -B prototypes/ai-assistant/Verification/check_ai02.py"
+        }
+      ]
+    },
+    "probe": {
+      "name": "AI-02 native probe",
+      "needs": "preflight",
+      "if": "${{ github.event_name == 'push' && github.repository == 'DH-M/AI-EnglishStudio' && github.repository_id == '1501670139' && github.repository_owner_id == '62165304' && github.event.repository.private == false && github.event.repository.visibility == 'public' && github.actor == 'DH-M' && github.actor_id == '62165304' && github.triggering_actor == 'DH-M' && github.ref == 'refs/heads/codex/ai02-config-probe-verify' && github.event.created == true && github.event.deleted == false && github.event.forced == false && github.event.before == '0000000000000000000000000000000000000000' && github.event.after == github.sha && github.event.head_commit.id == github.sha && github.run_attempt == '1' && github.event.head_commit.message == 'Verify frozen AI-02 configuration probe [ai02-free-once]' }}",
+      "runs-on": "macos-15-intel",
+      "timeout-minutes": 50,
+      "steps": [
+        {
+          "name": "Check out exact verification commit",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "fetch-depth": 8,
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Verify public owner, event, branch and immutable source",
+          "env": {
+            "AI02_REPO_TOKEN": "${{ github.token }}"
+          },
+          "run": "python3 -B prototypes/ai-assistant/ConfigProbeCI/gate.py authorize"
+        },
+        {
+          "name": "Test 13 unit and 1 UI cases; verify unsigned device package",
+          "env": {
+            "DEVELOPER_DIR": "/Applications/Xcode_16.4.app/Contents/Developer"
+          },
+          "run": "bash prototypes/ai-assistant/ConfigProbeCI/native.sh"
+        },
+        {
+          "name": "Confirm public source still matches before publication",
+          "env": {
+            "AI02_REPO_TOKEN": "${{ github.token }}"
+          },
+          "run": "python3 -B prototypes/ai-assistant/ConfigProbeCI/gate.py authorize"
+        },
+        {
+          "name": "Retain AI-02 diagnostic evidence",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "ai02-probe-evidence-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/ai02-native/evidence/",
+            "if-no-files-found": "warn",
+            "retention-days": 7
+          }
+        },
+        {
+          "name": "Publish verified unsigned probe only",
+          "if": "${{ success() }}",
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "with": {
+            "name": "ai02-config-probe-unsigned-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/ai02-native/package/",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
+        }
+      ]
+    }
+  }
+}

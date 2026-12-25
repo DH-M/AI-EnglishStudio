@@ -70,8 +70,8 @@ def utc_now():
 def gate_contract():
     ios = read_json(ROOT / GATE_FILES[0])
     host = read_json(ROOT / GATE_FILES[1])
-    require(len(ios) == len(set(ios)) >= 145 and len(host) == len(set(host)) >= 52, "required native cases reduced or duplicated")
-    require(len(SCREENSHOTS) >= 19, "required screenshots reduced")
+    require(len(ios) == len(set(ios)) >= 150 and len(host) == len(set(host)) >= 52, "required native cases reduced or duplicated")
+    require(len(SCREENSHOTS) >= 22, "required screenshots reduced")
     return {"ios": sorted(ios), "host": sorted(host), "screenshots": sorted(SCREENSHOTS),
             "resourceCount": len(rules(ROOT)),
             "sha256": {f: sha256((ROOT / f).read_bytes()) for f in GATE_FILES}}

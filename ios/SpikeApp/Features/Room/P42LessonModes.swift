@@ -106,6 +106,21 @@ import StudioDomain
     }
 }
 
+enum P42ReviewReason {
+    // “assisted” groups confirmed help and slow-only attempts; it does not
+    // establish that this learner saw a hint.
+    static func label(_ reason: String) -> String {
+        switch reason {
+        case "marked": return "主动标记"
+        case "afterDemo": return "示范后操作"
+        case "correctedError": return "更正后完成"
+        case "assisted": return "建议再独立试一次"
+        case "repeatedReplay": return "多次主动重听"
+        default: return "依据以前的练习"
+        }
+    }
+}
+
 @MainActor struct P42ReviewActions: View {
     let course:P42FormalCourse
     @ObservedObject var model:P42ListeningModel
@@ -132,7 +147,7 @@ import StudioDomain
                     VStack(alignment:.leading) {
                         // During a live attempt the queue must not disclose a target.
                         Text(model.node == nil ? t.instruction : "待练项目 \((items.firstIndex(where:{$0.taskID == item.taskID}) ?? 0) + 1)")
-                        Text(["marked":"你主动标记了这题","afterDemo":"看过示范后操作","correctedError":"答错后再次完成","assisted":"用过提示","repeatedReplay":"多次主动重听"][item.reason] ?? "已记录练习").font(.caption)
+                        Text(P42ReviewReason.label(item.reason)).font(.caption)
                         HStack {
                             Button("练这项") { openReview([t.id]) }
                             Spacer()
@@ -185,17 +200,24 @@ struct P42SummaryFacts: View {
     var body: some View {
         let records = Dictionary(grouping:state.results,by:\.taskID).compactMap { $0.value.last }
         let independent = records.filter{$0.outcome == "independentFirst"}.count
-        let helped = records.filter{["afterDemo","assisted","visualOnly","slow","afterReplay"].contains($0.outcome)}.count
+        let assisted = records.filter {
+            ["assisted", "visualOnly", "afterDemo"].contains($0.outcome) && !$0.attempt.help.isEmpty
+        }.count
+        let replayed = records.filter { $0.outcome == "afterReplay" && $0.attempt.voluntaryReplay }.count
+        let slowed = records.filter { $0.outcome == "slow" && $0.attempt.receiptCount > 0 && $0.attempt.slowHeard }.count
+        let supports = [(assisted, "提示后完成"), (replayed, "重听后完成"), (slowed, "慢听后完成")]
+            .filter { $0.0 > 0 }.map { "\($0.1) \($0.0) 项" }
         let previewed = records.filter{$0.attempt.previewContext != nil && !["skipped","alreadyThere"].contains($0.outcome)}.count
         let early = records.filter{$0.outcome == "earlyAction"}.count
         let corrected = records.filter{["afterRetry","corrected"].contains($0.outcome)}.count
         VStack(alignment:.leading,spacing:4) {
-            Text("本轮首次独立完成 \(independent) 项，借助提示、慢听或重听完成 \(helped) 项。")
-            if previewed > 0 { Text("其中 \(previewed) 项从词卡或待练清单进入，有先前线索，不算首次独立完成。") }
-            if early > 0 { Text("有 \(early) 项在提示播完前操作，不能判断是否完整听懂。") }
+            Text("本轮记录 \(records.count) 项，首次独立完成 \(independent) 项。")
+            if !supports.isEmpty { Text(supports.joined(separator: " · ")) }
+            if previewed > 0 { Text("其中 \(previewed) 项从词卡或待练清单进入。") }
+            if early > 0 { Text("有 \(early) 项在听完前已操作。") }
             if corrected > 0 { Text("另有 \(corrected) 项经更正或重试后完成。") }
             if let seconds = state.engagedSeconds, seconds.isFinite, seconds >= 0, seconds <= 1_000_000 {
-                Text("有效练习 \(Int(seconds)/60) 分 \(Int(seconds)%60) 秒（不含明确暂停和后台）。")
+                Text("练习用时 \(Int(seconds)/60) 分 \(Int(seconds)%60) 秒。")
             }
         }.font(.footnote)
     }

@@ -120,7 +120,7 @@ struct P42ListeningPreferences:View {
                         let t=c.allNodes.first(where:{$0.id==row.taskID})
                         VStack(alignment:.leading,spacing:3) {
                             Text((current.flatMap {P42RoomRead.recovery($0,c)} != nil) ? "待练第 \(index+1) 项" : (t?.instruction ?? "待练项目"))
-                            Text(["marked":"主动标记","afterDemo":"示范后操作","correctedError":"更正后完成","assisted":"用过提示","repeatedReplay":"多次主动重听"][row.reason] ?? "依据以前的练习").font(.caption)
+                            Text(P42ReviewReason.label(row.reason)).font(.caption)
                             HStack {
                                 Button("练这项"){start([row.taskID])}.frame(minWidth:44,minHeight:44)
                                 Spacer()
@@ -167,31 +167,21 @@ struct P42ListeningPreferences:View {
     @State private var course:P42FormalCourse?
     @State private var message:String?
     @StateObject private var voice=CourseVoice()
-    @State private var slow=false
     @Environment(\.scenePhase) private var phase
     var body:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:12) {
                 if let s=state,let c=course {
                     Text("上次的"+P42RoomRead.group(group)).font(.title3.bold())
-                    P42SummaryFacts(state:s)
-                    Text("独立重听，不改变原小结或正在进行的练习。").font(.footnote)
-                    Toggle("慢听 · 0.8 倍",isOn:$slow).onChange(of:slow){_,_ in voice.stop()}
-                    ForEach(s.results,id:\.attempt.id) { r in
-                        if let t=c.allNodes.first(where:{$0.id==r.taskID}) {
-                            VStack(alignment:.leading,spacing:3) {
-                                Text(t.instruction)
-                                Text(["skipped":"跳过","alreadyThere":"位置未变","earlyAction":"听完前操作","independentFirst":"首次无提示完成","corrected":"更正后完成","afterDemo":"示范后完成","assisted":"借助提示完成","visualOnly":"参考文字或画面","afterRetry":"重试后完成","slow":"慢听后完成","afterReplay":"重听后完成"][r.outcome] ?? "保留原记录").font(.caption)
-                                if let clip=c.clip(t.audioID) { Button("重听这句") {
-                                    _=voice.playLine(clip.text,accent:"en-US",clip:c.bytes(for:clip),rate:slow ? 0.8 : 1,onFinished:nil,onFailure:nil)
-                                }.frame(minWidth:44,minHeight:44) }
-                                P42LineTranslation(course:c,audioID:t.audioID)
-                            }
-                        }
-                    }
+                    P42RecapResults(course: c, state: s, stopReplay: { voice.stop() }, play: { node, slow in
+                        guard let clip = c.clip(node.audioID) else { return }
+                        _ = voice.playLine(clip.text, accent: "en-US", clip: c.bytes(for: clip),
+                                           rate: slow ? 0.8 : 1, onFinished: nil, onFailure: nil)
+                    }).id(s.session)
                 } else if let message { Text(message) } else { ProgressView() }
             }.padding().frame(maxWidth:540,alignment:.leading)
-        }.navigationTitle("已保存的小结").navigationBarTitleDisplayMode(.inline)
+        }.background(P41Ink.paper).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
+        .navigationTitle("已保存的小结").navigationBarTitleDisplayMode(.inline)
         .toolbar{ToolbarItem(placement:.topBarTrailing){P42RoomHomeButton(beforeHome:{voice.stop()})}}
         .task {
             do {

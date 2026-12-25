@@ -72,6 +72,96 @@ final class P42OutputRouteTests:XCTestCase {
         XCTAssertTrue(m.state?.results.isEmpty==true);XCTAssertNil(m.outputToken);XCTAssertNil(m.referenceLine)
         m.playPrompt();try await until("user initiated fresh play"){m.ready && m.state?.attempt.receiptCount==1}
     }
+    func testResultRecordDistinguishesShownHelpCompletedPlaybackAndUnconfirmedPermission() {
+        var attempt = P42FormalState.Attempt()
+        func record(_ outcome: String) -> String {
+            P42ResultRecord.description(.init(taskID: "W-desk", outcome: outcome, attempt: attempt))
+        }
+        XCTAssertEqual(record("skipped"), "已跳过")
+        attempt.permits.insert("chinese")
+        XCTAssertEqual(record("assisted"), "已完成")
+        attempt.normalHeard = true
+        attempt.receiptCount = 1
+        XCTAssertEqual(record("assisted"), "原速听完 · 已完成")
+        attempt.help.insert("chinese")
+        XCTAssertEqual(record("assisted"), "原速听完 · 看过中文帮助 · 提示后完成")
+        attempt = .init()
+        attempt.receiptCount = 1
+        attempt.slowHeard = true
+        XCTAssertEqual(record("slow"), "慢速听完 · 慢听后完成")
+        attempt = .init()
+        XCTAssertFalse(record("slow").contains("慢"))
+        XCTAssertFalse(record("unrecognized").contains("完成"))
+
+        // A corrected mis-tap may still finish the already scheduled system
+        // replay. Do not infer an incorrect answer from that playback receipt.
+        attempt.receiptCount = 2
+        attempt.normalHeard = true
+        attempt.corrected = true
+        attempt.correctionReplay = true
+        XCTAssertEqual(attempt.errors, 0)
+        XCTAssertEqual(P42FormalState.classify(attempt), "afterRetry")
+        XCTAssertEqual(record(P42FormalState.classify(attempt)),
+                       "原速听完 · 系统重播过 · 改正了误触 · 再试后完成")
+        XCTAssertEqual(P42ReviewReason.label("assisted"), "建议再独立试一次")
+    }
+
+    @MainActor func testRecapActualPlaybackAtBothRatesAndInterruptedReplayKeepSavedResultsAndGrowth() async throws {
+        let m = try fixture()
+        try await until("loaded isolated workspace") { m.ready }
+        m.playPrompt()
+        try await until("prompt completed") { m.ready && m.state?.attempt.receiptCount == 1 }
+        m.choose("book")
+        try await until("feedback completed and next question opened") { m.ready && m.node?.id == "S04b" && m.state?.feedback == nil }
+        for (index, id) in ["S04b", "S04c", "S05"].enumerated() {
+            let node = try XCTUnwrap(m.node)
+            XCTAssertEqual(node.id, id)
+            m.finish(node, skip: true)
+            try await until("skip saved") { m.ready && m.state?.results.count == index + 2 }
+        }
+        let original = try XCTUnwrap(m.state)
+        let first = try XCTUnwrap(original.results.first)
+        XCTAssertNil(m.node)
+        XCTAssertEqual(first.outcome, "independentFirst")
+        let day = ListeningFact.day(at: Date(), timeZone: .current)
+        let growth = try await m.workspace.listeningGrowth(sessionID: original.session, day: day)
+        XCTAssertEqual(growth.sessionXP, 5)
+        m.recordResultTranslation(task: first.taskID, attempt: first.attempt.id, clip: "find-book")
+        try await until("translation saved") { m.ready && m.queue.isEmpty }
+        for rate in [1.0, 0.8] {
+            m.play("find-book", task: first.taskID, entry: "summary", slow: rate == 0.8)
+            try await until("original bundled line actually started") { m.ready && m.state?.attempt.active?.source == "bundled" }
+            let active = try XCTUnwrap(m.state?.attempt.active)
+            XCTAssertEqual(active.clipID, "find-book")
+            XCTAssertEqual(active.originAttempt, first.attempt.id)
+            XCTAssertEqual(active.entry, "summary")
+            XCTAssertEqual(try XCTUnwrap(active.actualRate), rate, accuracy: 0.01)
+            try await until("audio delegate finished recap") { m.ready && m.playing == "finished" && m.state?.attempt.active == nil }
+            XCTAssertEqual(m.state?.results, original.results)
+        }
+        m.play("put-book", task: "S05", entry: "summary", slow: true)
+        try await until("summary interruption has a live token") { m.ready && m.state?.attempt.active?.source == "bundled" }
+        let token = try XCTUnwrap(m.outputToken)
+        var routes = P42OutputTracker(baseline: speaker)
+        routes.receive(transition(speaker, cable)) { m.systemStop("outputChanged") }
+        try await until("interrupted receipt invalidated") { m.ready && m.state?.attempt.active == nil }
+        let saved = try await m.workspace.listeningLoad()
+        let data = try XCTUnwrap(saved?.payload)
+        var restored = try JSONDecoder().decode(P42FormalState.self, from: data)
+        let course = try XCTUnwrap(m.course)
+        XCTAssertFalse(restored.finishAudio(session: original.session, attempt: original.attempt.id,
+                                            taskID: "S05", token: token, course: course))
+        XCTAssertEqual(restored.results, original.results)
+        XCTAssertEqual(restored.attempt, original.attempt)
+        XCTAssertEqual(restored.learned, original.learned)
+        XCTAssertEqual(restored.positions, original.positions)
+        XCTAssertEqual(restored.index, original.index)
+        let after = try await m.workspace.listeningGrowth(sessionID: original.session, day: day)
+        XCTAssertEqual(after, growth)
+        XCTAssertNil(m.outputToken)
+        XCTAssertNil(m.beat)
+    }
+
     @MainActor func testInitialReadReturningAfterLeaveCannotClearRevalidationBarrier() async throws {
         let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:false)

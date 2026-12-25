@@ -115,3 +115,7 @@ Full 51522473927 complete native execution 142/145, 52/52 host; actual UI issues
 One-time verified unsigned arm64 iPhoneOS trial IPA 0.1 (10) delivered, not formal Mode C. Formal Full failed/timeout, 135/145 iOS and 52/52 host; fix verified AX-query bottlenecks without changing gates. Remaining: full named tests, 19 screenshots/standalone restart, Release and Mode C proof, separate iPhone acceptance. No P4.3/P5. See [build evidence](P4.2-BUILD-MODES.md).
 
 Full 51616516844 completed 145 iOS/52 host/19 screenshot/cold restart/Release, but formal B record publication failed at integer row ID schema mismatch. Strict producer/consumer type correction only; repeat exact-SHA A/B/C; pre-acceptance remains separate.
+
+### P4.2 真机反馈整改（2026-12-25）
+
+在 `18c631352ff675f8ed8db061ddcb442b19478091` 上调整练习结果和自由探索词卡。原听力内容、课程身份、评分与奖励继续使用 07H 规则。当前停在 P4.2 真机复验阶段。后续按 07F 进入 P4.3 情景口语，须先由用户验收 P4.2 并明确启动。新增听力内容另行安排。[本轮整改与复验记录](P4.2-DEVICE-FEEDBACK.md)

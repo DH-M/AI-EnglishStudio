@@ -103,6 +103,7 @@ import SwiftUI
         }.sheet(item:$selected,onDismiss:{ model.stop("captionCardClosed") }) { card in
             NavigationStack {
                 ScrollView { P42CardDetail(course:course,card:card,model:model,taskID:node.id).padding() }
+                    .background(P41Ink.paper).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
                     .navigationTitle(card.word).toolbar {
                         ToolbarItem(placement:.cancellationAction) { Button("首页") { selected=nil; requestHome() }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.caption.home") }
                         ToolbarItem(placement:.confirmationAction) { Button("关闭") { selected=nil }.accessibilityIdentifier("p42r3.caption.close") }
@@ -129,11 +130,18 @@ import SwiftUI
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
             Text(card.word).font(.title2); Text(card.ipa); Text(card.phonics)
-            Toggle("慢听 0.8 倍",isOn:$slow).onChange(of:slow) { _,_ in stop() }
+            Toggle("慢听 0.8 倍",isOn:$slow).frame(minHeight:44)
+                .onChange(of:slow) { _,_ in stop() }
+                .accessibilityIdentifier("p42f.word.slow")
             ForEach([card.wordAudioID]+card.chunkIDs.compactMap{course.chunk($0)?.audioID}+[card.exampleAudioID],id:\.self) { id in
                 if let clip = course.clip(id) {
-                    Button(id == card.wordAudioID ? "听整词 · Kristin" : clip.text) { play(id,slow) }.frame(minHeight:44)
-                    P42LineTranslation(course:course,audioID:id,onReveal:{reveal(id)})
+                    P42EnglishPlaybackRow(
+                        english: id == card.wordAudioID ? card.word : clip.text,
+                        chinese: course.translations[id],
+                        identifier: "p42f.word." + id,
+                        play: { play(id, slow) },
+                        onReveal: { reveal(id) }
+                    )
                 }
             }
         }

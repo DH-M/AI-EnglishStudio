@@ -98,7 +98,8 @@ import AVFoundation
                             }
                             if let message {Text(message).font(.footnote)}
                             }.padding()
-                        }.navigationTitle(card.word).toolbar {
+                        }.background(P41Ink.paper).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
+                            .navigationTitle(card.word).toolbar {
                             ToolbarItem(placement:.cancellationAction){home}
                             ToolbarItem(placement:.confirmationAction){Button("关闭"){invalidate();opened=nil}}
                         }

@@ -16,7 +16,7 @@ DIAGNOSTIC = re.compile(STAMP + r'EnglishStudioShellUITests-Runner\[(\d+):\d+\] 
 SUMMARY = re.compile(r'\s*EnglishStudioShellUITests-Runner \((\d+)\) encountered an error \(The test runner failed to initialize for UI testing\. \(Underlying Error: Timed out waiting for AX loaded notification\)\)')
 KNOWN_ASSET_NOISE = re.compile(STAMP + r"EnglishStudioSpike\[\d+:\d+\] \[asset\] #FactoryInstall Unable to query results, error: 5")
 ERROR = re.compile(r"\berror\s*:|Error Domain=|encountered an error|XCTAssert[^\n]*failed|Executed \d+ tests?, with [1-9]\d* failures?\b|[1-9]\d* (?:tests? )?skipped\b|\[error\]", re.I)
-EXPECTED_HOSTED = 114
+EXPECTED_HOSTED = 116
 
 
 def eligible(text, hosted=EXPECTED_HOSTED):

@@ -113,8 +113,11 @@ class NativeNavigationContract(unittest.TestCase):
 
     def test_accessibility_summary_preserves_recap_order_and_scoped_scroll(self):
         view = contents(ROOM / "P42ListeningView.swift")
-        summary = view.split("private func summary(", 1)[1].split("private func actionLine", 1)[0]
-        self.assertGreater(summary.index('"p42f.repractice"'), summary.index("ForEach(s.results"))
+        summary = view.split("private func summary(", 1)[1].split("private func suggestion", 1)[0]
+        rows = contents(ROOM / "P42RecapResults.swift")
+        self.assertIn("ForEach(state.results,", rows)
+        self.assertNotIn("dynamicTypeSize", rows)
+        self.assertGreater(summary.index('"p42f.repractice"'), summary.index("P42RecapResults(course: c, state: s"))
         self.assertNotIn("dynamicTypeSize", summary)
         self.assertEqual(summary.count('"p42f.repractice"'), 1)
         self.assertIn('model.startRound(group:"core")', summary)

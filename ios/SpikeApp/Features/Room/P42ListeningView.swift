@@ -338,27 +338,12 @@ struct P42ListeningView: View {
             .buttonStyle(.plain).accessibilityIdentifier(id)
     }
     @ViewBuilder private func summary(_ c:P42FormalCourse,_ s:P42FormalState) -> some View {
-        P42SummaryFacts(state:s)
-        let acted = s.results.filter { $0.outcome != "skipped" && $0.outcome != "alreadyThere" }.count
-        let skipped = s.results.filter { $0.outcome == "skipped" }.count
-        let unchanged = s.results.count - acted - skipped
         Text("这次在 My Room").font(.title2.bold()).accessibilityIdentifier("p42f.summary")
-        Text(s.results.isEmpty ? "本轮还没有已记录的操作。" : acted == s.results.count ? "本轮全部亲自做完了。" :
-                (acted == 0 ? "本轮没有完成场景操作，跳过 \(skipped) 项。" : "亲自完成 \(acted) 项，跳过 \(skipped) 项。"))
-        if unchanged > 0 { Text("有 \(unchanged) 条指令的物品已在正确位置，没有把未发生的移动计作练习。").font(.footnote) }
-        ForEach(s.results,id:\.taskID) { result in
-            if let t = c.allNodes.first(where:{$0.id == result.taskID}) {
-                VStack(alignment:.leading,spacing:3) {
-                    Text(actionLine(result,t,c)).font(.headline)
-                    Text(t.instruction).font(.system(.subheadline,design:.serif))
-                    if let zh = c.translations[t.audioID] { P42FeedbackLineTranslation(chinese:zh,onShown:{model.recordResultTranslation(task:t.id,attempt:result.attempt.id,clip:t.audioID)}) }
-                    Text(resultDescription(result)).font(.footnote).accessibilityIdentifier("p42f.result."+t.id)
-                    Button("听这句英文") { model.play(t.audioID,task:t.id,entry:"summary") }
-                        .frame(minHeight:44).accessibilityIdentifier("p42f.recap."+t.id)
-                    Button("慢听这句 · 0.8 倍") { model.play(t.audioID,task:t.id,entry:"summary",slow:true) }.frame(minHeight:44)
-                }
-            }
-        }
+        P42RecapResults(course: c, state: s, stopReplay: { model.stop("rateChanged") }, play: { node, slow in
+            model.play(node.audioID, task: node.id, entry: "summary", slow: slow)
+        }, onReveal: { node, attempt in
+            model.recordResultTranslation(task: node.id, attempt: attempt, clip: node.audioID)
+        }).id(s.session)
         P42ReviewActions(course:c,model:model)
         Text(suggestion(s))
             .font(.subheadline)
@@ -396,40 +381,15 @@ struct P42ListeningView: View {
         button("重练四条指令","p42f.repractice") { model.startRound(group:"core") }
         button("回到上一页","p42f.exit") { dismiss() }
     }
-    private func actionLine(_ r:P42FormalState.Result,_ t:P42FormalCourse.Node,_ c:P42FormalCourse) -> String {
-        if r.outcome == "skipped" { return "跳过了这条指令" }
-        if r.outcome == "alreadyThere" { return "物品已经在指定位置，没有再移动" }
-        let name = c.item(t.target)?.label ?? "物品"
-        if t.action == "place" {
-            let dest = t.destination.flatMap { c.item($0)?.label } ?? "指定位置"
-            return "你把" + name + "放到了" + dest + (t.relation == "under" ? "下面" : "上")
-        }
-        return (t.action == "pickup" ? "你拿起了" : "你找到了") + name
-    }
     private func suggestion(_ s:P42FormalState) -> String {
         let a = s.results
         if a.contains(where:{$0.outcome == "skipped"}) { return "下次可以从一条跳过的指令听起。" }
-        if a.contains(where:{$0.outcome == "visualOnly"}) { return "刚才有一条借助画面或文字完成。下次试试只听英文，再动手。" }
+        if a.contains(where:{$0.outcome == "visualOnly" && !$0.attempt.help.isEmpty}) { return "刚才有一条借助画面或文字完成。下次试试只听英文，再动手。" }
         if a.contains(where:{!$0.attempt.help.isEmpty}) { return "选刚才用过提示的那一句，收起文字再听一遍。" }
-        if a.contains(where:{$0.attempt.slowHeard}) { return "选刚才慢听的那一句，准备好时试试原速。" }
+        if a.contains(where:{$0.attempt.receiptCount > 0 && $0.attempt.slowHeard}) { return "选刚才慢听的那一句，准备好时试试原速。" }
         if a.contains(where:{$0.attempt.voluntaryReplay || $0.attempt.correctionReplay}) { return "把刚才重听过的指令放回房间里，再试一次。" }
         if a.contains(where:{$0.attempt.errors > 0 || $0.attempt.corrected}) { return "再看看刚才重新点选的位置，再试听一次。" }
         return "试着换个位置，听一条新的指令。"
-    }
-    private func resultDescription(_ r:P42FormalState.Result)->String {
-        var parts:[String] = []
-        if r.attempt.normalHeard { parts.append("原速听完") }
-        if r.attempt.slowHeard { parts.append("慢速听完") }
-        if r.attempt.voluntaryReplay { parts.append("主动重听") }
-        if r.attempt.correctionReplay { parts.append("纠错后系统重播") }
-        if r.attempt.corrected { parts.append("更正过误触") }
-        let terms = ["english":"英文字幕","chinese":"中文帮助","range":"范围提示","keyword":"关键词","demo":"动作示范","card":"相关词卡","chunk":"分段精听","reading":"文字","explore":"探索里的相关物品"]
-        let aids = r.attempt.help.sorted().compactMap { terms[$0] }
-        if !aids.isEmpty { parts.append("看过" + aids.joined(separator:"、")) }
-        if !r.attempt.permits.subtracting(r.attempt.help).isEmpty { parts.append("有提示展示情况未确认，不计首次独立完成") }
-        if r.outcome == "skipped", r.attempt.receiptCount == 0 && !r.attempt.help.isEmpty { parts.append("仅查看提示，未完成听辨") }
-        parts.append(["earlyAction":"提示还没播完时就操作了，不作完整听后判断","alreadyThere":"已经在这个位置，未计作新的操作","skipped":"已跳过","visualOnly":"借助画面或阅读完成，不作听辨结论","assisted":"在提示后完成","afterDemo":"看完示范后亲自完成","afterRetry":"再试后完成","afterReplay":"重听后完成","corrected":"更正后完成","slow":"慢听后完成","independentFirst":"首次独立完成"][r.outcome] ?? "记录待核对")
-        return parts.joined(separator:"；")+"。"
     }
 }
 

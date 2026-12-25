@@ -143,5 +143,10 @@
   "P42R4EntryTests/testR414TapLeaseCannotStartAfterInterveningOutputChange",
   "P42R4EntryTests/testR415BackgroundCancelsInitialReadAndForegroundCanRetryIndependently",
   "P42R4EntryTests/testR416FailedRecapSaveThenInterruptAndExplicitSaveRetryCannotRepeat",
-  "P42R4EntryTests/testR417StaleReviewReplacementLeaseCannotMutateUnfinishedSet"
+  "P42R4EntryTests/testR417StaleReviewReplacementLeaseCannotMutateUnfinishedSet",
+  "P42FormalUITests/testDirectDeskCardKeepsPlaybackAndInlineTranslationsIndependent",
+  "P42FormalUITests/testEmbeddedFreeExploreLargeTypeWrapsAndReturnsToSameQuestion",
+  "P42FormalUITests/testRecapSpeedAndTranslationDoNotRewriteOriginalResultAfterRelaunch",
+  "P42OutputRouteTests/testResultRecordDistinguishesShownHelpCompletedPlaybackAndUnconfirmedPermission",
+  "P42OutputRouteTests/testRecapActualPlaybackAtBothRatesAndInterruptedReplayKeepSavedResultsAndGrowth"
 ]

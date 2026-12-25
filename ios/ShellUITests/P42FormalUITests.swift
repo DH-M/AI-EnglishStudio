@@ -199,7 +199,11 @@ final class P42FormalUITests: XCTestCase {
     }
 
     @MainActor private func snap(_ app: XCUIApplication, _ name: String) {
-        let a = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        snap(app.screenshot(), name)
+    }
+
+    @MainActor private func snap(_ shot: XCUIScreenshot, _ name: String) {
+        let a = XCTAttachment(data: shot.pngRepresentation, uniformTypeIdentifier: "public.png")
         a.name = name; a.lifetime = .keepAlways; add(a)
     }
 
@@ -314,7 +318,10 @@ final class P42FormalUITests: XCTestCase {
         app.launch(); app.tabBars.buttons["探索"].tap()
         tap(app,"p42h.explore.direct"); tap(app,"p42f.object.book")
         awaitView(app,"p42f.explore.practice.W-book")
-        XCTAssertTrue(app.buttons["听整词 · Kristin"].exists)
+        let book = reachable(app, "p42f.word.word-book.play")
+        XCTAssertEqual(book.label, "播放 book")
+        book.tap()
+        XCTAssertTrue(app.staticTexts["随包示范 · Kristin"].waitForExistence(timeout: 8))
         app.terminate(); open(app); state(app,"S04a")
         noAnswer(app,["Find the book","找到那本书"])
         tap(app,"p42h.home"); tap(app,"p42h.quick.words")
@@ -353,6 +360,217 @@ final class P42FormalUITests: XCTestCase {
         app.terminate();open(app);state(app,"W-"+saved)
         XCTAssertNotEqual(e(app,"p42f.play").value as? String,"正在播放")
         XCTAssertNotEqual(e(app,"p42f.play").value as? String,"已完整播放")
+    }
+
+    /// Scrolling to just the switch (or just its translated text) isn't proof
+    /// that the screenshot shows the learning row. Fit the whole real row inside
+    /// its scroll surface, clear of both bars, and require both distinct targets.
+    @MainActor private func showTranslationRow(_ app: XCUIApplication, _ play: XCUIElement,
+                                               _ toggle: XCUIElement, _ chinese: XCUIElement,
+                                               file: StaticString = #filePath, line: UInt = #line) {
+        let scroll = app.scrollViews.matching(identifier: "p42f.practice.scroll").firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 6), file: file, line: line)
+        for item in [play, toggle, chinese] {
+            XCTAssertTrue(item.waitForExistence(timeout: 6), file: file, line: line)
+        }
+        for i in 0...10 {
+            let screen = app.frame, surface = scroll.frame.intersection(screen)
+            let nav = app.navigationBars.firstMatch, tabs = app.tabBars.firstMatch
+            let top = nav.exists && surface.intersects(nav.frame) ? max(surface.minY, nav.frame.maxY) : surface.minY
+            let bottom = tabs.exists && surface.intersects(tabs.frame) ? min(surface.maxY, tabs.frame.minY) : surface.maxY
+            let viewport = CGRect(x: surface.minX, y: top, width: surface.width,
+                                  height: max(0, bottom - top))
+            let frames = [play.frame, toggle.frame, chinese.frame]
+            guard !viewport.isNull, viewport.height > 120,
+                  frames.allSatisfy({ !$0.isNull && !$0.isEmpty && !$0.isInfinite }) else { break }
+            let whole = frames.reduce(CGRect.null) { $0.union($1) }
+            if viewport.contains(whole), play.isHittable, toggle.isHittable { return }
+            guard i < 10, whole.height <= viewport.height else { break }
+            let limit = viewport.height * 0.50
+            let delta = max(-limit, min(limit, viewport.midY - whole.midY))
+            guard abs(delta) > 2 else { break }
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(
+                .init(dx: viewport.minX + 8 - screen.minX, dy: viewport.midY - delta/2 - screen.minY))
+            start.press(forDuration: 0.12, thenDragTo: start.withOffset(.init(dx: 0, dy: delta)))
+        }
+        XCTFail("Entire translated row and its two controls must be visible together", file: file, line: line)
+    }
+
+    /// AX intentionally exposes English and the speaker as ONE button. Read
+    /// real rendered glyphs instead of creating a test-only VoiceOver element.
+    @MainActor private func leftmostInk(_ shot: XCUIScreenshot, in rect: CGRect, screen: CGRect) throws -> CGFloat {
+        let cg = try XCTUnwrap(shot.image.cgImage)
+        let sx = CGFloat(cg.width) / screen.width, sy = CGFloat(cg.height) / screen.height
+        let pixels = CGRect(x: (rect.minX - screen.minX)*sx, y: (rect.minY - screen.minY)*sy,
+                            width: rect.width*sx, height: rect.height*sy).integral
+        let crop = try XCTUnwrap(cg.cropping(to: pixels))
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let w = crop.width, h = crop.height
+        var bytes = [UInt8](repeating: 0, count: w*h*4)
+        try bytes.withUnsafeMutableBytes { buffer in
+            let ctx = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                bytesPerRow: 4*w, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+            ctx.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        let x = try XCTUnwrap((0..<w).first { col in
+            (0..<h).contains { row in
+                let i = (row*w + col)*4
+                return bytes[i] < 150 && bytes[i+1] < 150 && bytes[i+2] < 150 && bytes[i+3] > 220
+            }
+        }, "No visible ink in the measured text")
+        return screen.minX + (pixels.minX + CGFloat(x)) / sx
+    }
+
+    @MainActor func testDirectDeskCardKeepsPlaybackAndInlineTranslationsIndependent() {
+        let app = fixture()
+        app.launch()
+        app.tabBars.buttons["探索"].tap()
+        tap(app, "p42h.explore.direct")
+        tap(app, "p42f.object.desk")
+        let word = "p42f.word.word-desk", phrase = "p42f.word.a-desk"
+        let play = reachable(app, word + ".play")
+        let toggle = e(app, word + ".toggle")
+        XCTAssertEqual(play.label, "播放 desk")
+        XCTAssertEqual(toggle.label, "译，desk")
+        XCTAssertFalse(e(app, word + ".chinese").exists)
+        XCTAssertFalse(e(app, phrase + ".chinese").exists)
+        for button in [play, toggle] {
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        let toggleLabel = toggle.label
+        tap(app, word + ".toggle")
+        let translation = e(app, word + ".chinese")
+        XCTAssertEqual(translation.label, "书桌")
+        XCTAssertEqual(toggle.label, toggleLabel)
+        XCTAssertTrue(toggle.isSelected)
+        XCTAssertFalse(e(app, phrase + ".chinese").exists)
+        XCTAssertFalse(app.staticTexts["随包示范 · Kristin"].exists)
+        XCTAssertFalse(app.staticTexts["随包示范 · Sam"].exists)
+        XCTAssertGreaterThanOrEqual(toggle.frame.minX, play.frame.maxX - 1)
+        XCTAssertGreaterThanOrEqual(translation.frame.minX, toggle.frame.maxX - 1)
+        XCTAssertLessThan(abs(translation.frame.midY - play.frame.midY), play.frame.height / 2)
+        tap(app, phrase + ".toggle")
+        XCTAssertEqual(e(app, phrase + ".chinese").label, "一张书桌")
+        XCTAssertTrue(translation.exists)
+        snap(app, "P42H-DeskCard-Translations")
+        tap(app, word + ".toggle")
+        XCTAssertFalse(translation.exists)
+        XCTAssertTrue(e(app, phrase + ".chinese").exists)
+        tap(app, word + ".play")
+        XCTAssertTrue(app.staticTexts["随包示范 · Kristin"].waitForExistence(timeout: 8))
+        XCTAssertFalse(translation.exists)
+        let sam = reachable(app, phrase + ".play")
+        XCTAssertEqual(sam.label, "播放 A desk.")
+        sam.tap()
+        XCTAssertTrue(app.staticTexts["随包示范 · Sam"].waitForExistence(timeout: 8))
+        XCTAssertTrue(e(app, phrase + ".chinese").exists)
+        app.buttons["关闭"].tap()
+        tap(app, "p42f.object.desk")
+        XCTAssertFalse(e(app, phrase + ".chinese").exists)
+    }
+
+    @MainActor func testEmbeddedFreeExploreLargeTypeWrapsAndReturnsToSameQuestion() throws {
+        let app = fixture()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        open(app)
+        state(app, "S04a")
+        tap(app, "p42f.free")
+        tap(app, "p42f.object.chair")
+        let word = "p42f.word.word-chair", sentence = "p42f.word.sit-chair"
+        XCTAssertEqual(reachable(app, word + ".play").label, "播放 chair")
+        XCTAssertFalse(e(app, word + ".chinese").exists)
+        XCTAssertFalse(e(app, sentence + ".chinese").exists)
+        tap(app, sentence + ".toggle")
+        let translation = e(app, sentence + ".chinese")
+        let playback = e(app, sentence + ".play"), toggle = e(app, sentence + ".toggle")
+        showTranslationRow(app, playback, toggle, translation)
+        XCTAssertEqual(playback.label, "播放 I sit on the chair.")
+        XCTAssertTrue(toggle.isSelected)
+        XCTAssertFalse(e(app, word + ".chinese").exists)
+        XCTAssertGreaterThanOrEqual(translation.frame.minY, max(playback.frame.maxY, toggle.frame.maxY) - 1)
+        XCTAssertGreaterThan(translation.frame.minX, playback.frame.minX)
+        XCTAssertLessThanOrEqual(translation.frame.maxX, app.frame.maxX)
+        // The last line of the wrapped English sentence has no leading SF
+        // Symbol. Compare its visible ink with the first Chinese body glyph;
+        // allow side bearings rather than comparing whole AX button bounds.
+        let textFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith:
+            UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge))
+        let pf = playback.frame
+        XCTAssertGreaterThan(pf.height, 1.5 * textFont.lineHeight, "Require a genuinely wrapped English sentence")
+        let lastBand = CGRect(x: pf.minX, y: pf.maxY - pf.height*0.34, width: pf.width, height: pf.height*0.34)
+        let shot = app.screenshot()
+        let englishX = try leftmostInk(shot, in: lastBand, screen: app.frame)
+        let chineseX = try leftmostInk(shot, in: translation.frame, screen: app.frame)
+        XCTAssertEqual(englishX, chineseX, accuracy: max(4, textFont.pointSize*0.15))
+        snap(shot, "P42H-EmbeddedCard-Large")
+        tap(app, sentence + ".play")
+        XCTAssertTrue(translation.exists)
+        tap(app, "p42f.return")
+        state(app, "S04a")
+        XCTAssertFalse(translation.exists)
+        XCTAssertNotEqual(e(app, "p42f.play").value as? String, "已完整播放")
+        tap(app, "p42f.free")
+        tap(app, "p42f.object.chair")
+        XCTAssertFalse(e(app, sentence + ".chinese").exists)
+    }
+
+    @MainActor func testRecapSpeedAndTranslationDoNotRewriteOriginalResultAfterRelaunch() {
+        let app = fixture()
+        open(app)
+        state(app, "S04a")
+        hear(app)
+        tap(app, "p42f.object.book")
+        for id in ["S04b", "S04c", "S05"] { state(app, id); skip(app) }
+        awaitView(app, "p42f.summary")
+        let slow = "p42f.recapSlow", line = "p42f.recap.S04a", other = "p42f.recap.S04b"
+        let facts = e(app, "p42f.result.S04a"), skipped = e(app, "p42f.result.S04b")
+        let original = facts.label
+        XCTAssertEqual(original, "原速听完 · 首次独立完成")
+        XCTAssertTrue(skipped.label.contains("已跳过"))
+        XCTAssertEqual(reachable(app, slow).value as? String, "0")
+        XCTAssertFalse(e(app, line + ".chinese").exists)
+        tap(app, line + ".toggle")
+        XCTAssertEqual(e(app, line + ".chinese").label, "找到那本书。")
+        XCTAssertFalse(e(app, other + ".chinese").exists)
+        tap(app, slow)
+        XCTAssertEqual(e(app, slow).value as? String, "1")
+        showTranslationRow(app, e(app, line), e(app, line + ".toggle"), e(app, line + ".chinese"))
+        snap(app, "P42H-Recap-Translation")
+        tap(app, line)
+        XCTAssertEqual(facts.label, original)
+        XCTAssertTrue(e(app, line + ".chinese").exists)
+        tap(app, other)
+        XCTAssertFalse(e(app, other + ".chinese").exists)
+        app.terminate()
+        open(app, summary: true)
+        awaitView(app, "p42f.summary")
+        XCTAssertEqual(reachable(app, slow).value as? String, "0")
+        XCTAssertFalse(e(app, line + ".chinese").exists)
+        XCTAssertEqual(facts.label, original)
+        XCTAssertTrue(skipped.label.contains("已跳过"))
+
+        // A finished current recap and a retained non-current recap are
+        // different production routes. Park core by actually starting words.
+        tap(app, "p42h.home"); tap(app, "p42h.quick.words")
+        let active = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "p42f.step.W-")).firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 10))
+        let activeID = active.identifier, activeTitle = active.label
+        tap(app, "p42h.home"); tap(app, "p42h.quick.records")
+        tap(app, "p42h.records.parked.core")
+        XCTAssertTrue(app.navigationBars["已保存的小结"].waitForExistence(timeout: 8))
+        XCTAssertEqual(reachable(app, slow).value as? String, "0")
+        XCTAssertFalse(e(app, line + ".chinese").exists)
+        tap(app, line + ".toggle")
+        XCTAssertEqual(e(app, line + ".chinese").label, "找到那本书。")
+        XCTAssertFalse(e(app, other + ".chinese").exists)
+        XCTAssertEqual(facts.label, original)
+        tap(app, "p42h.home"); tap(app, "p42h.resume")
+        awaitView(app, activeID)
+        XCTAssertEqual(e(app, activeID).label, activeTitle)
+        XCTAssertEqual(e(app, "p42f.play").value as? String, "待播放")
     }
 
     @MainActor func testHomeExploreResumeAndColdOpenKeepThirdWordQuiet() {

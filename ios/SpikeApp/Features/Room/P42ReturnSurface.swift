@@ -29,11 +29,7 @@ import SwiftUI
                     ForEach(old.results,id:\.attempt.id){ result in
                         if let t=c.allNodes.first(where:{$0.id==result.taskID}) {
                             Text(t.instruction)
-                            Text(["skipped":"已跳过","alreadyThere":"位置未变","earlyAction":"提前操作，不能判断听懂",
-                                  "independentFirst":"首次无提示完成","visualOnly":"参考文字或画面完成",
-                                  "afterDemo":"示范后完成","assisted":"借助提示完成","afterReplay":"重听后完成",
-                                  "slow":"慢听后完成","afterRetry":"重试后完成","corrected":"更正后完成"][result.outcome] ?? "原操作已记录")
-                                .font(.caption)
+                            Text(P42ResultRecord.description(result)).font(.caption)
                         }
                     }
                     if model.returnSync.archived {

@@ -39,7 +39,7 @@ final class CourseAIJourneyUITests: XCTestCase {
         tap("route.settings",a)
         let stamp=item("courseAI.buildIdentity",a)
         for _ in 0..<7 { if stamp.exists && stamp.isHittable { break }; a.swipeUp() }
-        XCTAssertTrue(stamp.waitForExistence(timeout:4))
+        XCTAssertTrue(stamp.waitForExistence(timeout:4)); XCTAssertTrue(stamp.isHittable)
         let revision=try XCTUnwrap(Bundle(for:Self.self).object(forInfoDictionaryKey:"StudioSourceRevision") as? String)
         XCTAssertNotNil(revision.range(of:"^[0-9a-f]{40}$",options:.regularExpression))
         XCTAssertEqual(stamp.value as? String,"com.dhm.aienglishstudio.spike|0.1|11|course-ai|" + String(revision.prefix(12)))

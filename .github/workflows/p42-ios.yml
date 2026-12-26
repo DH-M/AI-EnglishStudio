@@ -81,7 +81,7 @@
         {
           "name": "Run complete engineering and synthetic data checks",
           "timeout-minutes": 6,
-          "run": "python3 scripts/p42_build.py timed engineering bash -eo pipefail -c 'python3 -m unittest discover -s scripts/tests -p \"test_*.py\" && python3 scripts/p42_course.py && python3 scripts/p42-listening-sql.py --observations 30000 && python3 scripts/p42-review-queue-sql.py && python3 scripts/p42-history-sql.py'",
+          "run": "python3 scripts/p42_build.py timed engineering bash -eo pipefail -c 'python3 -m unittest discover -s scripts/tests -p \"test_*.py\" && python3 scripts/p42_course.py && python3 scripts/p42-listening-sql.py --observations 30000 && python3 scripts/p42-review-queue-sql.py && python3 scripts/p42-history-sql.py && python3 packages/CourseAssistantKit/Checks/test_course_assistant_boundary.py && python3 packages/LocalDataSpike/tools/verify_personal_knowledge.py'",
           "if": "${{ inputs.build_mode == 'full' }}"
         },
         {

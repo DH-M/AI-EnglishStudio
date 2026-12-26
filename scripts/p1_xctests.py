@@ -22,7 +22,8 @@ def verify(tree, summary, expected):
     required = set(expected)
     absent, extra = required - found, found - required
     if (not required or len(required) != len(expected) or absent or extra or
-            len(found) != len(cases) or len(cases) != summary["passedTests"]):
+            len(found) != len(cases) or len(cases) != summary["passedTests"] or
+            any(summary.get(k,0) != 0 for k in ("skippedTests","failedTests","expectedFailures","expectedFailureCount"))):
         raise ValueError(f"invalid named cases: missing={sorted(absent)}, unexpected={sorted(extra)}, actual={sorted(cases)}")
     return sorted(cases)
 

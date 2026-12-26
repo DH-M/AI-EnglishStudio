@@ -154,7 +154,7 @@ def make_record():
     cases = read_json(out / "cases.json")["passed"]
     host = read_json(out / "grdb-tests.json")
     require(ios.get("totalTestCount") == ios.get("passedTests") == len(gates["ios"])
-            and ios.get("failedTests") == ios.get("skippedTests") == 0
+            and ios.get("failedTests") == ios.get("skippedTests") == ios.get("expectedFailures",0) == ios.get("expectedFailureCount",0) == 0
             and normalized_cases(cases) == gates["ios"], "iOS named tests do not pass exactly")
     require(host.get("requiredCount") == host.get("passedCount") == len(gates["host"])
             and sorted(host.get("passedCases", [])) == gates["host"], "host named tests do not pass exactly")
@@ -405,7 +405,7 @@ def verify_candidate(api, sha, run_id, gates, *, dispatch_visibility, runner_lab
     require(parse_timestamp(run["created_at"]) <= parse_timestamp(record["finishedAt"]) <=
             parse_timestamp(run["updated_at"]) <= now + dt.timedelta(minutes=5), "record timestamp not bound to run")
     return {"runId": run_id, "runAttempt": attempt, "artifactId": artifact["id"],
-            "artifactDigest": artifact["digest"], "supportingArtifacts": expected_support, "sha": sha, "runner": runner_label, "verifiedAt": utc_now()}
+            "artifactDigest": artifact["digest"], "supportingArtifacts": expected_support, "fullCourseIdentity":record["courseIdentity"], "sha": sha, "runner": runner_label, "verifiedAt": utc_now()}
 
 
 def verify_from_environment():

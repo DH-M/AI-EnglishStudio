@@ -51,7 +51,7 @@ import json, sys
 s = json.load(sys.stdin)
 if not (type(s.get("totalTestCount")) is int and s["totalTestCount"] >= 6
         and s.get("passedTests") == s["totalTestCount"] and s.get("failedTests") == 0
-        and s.get("skippedTests") == 0):
+        and s.get("skippedTests") == 0 and s.get("expectedFailures",0) == 0 and s.get("expectedFailureCount",0) == 0):
     sys.exit("Expected at least six launched and passing simulator XCTests, with no failures or skips.")
 print("Verified simulator tests:", s["passedTests"])
 '

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 import plistlib
+import tempfile
+import zipfile
 import struct
 import sys
 import unittest
@@ -23,7 +25,8 @@ class CourseIdentityTests(unittest.TestCase):
         "MinimumOSVersion":"17.0","StudioHostKind":"course-ai","StudioSourceRevision":SH,"UIDeviceFamily":[1],
         "CFBundleSupportedPlatforms":["iPhoneOS"],"NSMicrophoneUsageDescription":"explicit","NSSpeechRecognitionUsageDescription":"on device"}
         self.files={"PkgInfo":b"APPL????","Info.plist":plistlib.dumps(self.info),I.PRODUCT:binary(),
-            "GRDB-LICENSE.txt":b"license","GRDB_GRDB.bundle/PrivacyInfo.xcprivacy":b"privacy","GRDB_GRDB.bundle/Info.plist":b"plist",
+            "GRDB-LICENSE.txt":b"license","GRDB_GRDB.bundle/PrivacyInfo.xcprivacy":b"privacy","GRDB_GRDB.bundle/Info.plist":plistlib.dumps({"CFBundleIdentifier":"grdb.swift.GRDB.resources",
+            "CFBundleName":"GRDB_GRDB","CFBundlePackageType":"BNDL","CFBundleSupportedPlatforms":["iPhoneOS"],"DTSDKName":"iphoneos18.5"}),
             "Courses/x":b"asset"}
         self.allow={"x":I.digest(b"asset")}
     def verify(self, *, filepatch=None, plistpatch=None, remove=None):
@@ -41,11 +44,21 @@ class CourseIdentityTests(unittest.TestCase):
             with self.subTest(patch=patchval), self.assertRaises(ValueError):self.verify(plistpatch=patchval)
     def test_payload_allowlist_refuses_user_and_probe_bytes(self):
         for args in ({"filepatch":{"secret.txt":b"test"}},{"filepatch":{"Foo.app/Info.plist":b"bad"}},
-                {"filepatch":{"Courses/x":b"old"}},{"filepatch":{"PkgInfo":b"bad!"}}, {"remove":"GRDB_GRDB.bundle/PrivacyInfo.xcprivacy"}):
+                {"filepatch":{"GRDB_GRDB.bundle/Info.plist":plistlib.dumps({"CFBundleName":"Foreign"})}},{"filepatch":{"Courses/x":b"old"}},{"filepatch":{"PkgInfo":b"bad!"}}, {"remove":"GRDB_GRDB.bundle/PrivacyInfo.xcprivacy"}):
             with self.subTest(args=args), self.assertRaises(ValueError):self.verify(**args)
     def test_macho_platform_cryptid_and_signature_enforced(self):
         for bad in (binary(7),binary(signature=True),binary(crypt=1),binary()[:-3],b"not-macho",b""):
             with self.subTest(bad=bad[:8]), self.assertRaises(ValueError):self.verify(filepatch={I.PRODUCT:bad})
+    def test_actual_zip_read_and_reject_extra_empty_or_simulator_directory(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(I,"LEGAL_SHA256",I.digest(b"license")), patch.object(I,"PRIVACY",I.digest(b"privacy")):
+            path=Path(d)/"candidate.ipa"
+            prefix="Payload/EnglishStudioSpike.app/"
+            with zipfile.ZipFile(path,"w") as z:
+                for n,raw in self.files.items():z.writestr(prefix+n,raw)
+            self.assertEqual(I.validate_ipa(path,SH,self.allow)["executableSha256"],I.digest(binary()))
+            with zipfile.ZipFile(path,"a") as z:z.writestr(prefix+"unapproved-tests/",b"")
+            with self.assertRaisesRegex(ValueError,"alien IPA directory"):I.validate_ipa(path,SH,self.allow)
+
     def test_full_requires_real_release_identity_not_just_sim_tests(self):
         row=self.verify()
         self.assertEqual(check_course_identity(row,SH,1),row)

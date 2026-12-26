@@ -203,6 +203,11 @@ def main() -> None:
         identity=validate_ipa(archive,sha,rules(Path(__file__).resolve().parents[1]))
         if identity!=json.loads((root/CONFIG["evidence"]/"course-ai-device.json").read_bytes()):
             raise PackageError("signed, mixed-source or non-course output; refused")
+        # Separate builds may have different Mach-O UUIDs. Bind the actual C binary
+        # to its device output; all source, package, resource and toolchain identities must match B.
+        full=verification["fullCourseIdentity"]
+        if {k:v for k,v in full.items() if k!="executableSha256"}!={k:v for k,v in identity.items() if k!="executableSha256"}:
+            raise PackageError("official Full and Candidate package identity mismatch")
         manifest = {
             "hostKind":identity["hostKind"], "scheme":identity["scheme"], "sourceShort":identity["sourceShort"],
             "courseIdentity":identity, "executableSha256":identity["executableSha256"],

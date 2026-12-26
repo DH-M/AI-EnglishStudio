@@ -2,6 +2,8 @@
 import collections
 import json
 import pathlib
+import os
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 from p1_ci_context import CONFIG
@@ -36,7 +38,7 @@ def artifact_path(gid, prefix, table):
         if child["isa"] in ("PBXGroup", "PBXVariantGroup"):
             artifact_path(child_id, path, table)
         else:
-            table[child_id] = path.as_posix()
+            table[child_id] = os.path.normpath(path.as_posix()).replace(os.sep, "/")
 
 
 def clean_value(value):
@@ -75,6 +77,11 @@ for tid in root["targets"]:
     expected = sorted(p.relative_to(IOS).as_posix() for source in roots[name] for p in (IOS/source).rglob("*.swift"))
     require(sources == expected and len(set(s.casefold() for s in sources)) == len(sources),
             f"source paths mismatch for {name}: {sources} vs {expected}")
+    if name == NAME:
+        entries=[f for f in sources if re.search(r"(?m)^\s*@main\b",(IOS/f).read_text(encoding="utf-8"))]
+        require(entries==["SpikeApp/EnglishStudioSpikeApp.swift"] and
+                re.search(r"@main\s+struct\s+EnglishStudioSpikeApp\s*:\s*App\b",(IOS/entries[0]).read_text(encoding="utf-8")),
+                "production SwiftUI entry drift")
     resources = sorted(phases["PBXResourcesBuildPhase"])
     require(resources == sorted(CONFIG["resourceRoots"][name]), f"unexpected resources for {name}: {resources}")
     product = obj[target["productReference"]]["path"]
@@ -105,6 +112,9 @@ for tid in root["targets"]:
             "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "仅在你主动试用识别时，对已保存的录音进行设备端英文识别。",
             "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks", "SUPPORTS_MACCATALYST":"NO",
         })
+    if name in (NAME, "EnglishStudioShellUITests"):
+        required["INFOPLIST_FILE"]="ResourcesSupport/CourseBuildInfo.plist"
+        required["STUDIO_SOURCE_REVISION"]="LOCAL-UNVERIFIED"
     if unit:
         required["TEST_HOST"] = "$(BUILT_PRODUCTS_DIR)/" + NAME + ".app/" + NAME
         required["BUNDLE_LOADER"] = "$(TEST_HOST)"

@@ -61,15 +61,24 @@ def validate_payload(names, read, sha, assets):
           "missing original explicit on-device speech/recording purposes")
     check(read("PkgInfo")==b"APPL????" and digest(read("GRDB-LICENSE.txt"))==LEGAL_SHA256 and
           digest(read("GRDB_GRDB.bundle/PrivacyInfo.xcprivacy"))==PRIVACY,"resource metadata mismatch")
+    resource_info=plistlib.loads(read("GRDB_GRDB.bundle/Info.plist"))
+    for k,v in {"CFBundleIdentifier":"grdb.swift.GRDB.resources","CFBundlePackageType":"BNDL","CFBundleSupportedPlatforms":["iPhoneOS"],
+                "CFBundleName":"GRDB_GRDB","DTSDKName":"iphoneos18.5"}.items():
+        check(resource_info.get(k)==v,"foreign dependency resource bundle")
     for path,expected_hash in assets.items():check(digest(read("Courses/"+path))==expected_hash,"approved course bytes changed: "+path)
     return {"sourceSha":sha,"sourceShort":sha[:12],"hostKind":HOST,"scheme":PRODUCT,"entry":PRODUCT+"App",
             "bundleId":BUNDLE,"version":CONFIG["version"],"build":CONFIG["build"],"sdk":"18.5","minimumOS":"17.0",
             "executableSha256":executable(read(PRODUCT)),"bundleFiles":len(names),"courseAssets":len(assets),"signing":"unsigned"}
 
+def allowed_dirs(assets):
+    files=STATIC|{"Courses/"+a for a in assets}
+    return {parent.as_posix() for n in files for parent in Path(n).parents if parent.as_posix()!="."}
+
 def validate_device(path, sha, assets):
     check(path.name==PRODUCT+".app" and path.is_dir() and not path.is_symlink(), "not the expected device app")
     items=list(path.rglob("*"))
     check(all(not x.is_symlink() and (x.is_dir() or x.is_file()) for x in items),"unexpected link or special file")
+    check({x.relative_to(path).as_posix() for x in items if x.is_dir()}==allowed_dirs(assets),"unexpected device bundle directory")
     return validate_payload([x.relative_to(path).as_posix() for x in items if x.is_file()], lambda n:(path/n).read_bytes(), sha, assets)
 
 def validate_ipa(path, sha, assets):
@@ -83,7 +92,7 @@ def validate_ipa(path, sha, assets):
             seen.add(name.casefold())
             check(not i.flag_bits&1 and stat.S_IFMT(i.external_attr>>16) in (0,stat.S_IFREG if not i.is_dir() else stat.S_IFDIR),"non-regular member")
             if i.is_dir():
-                check(name in ("Payload",prefix[:-1]) or name.startswith(prefix),"alien IPA root")
+                check(name in ("Payload",prefix[:-1]) or (name.startswith(prefix) and name[len(prefix):] in allowed_dirs(assets)),"alien IPA directory")
                 continue
             check(name.startswith(prefix) and i.file_size<=64*1024*1024,"unexpected file")
             data[name[len(prefix):]]=i

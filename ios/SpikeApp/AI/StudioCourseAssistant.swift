@@ -4,9 +4,9 @@ import CourseAssistantKit
 
 /// A capability, not a microphone controller. Owners publish prior to awaiting
 /// permission, through recorder preparation, and until the final file is settled.
-@MainActor final class StudioCaptureUse {
+@MainActor final class StudioCaptureUse: ObservableObject {
     private var owners = Set<UUID>()
-    var isBusy: Bool { !owners.isEmpty }
+    @Published private(set) var isBusy = false
     private var busyObservers:[UUID:()->Void] = [:]
     var becameBusy: (() -> Void)?
     func onBusy(_ id:UUID,_ stop:@escaping ()->Void){busyObservers[id]=stop}
@@ -14,6 +14,8 @@ import CourseAssistantKit
     func set(_ owner: UUID, _ busy: Bool) {
         let old = isBusy
         if busy { owners.insert(owner) } else { owners.remove(owner) }
+        let next = !owners.isEmpty
+        if old != next { isBusy = next }
         if !old && isBusy { becameBusy?(); for stop in Array(busyObservers.values) {stop()} }
     }
 }
@@ -21,13 +23,22 @@ import CourseAssistantKit
 @MainActor private final class StudioKnowledgeSlot: AI08KnowledgeBacking {
     var storageScope: AI08KnowledgeStorageScope { .personalDatabase }
     var database: CourseAIKnowledgeBacking?
+    var canPersistExtraction: Bool { database != nil }
+    var unavailable:(()->Void)?
+    private func markUnavailable(_ error:Error) {
+        guard let issue=error as? AI08KnowledgeError else{return}
+        switch issue {
+        case .damaged,.unavailable: database=nil; unavailable?()
+        default: break // an optimistic conflict does not disable the profile or destroy the card
+        }
+    }
     func read() throws -> AI08KnowledgeState {
         guard let database else { throw StudioWorkspace.Issue.missing }
-        return try database.read()
+        do { return try database.read() } catch {markUnavailable(error);throw error}
     }
     func mutate(_ change: (inout AI08KnowledgeState) throws -> Void) throws {
         guard let database else { throw StudioWorkspace.Issue.missing }
-        try database.mutate(change)
+        do { try database.mutate(change) } catch {markUnavailable(error);throw error}
     }
 }
 
@@ -40,6 +51,7 @@ import CourseAssistantKit
     lazy var library = AI08KnowledgeRepository(backing:slot)
     @Published private(set) var runtime: AI08CourseRuntime?
     @Published private(set) var libraryReady = false
+    @Published private(set) var libraryUnavailable = false
     private var runtimeObservation: AnyCancellable?
     private var runtimeLoad: Task<AI08CourseRuntime, Error>?
     private var storageLoad: Task<Void, Error>?
@@ -47,6 +59,10 @@ import CourseAssistantKit
     init(workspace: StudioWorkspace) {
         self.workspace = workspace
         capture.becameBusy = { [weak self] in self?.revokeCurrentPage() }
+        slot.unavailable = { [weak self] in Task { @MainActor in
+            guard let self,self.slot.database==nil else{return}
+            self.libraryReady=false; self.libraryUnavailable=true; self.runtime?.engine.extractionAvailabilityChanged()
+        } }
     }
     func prepareRuntime() async throws -> AI08CourseRuntime {
         if let runtime { return runtime }
@@ -64,16 +80,21 @@ import CourseAssistantKit
         return try await task.value
     }
     func prepareLibrary() async throws {
-        if libraryReady { return }
+        if libraryReady,slot.canPersistExtraction { return }
         if let storageLoad { return try await storageLoad.value }
         let task = Task { @MainActor () throws -> Void in
             let db = try await workspace.personalKnowledgeDatabase()
-            slot.database = CourseAIKnowledgeBacking(database:db)
-            libraryReady = true
+            let adapter=CourseAIKnowledgeBacking(database:db)
+            _ = try adapter.read() // only on explicit use; reject damaged personal rows before authorizing extraction
+            slot.database = adapter
+            libraryUnavailable=false; libraryReady = true
+            runtime?.engine.extractionAvailabilityChanged()
         }
         storageLoad = task
         defer { storageLoad = nil }
-        try await task.value
+        do { try await task.value } catch {
+            libraryUnavailable=true;runtime?.engine.extractionAvailabilityChanged();throw error
+        }
     }
     func claim(_ page: StudioCourseHost) {
         if activePage !== page { revokeCurrentPage(); activePage = page }

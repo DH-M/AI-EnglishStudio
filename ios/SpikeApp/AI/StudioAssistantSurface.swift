@@ -28,6 +28,7 @@ extension EnvironmentValues {
     @State private var sheet: Sheet?
     @State private var message = ""
     @State private var pending = false
+    @State private var recordingBusy = false
     let point:()->StudioCoursePoint?, admit:()->Bool
     let requiresResume:Bool, pause:()->Void
     var hint:(()->String?)?, shownHint:(()->Bool)?
@@ -36,9 +37,9 @@ extension EnvironmentValues {
     @ViewBuilder func body(content:Content) -> some View {
         if let center {
             let eligible = point() != nil
-            AI08FloatingPortal(enabled:eligible && !host.awaitingUser && sheet == nil && !pending,onOpen:{ open($0,nil,center) }) {
+            AI08FloatingPortal(enabled:eligible && !recordingBusy && !host.awaitingUser && sheet == nil && !pending,onOpen:{ open($0,nil,center) }) {
                 VStack(spacing:0) {
-                    content.environment(\.studioAskVisible, point()?.mayReference == true ? { open(.selection,$0,center) } : nil)
+                    content.environment(\.studioAskVisible, point()?.mayReference == true && !recordingBusy ? { open(.selection,$0,center) } : nil)
                         .disabled(host.awaitingUser || pending)
                         .frame(maxWidth:.infinity,maxHeight:.infinity)
                         .ai08ProtectFromFloatingButton()
@@ -48,10 +49,13 @@ extension EnvironmentValues {
                             if let token { _ = host.resume(token) }
                         }.buttonStyle(.borderedProminent).frame(minHeight:48).accessibilityIdentifier("courseAI.resume")
                             .ai08ProtectFromFloatingButton()
+                    } else if eligible && recordingBusy {
+                        Text("录音正在进行或保存；完成后再问 AI。").font(.footnote).accessibilityIdentifier("courseAI.recordingBusy")
                     } else if eligible { Color.clear.frame(height:72).accessibilityHidden(true) }
                 }
             }
             .onAppear { mounted = true }
+            .onReceive(center.capture.$isBusy) { busy in recordingBusy=busy; if busy { clear(center) } }
             .onDisappear { mounted = false; clear(center) }
             .onChange(of:point()) { _,_ in clear(center) }
             .onChange(of:phase) { _,p in if p != .active { clear(center) } }
@@ -94,6 +98,15 @@ extension EnvironmentValues {
             do {
                 let r = try await center.prepareRuntime()
                 guard mounted, phase == .active, token == lease, host.currentToken == lease else { return }
+                if r.availability == .offline {
+                    // Await the OS's first local observation, not an HTTP reachability probe.
+                    let known=await r.waitForInitialReachability()
+                    guard mounted,phase == .active,token==lease,host.currentToken==lease else{return}
+                    if known==nil,r.availability == .offline {
+                        message="尚未收到系统网络状态，没有发送。请稍后重试，或继续离线课程。"
+                        sheet = .guidance;return
+                    }
+                }
                 if r.availability == .ready {
                     // The course remains usable even if the optional v6 transaction fails.
                     try? await center.prepareLibrary()

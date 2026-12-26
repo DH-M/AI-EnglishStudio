@@ -101,8 +101,9 @@ struct StudioBuildIdentity: View {
             if center.libraryReady {
                 AI08KnowledgeView(repository:center.library,audio:audio,aiEnabled:center.runtime?.availability == .ready,
                     canOpen:canOpen,open:{ s in guard canOpen(s) else{return false};pendingSource=s;return true },
-                    ask:{pendingCard=$0},onDetailDismiss:detailDismissed)
-            } else if failed {
+                    ask:{pendingCard=$0},onDetailDismiss:detailDismissed,
+                    resolveCourseSource:{StudioCourseSourceResolver.resolve($0,course:audio.course)})
+            } else if failed || center.libraryUnavailable {
                 Text("知识库暂时不可用，课程和旧记录没有被清除。")
                 Button("重试读取"){failed=false;retry+=1}
             } else {ProgressView("打开本地知识库…")}
@@ -133,10 +134,11 @@ struct StudioBuildIdentity: View {
     }
     private func canOpen(_ s:KnowledgeSourceV1)->Bool {
         if s.courseID=="p41-room" {
-            return s.courseVersion=="1" && s.sceneID=="p41-room.explore"
-                && RoomObject.allCases.contains { $0.rawValue==s.knowledgeID }
+            return s.courseVersion=="1" && ["welcome","observe","explore","finished"].contains(where:{s.sceneID=="p41-room."+$0})
+                && (s.knowledgeID==nil || RoomLine.allCases.contains{$0.rawValue==s.knowledgeID})
         }
         guard let c=audio.course,s.courseID==c.courseID,s.courseVersion==String(c.version),s.sceneID=="my-room" else{return false}
+        if let id=s.knowledgeID,id.hasPrefix("clip:") {return c.clip(String(id.dropFirst(5))) != nil}
         return s.knowledgeID == nil || c.cards.contains{$0.knowledgeID==s.knowledgeID}
     }
     private func detailDismissed() {
@@ -144,7 +146,7 @@ struct StudioBuildIdentity: View {
         defer { pendingCard=nil;pendingSource=nil }
         guard mounted,phase == .active,!center.capture.isBusy else{return}
         if let source=pendingSource,canOpen(source) {
-            if source.courseID=="p41-room",let id=source.knowledgeID { push(.previousRoomSource(id)) }
+            if source.courseID=="p41-room" { push(.previousRoomSource(source.knowledgeID ?? "")) }
             else if let id=source.knowledgeID {push(.knowledgeSource(id))} else {push(.roomModes)}
             return
         }
@@ -174,9 +176,22 @@ struct StudioBuildIdentity: View {
                     guard phase == .active,let clip=c.clip(id) else{return}
                     _=voice.playLine(clip.text,accent:"en-US",clip:c.bytes(for:clip),rate:slow ? 0.8:1,onFinished:nil,onFailure:nil)
                 },stop:{voice.stop()},reveal:{_ in}).padding()
+            } else if let c=course,id.hasPrefix("clip:"),let clip=c.clip(String(id.dropFirst(5))){
+                VStack(alignment:.leading,spacing:12){
+                    Text(verbatim:clip.text).font(.title2)
+                    Button("播放原课程示范"){
+                        guard phase == .active,let bytes=c.bytes(for:clip) else{return}
+                        _=voice.playLine(clip.text,accent:"en-US",clip:bytes,onFinished:nil,onFailure:nil)
+                    }
+                    StudioAskLine(visibleText:clip.text,identifier:"courseAI.sourceLine")
+                }.padding()
             } else {Text("课程来源暂不可用，知识卡仍可离线阅读。")}
         }.courseAssistantSurface(point:{
-            guard let c=course,let card=c.cards.first(where:{$0.knowledgeID==id}) else{return nil}
+            guard let c=course else{return nil}
+            if id.hasPrefix("clip:"),c.clip(String(id.dropFirst(5))) != nil {
+                return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,title:"课程原文")
+            }
+            guard let card=c.cards.first(where:{$0.knowledgeID==id}) else{return nil}
             return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,title:card.word,knowledgeID:id)
         },pause:{voice.stop()})
         .navigationTitle("课程原文").task {course=try? P42FormalCourse.load()}

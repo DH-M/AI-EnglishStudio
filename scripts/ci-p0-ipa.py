@@ -198,7 +198,14 @@ def main() -> None:
         with archive.open("rb") as f:
             checksum = digest(f)
         (validated / f"{IPA}.sha256").write_text(f"{checksum}  {IPA}\n", encoding="ascii")
+        from course_ai_identity import validate_ipa
+        from p1_assets import rules
+        identity=validate_ipa(archive,sha,rules(Path(__file__).resolve().parents[1]))
+        if identity!=json.loads((root/CONFIG["evidence"]/"course-ai-device.json").read_bytes()):
+            raise PackageError("signed, mixed-source or non-course output; refused")
         manifest = {
+            "hostKind":identity["hostKind"], "scheme":identity["scheme"], "sourceShort":identity["sourceShort"],
+            "courseIdentity":identity, "executableSha256":identity["executableSha256"],
             "schemaVersion": 1, "sourceSha": sha, "repository": REPO, "ref": REF,
             "runId": run_id, "runAttempt": attempt, "filename": IPA, "sha256": checksum,
             "sizeBytes": archive.stat().st_size, "bundleId": BUNDLE, "platform": "iphoneos",

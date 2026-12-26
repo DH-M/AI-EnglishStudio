@@ -89,9 +89,13 @@ if [[ -n "${P42_BUILD_MODE:-}" ]]; then
   package_checkouts="$RUNNER_TEMP/p42-source-packages/checkouts"
   device_checkouts="$package_checkouts"
 fi
+# Use only the exact local checkout for the customer-visible Release/Debug build stamp.
+source_revision="$(git rev-parse --verify HEAD)"
+[[ "$source_revision" =~ ^[0-9a-f]{40}$ ]]
+[[ -z "${GITHUB_SHA:-}" || "$source_revision" == "$GITHUB_SHA" ]] || { echo 'Wrong source checkout' >&2; exit 1; }
 resolve_packages() {
   xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project "$proj" \
-    -scheme "$scheme" -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} \
+    -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} \
     2>&1 | sanitize | tee "$out/xcode-resolve.log"
   xlock="$proj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
   python3 scripts/p1_dependency_pins.py packages/LocalDataSpike/Package.resolved "$xlock"
@@ -147,7 +151,7 @@ case "$1" in
     ;;
   quick)
     check_resolved
-    xcodebuild -project "$proj" -scheme "$scheme" \
+    xcodebuild -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
       -configuration Debug -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} \
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
@@ -161,7 +165,7 @@ case "$1" in
     if [[ -n "${P42_BUILD_MODE:-}" ]]; then check_resolved; else resolve_packages; fi
     # Limit the runner to one simulator and a non-parallel test lane.
     run_native_suite() {
-      xcodebuild -project "$proj" -scheme "$scheme" \
+      xcodebuild -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
         -configuration Debug -destination "platform=iOS Simulator,id=$udid" \
         -destination-timeout 90 -parallel-testing-enabled NO \
         -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \
@@ -194,7 +198,7 @@ case "$1" in
     python3 scripts/p1_xctests.py "$out/test-tree.json" "$out/simulator-summary.json" > "$out/cases.json"
     ;;
   device)
-    xcodebuild -project "$proj" -scheme "$scheme" \
+    xcodebuild -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
       -configuration Release -destination 'generic/platform=iOS' -sdk iphoneos \
       -derivedDataPath "$device_derived" ${package_args[@]+"${package_args[@]}"} \
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | sanitize | tee "$out/device-build.log"

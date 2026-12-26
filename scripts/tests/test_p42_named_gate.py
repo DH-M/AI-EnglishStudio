@@ -38,7 +38,7 @@ def registered(root, directories):
 class P42NamedGateTests(unittest.TestCase):
     def test_each_native_test_definition_is_registered_exactly_once(self):
         for filename, directories in [
-            ("p1-required-xctests.json", ("ios/SpikeTests", "ios/ResourceTests", "ios/ShellUITests")),
+            ("p1-required-xctests.json", ("ios/SpikeTests", "ios/ResourceTests", "ios/ShellUITests", "packages/CourseAssistantKit/Tests/CourseAssistantKitTests")),
             ("p2-required-host-tests.json", ("packages/LocalDataSpike/Tests",)),
         ]:
             with self.subTest(manifest=filename):

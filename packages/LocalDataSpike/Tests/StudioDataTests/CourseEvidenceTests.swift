@@ -150,7 +150,7 @@ final class CourseEvidenceTests: XCTestCase {
             }
             try old.close()
         }
-        let db=try StudioDatabase(fileURL:file), repo=StudioAudioRepository(database:db,mediaRoot:media)
+        let db=try StudioDatabase(fileURL:file,courseOnly:true), repo=StudioAudioRepository(database:db,mediaRoot:media)
         try publish(pack(version:2,items:[item("speak")]),root:dir,db:db)
         XCTAssertEqual(try db.lessonProgress(packID:"alpha",lessonID:"first"),["speak"])
         XCTAssertEqual(try repo.assets(for:"old-capture").map(\.id),[aid])

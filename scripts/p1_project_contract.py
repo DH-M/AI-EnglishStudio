@@ -55,9 +55,7 @@ for tag, config in (("TestAction","Debug"),("LaunchAction","Debug"),("ProfileAct
                     ("AnalyzeAction","Debug"),("ArchiveAction","Release")):
     require(scheme.find(tag).get("buildConfiguration") == config, f"scheme {tag} config drift")
 pkg = [obj[k] for k in root.get("packageReferences", [])]
-require(any(p["isa"] == "XCLocalSwiftPackageReference" and
-            p["relativePath"].rstrip("/") == "../packages/LocalDataSpike" for p in pkg),
-        "local project package reference drift")
+require(all(p["isa"] == "XCLocalSwiftPackageReference" for p in pkg) and sorted(p["relativePath"].rstrip("/") for p in pkg) == ["../packages/CourseAssistantKit", "../packages/LocalDataSpike"], "local project package reference drift")
 report = {"scheme": NAME, "testables": testables, "targets": {}}
 pc = configs(root)
 for tid in root["targets"]:
@@ -84,19 +82,23 @@ for tid in root["targets"]:
     unit = name == NAME + "Tests"
     require(product == (NAME + ".app" if app else name + ".xctest"), "product name drift")
     if app:
-        require(sorted(obj[k]["productName"] for k in target.get("packageProductDependencies", [])) == ["LocalDataSpike", "StudioData", "StudioDomain"],
+        require(sorted(obj[k]["productName"] for k in target.get("packageProductDependencies", [])) == ["CourseAssistantKit", "LocalDataSpike", "StudioData", "StudioDomain"],
                 "local package product drift")
+    elif name == "CourseAssistantKitAcceptanceTests":
+        require([obj[k]["productName"] for k in target.get("packageProductDependencies", [])] == ["CourseAssistantKit"], "assistant acceptance scope")
+        require(not target.get("dependencies"), "assistant logic tests unexpectedly depend on an app")
     else:
         deps = {obj[obj[k]["target"]]["name"] for k in target.get("dependencies", []) if "target" in obj[k]}
         require(NAME in deps, "test host dependency missing")
     required = {
         "IPHONEOS_DEPLOYMENT_TARGET": CONFIG["minimumOS"], "TARGETED_DEVICE_FAMILY": "1",
-        "PRODUCT_BUNDLE_IDENTIFIER": CONFIG["bundle"] + ("" if app else ".tests" if unit else ".shelluitests"),
+        "PRODUCT_BUNDLE_IDENTIFIER": CONFIG["bundle"] + ("" if app else ".tests" if unit else ".assistanttests" if name == "CourseAssistantKitAcceptanceTests" else ".shelluitests"),
         "SWIFT_VERSION": "5.0", "GENERATE_INFOPLIST_FILE": "YES", "CODE_SIGN_STYLE": "Automatic",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator", "SDKROOT": "iphoneos",
     }
     if app:
         required.update({
+            "INFOPLIST_FILE": "ResourcesSupport/CourseBuildInfo.plist",
             "MARKETING_VERSION": CONFIG["version"], "CURRENT_PROJECT_VERSION": CONFIG["build"],
             "INFOPLIST_KEY_CFBundleDisplayName": "AI English Studio",
             "INFOPLIST_KEY_NSMicrophoneUsageDescription": "仅在你点击录音时使用麦克风。录音保存在这台设备上。",

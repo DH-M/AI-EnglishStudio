@@ -1,0 +1,73 @@
+import json
+from pathlib import Path
+import plistlib
+import struct
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/"scripts"))
+import course_ai_identity as I
+from p42_build import check_course_identity, VerificationError
+SH="4"*40
+def binary(platform=2, signature=False, crypt=0):
+    commands=struct.pack("<6I",0x32,24,platform,17<<16,18<<16|5<<8,0)+struct.pack("<6I",0x2c,24,1024,2048,crypt,0)
+    if signature:commands+=struct.pack("<4I",0x1d,16,0,0)
+    return struct.pack("<8I",0xfeedfacf,0x100000c,0,2,3 if signature else 2,len(commands),0,0)+commands
+
+class CourseIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.info={"CFBundleIdentifier":I.BUNDLE, "CFBundleExecutable":I.PRODUCT,"CFBundleVersion":"11","CFBundleShortVersionString":"0.1",
+        "CFBundleDisplayName":"AI English Studio","CFBundlePackageType":"APPL","DTSDKName":"iphoneos18.5","DTPlatformName":"iphoneos",
+        "MinimumOSVersion":"17.0","StudioHostKind":"course-ai","StudioSourceRevision":SH,"UIDeviceFamily":[1],
+        "CFBundleSupportedPlatforms":["iPhoneOS"],"NSMicrophoneUsageDescription":"explicit","NSSpeechRecognitionUsageDescription":"on device"}
+        self.files={"PkgInfo":b"APPL????","Info.plist":plistlib.dumps(self.info),I.PRODUCT:binary(),
+            "GRDB-LICENSE.txt":b"license","GRDB_GRDB.bundle/PrivacyInfo.xcprivacy":b"privacy","GRDB_GRDB.bundle/Info.plist":b"plist",
+            "Courses/x":b"asset"}
+        self.allow={"x":I.digest(b"asset")}
+    def verify(self, *, filepatch=None, plistpatch=None, remove=None):
+        files=dict(self.files)
+        if filepatch: files.update(filepatch)
+        if plistpatch:files["Info.plist"]=plistlib.dumps(self.info|plistpatch)
+        if remove:del files[remove]
+        with patch.object(I,"LEGAL_SHA256",I.digest(b"license")), patch.object(I,"PRIVACY",I.digest(b"privacy")):
+            return I.validate_payload(list(files), files.__getitem__,SH,self.allow)
+    def test_unified_identity_refuses_probes_wrong_bundle_or_old_build(self):
+        self.assertEqual(self.verify()["bundleFiles"],7)
+        for patchval in ({"CFBundleExecutable":"StudioCombinationLab"},{"StudioHostKind":"synthetic-combination"},{"CFBundleIdentifier":I.BUNDLE+".ai08probe"},
+            {"CFBundleVersion":"10"},{"StudioSourceRevision":"LOCAL-UNVERIFIED"},{"StudioSourceRevision":"4"*12},{"StudioSourceRevision":"a"*40},
+            {"DTPlatformName":"iphonesimulator"},{"DTSDKName":"iphonesimulator18.5"},{"UIBackgroundModes":["audio"]}):
+            with self.subTest(patch=patchval), self.assertRaises(ValueError):self.verify(plistpatch=patchval)
+    def test_payload_allowlist_refuses_user_and_probe_bytes(self):
+        for args in ({"filepatch":{"secret.txt":b"test"}},{"filepatch":{"Foo.app/Info.plist":b"bad"}},
+                {"filepatch":{"Courses/x":b"old"}},{"filepatch":{"PkgInfo":b"bad!"}}, {"remove":"GRDB_GRDB.bundle/PrivacyInfo.xcprivacy"}):
+            with self.subTest(args=args), self.assertRaises(ValueError):self.verify(**args)
+    def test_macho_platform_cryptid_and_signature_enforced(self):
+        for bad in (binary(7),binary(signature=True),binary(crypt=1),binary()[:-3],b"not-macho",b""):
+            with self.subTest(bad=bad[:8]), self.assertRaises(ValueError):self.verify(filepatch={I.PRODUCT:bad})
+    def test_full_requires_real_release_identity_not_just_sim_tests(self):
+        row=self.verify()
+        self.assertEqual(check_course_identity(row,SH,1),row)
+        for bad in (None,{},row|{"sourceShort":"no"},row|{"courseAssets":0},row|{"executableSha256":"invalid"},row|{"signing":"adhoc"}):
+            with self.assertRaises(VerificationError):check_course_identity(bad,SH,1)
+    def test_build_stamp_and_exact_public_dispatch(self):
+        w=json.loads((ROOT/".github/workflows/p42-ios.yml").read_bytes())
+        self.assertEqual(set(w["on"]),{"workflow_dispatch"})
+        self.assertEqual(w["on"]["workflow_dispatch"]["inputs"]["mac_runner"]["options"],["macos-15-intel"])
+        for j in w["jobs"].values():
+            for s in ["refs/heads/codex/integration-course-ai","github.event.repository.visibility == 'public'","github.event.repository.private == false",
+                      "github.event.repository.fork == false","github.repository_owner_id == '62165304'","inputs.expected_sha == github.sha","github.run_attempt == '1'","inputs.confirm_free_quota == true"]:
+                self.assertIn(s,j["if"])
+        self.assertEqual(plistlib.loads((ROOT/"ios/ResourcesSupport/CourseBuildInfo.plist").read_bytes()),
+            {"StudioHostKind":"course-ai","StudioSourceRevision":"$(STUDIO_SOURCE_REVISION)"})
+        self.assertIn('STUDIO_SOURCE_REVISION="$source_revision"',(ROOT/"scripts/ci-p0-ios.sh").read_text())
+    def test_embedded_strip_protection_is_present_in_both_modes(self):
+        w=json.loads((ROOT/".github/workflows/p42-ios.yml").read_bytes())
+        for job in ("full","candidate"):
+            steps=w["jobs"][job]["steps"]
+            build=next(s for s in steps if s["name"]=="Build Release iPhoneOS and verify bundle")
+            self.assertIn("scripts/course_ai_identity.py device-audit",build["run"])
+        self.assertIn("validate_ipa(archive,sha",(ROOT/"scripts/ci-p0-ipa.py").read_text())
+
+if __name__=="__main__":unittest.main()

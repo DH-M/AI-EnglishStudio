@@ -36,15 +36,15 @@ class P42CandidateContractTests(unittest.TestCase):
         self.assertEqual(wf["jobs"]["preflight"]["runs-on"],"ubuntu-24.04")
         for mode in CONFIG["buildModes"]:
             job=wf["jobs"][mode]
-            self.assertEqual(job["runs-on"],"$"+"{{ inputs.mac_runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}")
+            self.assertEqual(job["runs-on"],"macos-15-intel")
             self.assertEqual(job["needs"],"preflight")
             for required in ("needs.preflight.result == 'success'",f"inputs.build_mode == '{mode}'",
-                "github.event_name == 'workflow_dispatch'","github.repository_id == '1501670139'","(github.event.repository.visibility == 'public' || github.event.repository.visibility == 'private')",
+                "github.event_name == 'workflow_dispatch'","github.repository_id == '1501670139'","github.event.repository.visibility == 'public'",
                 "github.ref == '"+CONFIG["candidateRef"]+"'","github.repository == '"+REPO+"'"):
                 self.assertIn(required,job["if"])
         self.assertEqual(CONFIG["bundle"],"com.dhm.aienglishstudio.spike")
-        self.assertEqual(CONFIG["ipa"],"AI-English-Studio-P4.2-integration-unsigned.ipa")
-        self.assertEqual((CONFIG["version"],CONFIG["build"]),("0.1","10"))
+        self.assertEqual(CONFIG["ipa"],"AI-English-Studio-Course-AI-unsigned.ipa")
+        self.assertEqual((CONFIG["version"],CONFIG["build"]),("0.1","11"))
         self.assertIn("CURRENT_PROJECT_VERSION: '"+CONFIG["build"]+"'",(ROOT/"ios/project.yml").read_text(encoding="utf-8"))
 
     def test_steps_match_proof_and_only_mode_c_packages(self):
@@ -136,6 +136,9 @@ class FixtureAPI:
                      "elapsedSeconds":2.0*len(TIMED_FULL),
                      "preflightStages":[{"stage":x,"startedAt":"2026-12-24T08:00:00Z","seconds":1.0,"exitCode":0} for x in ("basic","engineering")],
                      "preflightElapsedSeconds":2.0}
+        self.record["courseIdentity"]={"sourceSha":SHA,"sourceShort":SHA[:12],"hostKind":"course-ai","scheme":"EnglishStudioSpike",
+            "entry":"EnglishStudioSpikeApp","bundleId":CONFIG["bundle"],"version":CONFIG["version"],"build":CONFIG["build"],"sdk":"18.5","minimumOS":"17.0",
+            "bundleFiles":self.gates["resourceCount"]+6,"courseAssets":self.gates["resourceCount"],"signing":"unsigned","executableSha256":"d"*64}
         self.artifacts=[{"id":300+i,"name":f"p42-{kind}-{RUN}-{ATTEMPT}","expired":False,
                          "expires_at":"2027-01-10T08:00:00Z","size_in_bytes":100,"digest":"sha256:"+"c"*64,
                          "workflow_run":{"id":RUN,"head_sha":SHA,"repository_id":CONFIG["repositoryId"]}}
@@ -216,7 +219,7 @@ class P42ProofTests(unittest.TestCase):
     def test_digest_valid_but_invalid_record_rejected(self):
         for key,value in [("mode","quick"),("conclusion","failure"),("runAttempt",2),("sha","c"*40),
                           ("ios",{"passed":145,"skipped":0}),("host",{"passed":52}),("screenshots",{"count":19,"sha256":{}}),
-                          ("resources",{"count":109,"bundleVerified":False}),("restartVerified",False),("gateSha256",{}),
+                          ("resources",{"count":109,"bundleVerified":False}),("restartVerified",False),("gateSha256",{}),("courseIdentity",{"hostKind":"synthetic-combination"}),
                           ("stages",[]),("finishedAt","2026-12-25T00:00:00Z")]:
             with self.subTest(key=key):
                 a=FixtureAPI();a.record[key]=value;a.sync_record()
@@ -240,6 +243,7 @@ class P42ProofTests(unittest.TestCase):
             def put(name,value):
                 (out/name).write_text(json.dumps(value),encoding="utf-8")
             g=a.gates
+            put("course-ai-device.json",a.record["courseIdentity"])
             put("simulator-summary.json",{"totalTestCount":len(g["ios"]),"passedTests":len(g["ios"]),"failedTests":0,"skippedTests":0})
             put("cases.json",{"passed":["Host/"+x for x in g["ios"]]})
             put("grdb-tests.json",{"requiredCount":len(g["host"]),"passedCount":len(g["host"]),"passedCases":g["host"]})

@@ -142,7 +142,7 @@ final class OfflineCourseTests: XCTestCase {
         }
         let ro = try StudioDatabase(readOnlyFileURL:file)
         XCTAssertEqual(try ro.captureRecord(id:"p2-original")?.rawText,"keep original")
-        let upgraded = try StudioDatabase(fileURL:file)
+        let upgraded = try StudioDatabase(fileURL:file,courseOnly:true)
         try put(make(),at:root); try upgraded.importCoursePack(at:root); try complete(upgraded,"look")
         XCTAssertEqual(try upgraded.captureRecord(id:"p2-original")?.profileID,"p2-owner")
         XCTAssertEqual(try upgraded.captureRecord(id:"p2-original")?.rawText,"keep original")

@@ -45,15 +45,20 @@ def memberships(gen, folder):
                 raise RuntimeError("unexpected PBX source tree")
             ref_id = parent.get(ref_id)
         path = Path("ios").joinpath(*pieces)
-        if path.is_absolute() or ".." in path.parts:
-            raise RuntimeError("source outside iOS tree")
-        return path.as_posix()
+        if path.is_absolute():
+            raise RuntimeError("absolute source")
+        canon=(folder/path).resolve(strict=True)
+        allowed=(folder/("packages/CourseAssistantKit/Tests/CourseAssistantKitTests" if kind=="assistantTests" else "ios")).resolve(strict=True)
+        if not canon.is_relative_to(allowed):
+            raise RuntimeError("unexpected target source scope")
+        return canon.relative_to(folder).as_posix()
 
     out, names = {}, {}
     for target in (objects[t] for t in objects[doc["rootObject"]]["targets"]):
         types = {"com.apple.product-type.application":"app","com.apple.product-type.bundle.unit-test":"test",
                  "com.apple.product-type.bundle.ui-testing":"ui"}
         kind = types.get(target["productType"])
+        if kind == "test" and target["name"] == "CourseAssistantKitAcceptanceTests": kind="assistantTests"
         if not kind or kind in out:
             raise RuntimeError("unexpected target")
         names[kind] = target["name"]
@@ -65,7 +70,7 @@ def memberships(gen, folder):
             for file in phase["files"]:
                 result[resolved(objects[file]["fileRef"])] += 1
         out[kind] = result
-    if not {"app","test"} <= set(out) or names["test"] != names["app"]+"Tests" or ("ui" in out and names["ui"] != "EnglishStudioShellUITests"):
+    if not {"app","test","ui","assistantTests"} == set(out) or names["test"] != names["app"]+"Tests" or ("ui" in out and names["ui"] != "EnglishStudioShellUITests"):
         raise RuntimeError("missing expected targets")
     return out
 
@@ -115,6 +120,7 @@ def main():
         after=memberships(gen,repo)
         for kind, added in zip(["app","test"],moved):
             need(after[kind] == empty[kind] + collections.Counter({added.relative_to(repo).as_posix():1}), "moved source wrong owner")
+        need(after["assistantTests"] == before["assistantTests"] == empty["assistantTests"], "assistant tests membership changed")
         if "ui" in after:
             need(after["ui"] == before["ui"] == empty["ui"], "app/unit fixture leaked into UI tests")
         moved[0].unlink()

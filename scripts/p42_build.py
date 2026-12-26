@@ -22,7 +22,7 @@ from p1_assets import rules, unique
 ROOT = Path(__file__).resolve().parents[1]
 BRANCH = CONFIG["candidateRef"].removeprefix("refs/heads/")
 WORKFLOW = CONFIG["buildWorkflow"]
-SCHEMA = 3
+SCHEMA = 4  # Unified course: also bind the embedded course identity and real Release evidence.
 API = "https://api.github.com/repos/" + REPO
 MAX_RECORD = 1024 * 1024
 FULL_STEPS = (
@@ -40,7 +40,9 @@ GATE_FILES = ("config/p1-required-xctests.json", "config/p2-required-host-tests.
               "packages/LocalDataSpike/Package.resolved", "ios/p1-build.json",
               "config/p1-course-assets.json", "config/p3-course-assets.json",
               "config/p41-room-assets.json", "config/p420-listening-assets.json",
-              "config/p420-r2-kristin-provenance.json", "config/p42-formal-assets.json")
+              "config/p420-r2-kristin-provenance.json", "config/p42-formal-assets.json", "config/course-ai-legacy-floor.json",
+              "ios/ResourcesSupport/CourseBuildInfo.plist", "ios/project.yml",
+              "scripts/course_ai_identity.py")
 # Extract the authoritative list without invoking the simulator script's main().
 import runpy
 SCREENSHOTS = set(runpy.run_path(str(ROOT / "scripts/p42-snapshots.py"))["NAMES"])
@@ -71,7 +73,9 @@ def gate_contract():
     ios = read_json(ROOT / GATE_FILES[0])
     host = read_json(ROOT / GATE_FILES[1])
     require(len(ios) == len(set(ios)) >= 150 and len(host) == len(set(host)) >= 52, "required native cases reduced or duplicated")
-    require(len(SCREENSHOTS) >= 22, "required screenshots reduced")
+    floor = read_json(ROOT / "config/course-ai-legacy-floor.json")
+    require(sha256(json.dumps(floor,sort_keys=True,separators=(",",":")).encode("ascii")) == "8cdecd0a7da728ccb6274fe3d346f2654a01c490323ac60ebe15b78f5fe5eceb", "old accepted inventories modified")
+    require(set(floor["ios"]) <= set(ios) and set(floor["host"]) <= set(host) and set(floor["screenshots"]) <= SCREENSHOTS, "an original required named case or screenshot is missing")
     return {"ios": sorted(ios), "host": sorted(host), "screenshots": sorted(SCREENSHOTS),
             "resourceCount": len(rules(ROOT)),
             "sha256": {f: sha256((ROOT / f).read_bytes()) for f in GATE_FILES}}
@@ -82,6 +86,9 @@ def context():
     event = read_json(env["GITHUB_EVENT_PATH"])
     mode = p42_mode(env, event)
     require(mode is not None, "not an authorized public/private manual integration build")
+    require(repository_visibility(event["repository"])=="public" and event["repository"].get("fork") is False
+            and env.get("GITHUB_REPOSITORY_OWNER_ID")=="62165304" and env.get("GITHUB_ACTOR_ID")=="62165304"
+            and event["inputs"]["mac_runner"]=="macos-15-intel","unified course requires exact owner and public standard Intel runner")
     sha = env["GITHUB_SHA"]
     require(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip() == sha,
             "checked-out source differs from trigger")
@@ -89,6 +96,15 @@ def context():
     require(re.fullmatch("[1-9][0-9]*", env.get("GITHUB_RUN_ID", "")) and
             re.fullmatch("[1-9][0-9]*", env.get("GITHUB_RUN_ATTEMPT", "")), "missing runner identity")
     return mode, event
+
+
+def check_course_identity(row, sha, resources):
+    expected={"sourceSha":sha,"sourceShort":sha[:12],"hostKind":"course-ai","scheme":"EnglishStudioSpike",
+              "entry":"EnglishStudioSpikeApp","bundleId":"com.dhm.aienglishstudio.spike","version":CONFIG["version"],"build":CONFIG["build"],
+              "sdk":"18.5","minimumOS":"17.0","bundleFiles":resources+6,"courseAssets":resources,"signing":"unsigned"}
+    require(isinstance(row,dict) and set(row)==set(expected)|{"executableSha256"}
+            and all(row[k]==v for k,v in expected.items()) and re.fullmatch("[0-9a-f]{64}",str(row["executableSha256"])),"course host/build/source identity mismatch")
+    return row
 
 
 def evidence():
@@ -175,7 +191,8 @@ def make_record():
                 "supporting evidence upload not verified")
         support[key] = {"id": int(artifact_id), "digest": "sha256:" + digest}
     now = utc_now()
-    record = {"schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO, "repositoryId": CONFIG["repositoryId"],
+    identity=check_course_identity(read_json(out / "course-ai-device.json"), os.environ["GITHUB_SHA"], gates["resourceCount"])
+    record = {"courseIdentity":identity, "schema": SCHEMA, "mode": "full", "conclusion": "success", "repository": REPO, "repositoryId": CONFIG["repositoryId"],
               "visibility": repository_visibility(event["repository"]), "branch": BRANCH, "sha": os.environ["GITHUB_SHA"], "workflow": WORKFLOW,
               "workflowSha": os.environ["GITHUB_WORKFLOW_SHA"], "runId": int(os.environ["GITHUB_RUN_ID"]),
               "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "finishedAt": now,
@@ -217,6 +234,7 @@ def check_record(record, sha, run_id, attempt, gates, *, runner_label):
         "restartVerified": True, "gateSha256": gates["sha256"],
     }.items()), "record identity, counts, named cases, resource or gate digest mismatch")
     require(record.get("visibility") in ("public", "private"), "verification repository visibility missing or invalid")
+    check_course_identity(record.get("courseIdentity"),sha,gates["resourceCount"])
     screenshots = record.get("screenshots") or {}
     hashes = screenshots.get("sha256") or {}
     require(screenshots.get("count") == len(gates["screenshots"]) and

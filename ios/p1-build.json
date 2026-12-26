@@ -5,13 +5,12 @@
   "bundle": "com.dhm.aienglishstudio.spike",
   "minimumOS": "17.0",
   "version": "0.1",
-  "build": "10",
-  "ipa": "AI-English-Studio-P4.2-integration-unsigned.ipa",
+  "build": "11",
+  "ipa": "AI-English-Studio-Course-AI-unsigned.ipa",
   "evidence": "p0-evidence",
   "derived": "p0-derived",
   "deviceDerived": "p0-device",
   "approvedBranches": [
-    "codex/p42-listening-integration",
     "feat/p4-2-0-listening-prototype",
     "feat/p4-1-native-my-room",
     "feat/p3-1-design-alignment",
@@ -32,6 +31,9 @@
     ],
     "EnglishStudioShellUITests": [
       "ShellUITests"
+    ],
+    "CourseAssistantKitAcceptanceTests": [
+      "../packages/CourseAssistantKit/Tests/CourseAssistantKitTests"
     ]
   },
   "resourceRoots": {
@@ -40,10 +42,11 @@
       "Resources/Legal/GRDB-LICENSE.txt"
     ],
     "EnglishStudioSpikeTests": [],
-    "EnglishStudioShellUITests": []
+    "EnglishStudioShellUITests": [],
+    "CourseAssistantKitAcceptanceTests": []
   },
-  "candidateRef": "refs/heads/codex/p42-listening-integration",
-  "ipaDirectory": "p42-unsigned-ipa",
+  "candidateRef": "refs/heads/codex/integration-course-ai",
+  "ipaDirectory": "course-ai-unsigned-ipa",
   "buildWorkflow": ".github/workflows/p42-ios.yml",
   "buildModes": [
     "quick",
@@ -55,5 +58,6 @@
   "macRunners": {
     "macos-15": "ARM64",
     "macos-15-intel": "X64"
-  }
+  },
+  "hostKind": "course-ai"
 }

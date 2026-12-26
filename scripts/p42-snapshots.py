@@ -13,6 +13,7 @@ NAMES = {
 NAMES = {"P42-" + name for name in NAMES} | {
     "P42H-Home-Fresh", "P42H-Home-Resume", "P42H-Home-Large", "P42H-Listening-Menu",
     "P42H-Word", "P42H-ExploreCard", "P42H-SummaryHome",
+    "CourseAI-BuildIdentityLarge", "CourseAI-OfflineGuidance",
     "P42H-DeskCard-Translations", "P42H-EmbeddedCard-Large", "P42H-Recap-Translation",
 }
 LABEL = re.compile(r"(" + "|".join(sorted(NAMES, key=lambda n: (-len(n), n))) + r")(?:[^A-Za-z0-9]|$)")

@@ -1,0 +1,69 @@
+import XCTest
+
+/// Native, product entry points only. Never supply a provider key or select a paid action.
+final class CourseAIJourneyUITests: XCTestCase {
+    @MainActor private func launch(large: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let suite = UUID().uuidString.lowercased()
+        app.launchArguments = ["--p3-course-test", suite]
+        app.launchEnvironment["P41_UI_SUITE"] = suite
+        if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launch()
+        return app
+    }
+    @MainActor private func item(_ id: String, _ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+    @MainActor private func tap(_ id: String, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let control = item(id,app)
+        for up in [true,false] {
+            for _ in 0..<6 {
+                if (control.exists || control.waitForExistence(timeout: 1)) && control.isHittable {
+                    XCTAssertTrue(control.isEnabled, id,file:file,line:line); control.tap(); return
+                }
+                if up { app.swipeUp() } else { app.swipeDown() }
+            }
+        }
+        XCTFail("Required course control not reachable: " + id,file:file,line:line)
+    }
+    @MainActor private func snap(_ a: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(data:a.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png")
+        shot.name=name; shot.lifetime = .keepAlways; add(shot)
+    }
+    /// Read from a different compiled bundle (the UI test bundle), not from the app's own label.
+    @MainActor func testRealSettingsIdentifyTheExactCourseBuildAtAccessibilitySize() throws {
+        let a=launch(large:true)
+        let explore=a.tabBars.buttons["探索"]
+        XCTAssertTrue(explore.waitForExistence(timeout:10)); explore.tap()
+        tap("route.settings",a)
+        let stamp=item("courseAI.buildIdentity",a)
+        for _ in 0..<7 { if stamp.exists && stamp.isHittable { break }; a.swipeUp() }
+        XCTAssertTrue(stamp.waitForExistence(timeout:4))
+        let revision=try XCTUnwrap(Bundle(for:Self.self).object(forInfoDictionaryKey:"StudioSourceRevision") as? String)
+        XCTAssertNotNil(revision.range(of:"^[0-9a-f]{40}$",options:.regularExpression))
+        XCTAssertEqual(stamp.value as? String,"com.dhm.aienglishstudio.spike|0.1|11|course-ai|" + String(revision.prefix(12)))
+        snap(a,"CourseAI-BuildIdentityLarge")
+        tap("courseAI.settings",a)
+        XCTAssertEqual(a.alerts.count,0)
+    }
+    @MainActor func testUnconfiguredAssistantReturnsToSameRealQuestionForExplicitContinue() {
+        let a=launch()
+        tap("p42f.entry",a); tap("p42h.mode.listening",a); tap("p42h.menu.core",a)
+        let first=item("p42f.step.S04a",a)
+        XCTAssertTrue(first.waitForExistence(timeout:14))
+        tap("courseAI.open",a)
+        XCTAssertTrue(item("courseAI.unavailable",a).waitForExistence(timeout:8))
+        XCTAssertFalse(item("ai11.chat.panel",a).exists)
+        snap(a,"CourseAI-OfflineGuidance")
+        tap("courseAI.close",a)
+        let resume=item("courseAI.resume",a)
+        XCTAssertTrue(resume.waitForExistence(timeout:7))
+        XCTAssertFalse(item("p42f.step.S04b",a).exists)
+        tap("courseAI.resume",a)
+        XCTAssertTrue(first.waitForExistence(timeout:8))
+        XCTAssertFalse(item("p42f.step.S04b",a).exists)
+        XCTAssertFalse(resume.exists)
+        XCTAssertEqual(a.alerts.count,0)
+    }
+}

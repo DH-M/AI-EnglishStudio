@@ -53,7 +53,7 @@ final class ListeningPersistenceTests: XCTestCase {
             XCTAssertEqual(try old.queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") },4)
         }
         XCTAssertEqual(try Data(contentsOf:path),previousBytes)
-        let db=try StudioDatabase(fileURL:path)
+        let db=try StudioDatabase(fileURL:path,courseOnly:true)
         XCTAssertNil(try db.listeningLoad())
         try db.queue.read {
             XCTAssertEqual(try String.fetchOne($0,sql:"SELECT note FROM userMetadata"),"preserve")

@@ -12,6 +12,7 @@ P42-FormalListen P42-FormalPlace P42-FormalHelp P42-FormalSummary P42-FormalLarg
 P42H-Home-Fresh P42H-Home-Resume P42H-Home-Large P42H-Listening-Menu P42H-Word
 P42H-ExploreCard P42H-SummaryHome
 P42H-DeskCard-Translations P42H-EmbeddedCard-Large P42H-Recap-Translation
+CourseAI-BuildIdentityLarge CourseAI-OfflineGuidance
 """.split())
 
 

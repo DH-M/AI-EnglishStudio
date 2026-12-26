@@ -25,6 +25,16 @@ public struct AI08ProviderMessage: Equatable, Sendable {
     /// Returns only on readable text, finish_reason=stop AND a terminal SSE [DONE].
     func stream(binding: AI08ProviderBinding, messages: [AI08ProviderMessage],
                 onText: @escaping @MainActor (String) -> Void) async throws
+    /// Final authorization at dispatch; adapters that defer network I/O check it again before the wire.
+    func stream(binding: AI08ProviderBinding, messages: [AI08ProviderMessage],
+                whileAuthorized: @escaping @MainActor () -> Bool, onText: @escaping @MainActor (String) -> Void) async throws
+}
+public extension AI08TextProvider {
+    func stream(binding: AI08ProviderBinding, messages: [AI08ProviderMessage],
+                whileAuthorized: @escaping @MainActor () -> Bool, onText: @escaping @MainActor (String) -> Void) async throws {
+        guard whileAuthorized() else { throw AI08ProviderError.cancelled }
+        try await stream(binding: binding, messages: messages, onText: onText)
+    }
 }
 
 public enum AI08ProviderError: Error, Equatable, LocalizedError {

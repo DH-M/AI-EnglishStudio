@@ -26,6 +26,7 @@ import Network
 
     @MainActor private final class State {
         var online: Bool
+        var pathConfirmed = true
         var closed = false
         let captureBusy: () -> Bool
         let store: AI08ConfigStore
@@ -92,6 +93,7 @@ import Network
         let store = try AI08ConfigStore(persistence: AI08ConfigFile(supportDirectory:supportDirectory), vault: AI08DeviceVault())
         self.init(store:store, provider:AI08DeepSeekProvider(store:store), repository:repository, captureBusy:captureBusy,online:online)
         #if canImport(Network)
+        beginReachabilityObservation()
         let path = NWPathMonitor()
         path.pathUpdateHandler = { [weak self] newPath in
             let connected = newPath.status == .satisfied
@@ -101,6 +103,19 @@ import Network
         #endif
     }
     #endif
+    /// A test/composition initializer starts with its explicitly supplied value. On an actual
+    /// device wait for the first OS path update; a missing report is neither online nor offline.
+    func beginReachabilityObservation() { state.pathConfirmed = false; state.online = false }
+    public var confirmedReachability: Bool? { !state.closed && state.pathConfirmed ? state.online : nil }
+    public func waitForInitialReachability() async -> Bool? { await waitForInitialReachability(timeout: .seconds(1)) }
+    func waitForInitialReachability(timeout: Duration) async -> Bool? {
+        let clock = ContinuousClock(), deadline = clock.now.advanced(by: timeout)
+        while confirmedReachability == nil && !state.closed && !Task.isCancelled && clock.now < deadline {
+            do { try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(40)))) }
+            catch { return nil }
+        }
+        return Task.isCancelled ? nil : confirmedReachability
+    }
     public var isOnline: Bool { state.online }
     public var availability: AssistantAvailability { state.availability }
     public func selection() -> AI08ProviderBinding? { state.selection }
@@ -151,8 +166,8 @@ import Network
     public func background() { engine.background(); publishPresentation() }
     public func foreground() { engine.foreground(); publishPresentation() }
     public func updateReachability(_ online: Bool) {
-        guard !state.closed, state.online != online else { return }
-        state.online = online
+        guard !state.closed, !state.pathConfirmed || state.online != online else { return }
+        state.pathConfirmed = true; state.online = online
         if online { engine.connectionRestored() } else { engine.connectionLost() }
         publishPresentation()
     }

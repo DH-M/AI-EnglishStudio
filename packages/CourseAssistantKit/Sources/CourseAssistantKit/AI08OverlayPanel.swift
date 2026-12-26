@@ -173,6 +173,7 @@ extension AI08SessionNotice {
                         Toggle("同意结束或闲置 30 分钟时向同一模型提炼一次，可能另行收费", isOn: Binding(
                             get: { engine.extractionConsent }, set: { engine.setExtractionConsent($0) }))
                             .disabled(!engine.sendingConsent || !engine.canRequestExtraction).font(.footnote)
+                        if !engine.canRequestExtraction { Text("知识库暂时无法保存。本次仍可提问，不会发起提炼请求。").font(.caption) }
                         if let storageNote { Text(verbatim:storageNote).font(.caption) }
                         if engine.allowsFreeText {
                             ViewThatFits(in: .horizontal) {

@@ -70,10 +70,20 @@ class CourseKitBoundary(unittest.TestCase):
         self.assertIn('let revision',r.replace('let repo = repository, revision','let revision'))
         self.assertEqual(e.count('guard self.extractionSourcesAreCurrent?() != false'),2)
         self.assertIn('guard referenceCheck?() != false',e);self.assertIn('try sink.acceptExtraction',e)
+    def test_storage_readiness_guards_grant_end_and_actual_wire(self):
+        r=read('AI08KnowledgeRepository'); e=read('AI08SessionEngine'); a=read('AI08DeepSeekProvider')
+        for v in ('backing.canPersistExtraction','guard canPersistExtraction else'): self.assertIn(v,r)
+        for v in ('extractionGrant && canRequestExtraction','sink?.canPersistExtraction == true','availability() == .ready && canRequestExtraction','whileAuthorized:','self.canFinish(id, locked)'): self.assertIn(v,e)
+        self.assertIn('guard whileAuthorized()',a.split('var sse = AI08DeepSeekSSE()',1)[1].split('try await transport.perform',1)[0])
+    def test_initial_path_no_probe_and_explicit_selection_resolution(self):
+        r=read('AI08CourseRuntime');e=read('AI08SessionEngine');k=read('AI08KnowledgeView')
+        self.assertIn('waitForInitialReachability(timeout: .seconds(1))',r);self.assertIn('beginReachabilityObservation()',r)
+        self.assertIn('visibleSelection = ref.panelVisibleText',e);self.assertIn('target == latest, canOpen(latest), open(latest)',k)
+        self.assertIn('if let resolve { return resolve(card) }',read('AI08KnowledgeRepository'))
     def test_inventory_binds_each_qualified_test(self):
         actual=symbols(); expected=json.loads((ROOT/'Checks'/'native-cases.json').read_text(encoding='utf-8'))
         self.assertEqual(actual,expected);self.assertEqual(len(actual),len(set(actual)))
-        self.assertEqual(len(actual),70)
+        self.assertEqual(len(actual),77)
     def test_secret_diagnostics_never_log_raw_requests(self):
         s='\n'.join(read(n) for n in NAMES); self.assertIsNone(re.search(r'\b(?:print|debugPrint|NSLog|os_log)\s*\(',s))
         self.assertNotIn('UIPasteboard',s); self.assertNotIn('AVAudioRecorder',s)

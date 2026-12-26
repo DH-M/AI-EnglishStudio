@@ -87,6 +87,11 @@ public enum AI08SaveOutcome: Equatable, Sendable {
 }
 
 @MainActor public protocol AI08ExtractionSink: AnyObject {
+    var canPersistExtraction: Bool { get }
     func acceptExtraction(sessionID: UUID, response: Data, context: AI08KnowledgeContext,
                           createdAt: Date) throws -> AI08SaveOutcome
+}
+
+public extension AI08ExtractionSink {
+    var canPersistExtraction: Bool { true }
 }

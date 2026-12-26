@@ -7,6 +7,7 @@ import XCTest
 @MainActor private final class CourseBackingFixture: AI08KnowledgeBacking {
     let storageScope = AI08KnowledgeStorageScope.personalDatabase
     var state = AI08KnowledgeState()
+    var canPersistExtraction = true
     var failWrite = false
     var conflictingSession: UUID?
     func read() throws -> AI08KnowledgeState { state }
@@ -47,6 +48,84 @@ import XCTest
         .init(token:h.token,courseID:"fixture-personal",courseVersion:"1",sceneID:"one",mode:.knowledge,
               phase:.knowledgeCard,knowledgeID:card.id.uuidString,displayTitle:card.content.title,
               visibleText:card.content.explanation,helpPolicy:.visibleOnly)
+    }
+    func testKnownUnwritablePersonalSlotDisablesExtractionButOrdinaryChatWorks() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine
+        f.backend.canPersistExtraction=false
+        XCTAssertEqual(r.repository.storageScope,.personalDatabase); XCTAssertTrue(r.openStandalone())
+        e.setSendingConsent(true); e.setExtractionConsent(true)
+        XCTAssertFalse(e.canRequestExtraction); XCTAssertFalse(e.extractionConsent)
+        e.send(.freeText("ordinary question"),using:b); await f.settle()
+        e.end(); await f.settle()
+        XCTAssertEqual(f.wire.sent.count,1); XCTAssertEqual(e.notice,.notSaved)
+        XCTAssertTrue(f.backend.state.handled.isEmpty); XCTAssertTrue(f.backend.state.cards.isEmpty)
+    }
+    func testReadinessLostAfterEndBeforeDispatchCostsNoAdditionalRequest() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine
+        XCTAssertTrue(r.openStandalone());e.setSendingConsent(true);e.setExtractionConsent(true)
+        e.send(.freeText("ordinary"),using:b);await f.settle()
+        e.end();XCTAssertTrue(e.isEnding)
+        // Deliberately do NOT notify the engine. It must check before dispatch on its own.
+        f.backend.canPersistExtraction=false;await f.settle()
+        XCTAssertEqual(f.wire.sent.count,1);XCTAssertFalse(e.extractionConsent);XCTAssertEqual(e.notice,.notSaved)
+    }
+    func testTransportBoundaryChecksExtractionAuthorizationBeforeCredentialAndHTTP() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), old=f.vault.reads
+        do {
+            try await f.provider.stream(binding:b,messages:[.init(role:.user,content:"extract")],
+                                        whileAuthorized:{ false },onText:{ _ in XCTFail("unexpected text") })
+            XCTFail("unexpected dispatch")
+        } catch { XCTAssertEqual(error as? AI08ProviderError,.cancelled) }
+        XCTAssertTrue(f.wire.sent.isEmpty);XCTAssertEqual(f.vault.reads,old)
+    }
+    func testRemovingOneVisibleSentenceDoesNotLockAnotherOrResendWithdrawnHistory() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine, h=AI08HostFixture(.explore)
+        h.enabled=true;h.hasConfiguration=true
+        func ref(_ sentence:String) -> CourseReferenceV1 {
+            .init(token:h.token,courseID:"course",courseVersion:"1",sceneID:"scene",mode:.exploration,
+                  phase:.exploration,objectID:"same",knowledgeID:"same",displayTitle:"same",visibleText:sentence,helpPolicy:.visibleOnly)
+        }
+        let a="A withdrawn fixture.", other="B new selection."
+        func open(_ sentence:String) -> Bool {
+            r.openCourse(host:h,entry:.selection,token:h.token,reference:ref(sentence),currentToken:{h.token})
+        }
+        XCTAssertTrue(open(a));e.setSendingConsent(true);e.setExtractionConsent(true)
+        e.send(.freeText("dependent A question"),using:b);await f.settle()
+        e.removeReference();e.collapse();XCTAssertTrue(open(a));XCTAssertNil(e.previewReference)
+        e.collapse();XCTAssertTrue(open(other));XCTAssertEqual(e.previewReference,other)
+        e.send(.freeText("explain B"),using:b);await f.settle();e.end();await f.settle()
+        XCTAssertEqual(f.wire.sent.count,3)
+        for req in f.wire.sent.dropFirst() {
+            let content=req.messages.compactMap { $0["content"] }.joined()
+            XCTAssertTrue(content.contains(other));XCTAssertFalse(content.contains(a));XCTAssertFalse(content.contains("dependent A question"))
+        }
+    }
+    func testInitialReachabilityWaitDistinguishesUnknownOfflineAndOnlineWithoutRequest() async throws {
+        let f=try CourseRuntimeFixture(), r=f.runtime
+        let injected=await r.waitForInitialReachability();XCTAssertEqual(injected,true)
+        r.beginReachabilityObservation()
+        let expired=await r.waitForInitialReachability(timeout:.zero)
+        XCTAssertNil(r.confirmedReachability);XCTAssertNil(expired)
+        let pending = Task { @MainActor in await r.waitForInitialReachability() }
+        await Task.yield();r.updateReachability(false)
+        let reported=await pending.value;XCTAssertEqual(reported,false)
+        r.updateReachability(true);let next=await r.waitForInitialReachability();XCTAssertEqual(next,true)
+        r.shutdown();let closed=await r.waitForInitialReachability();XCTAssertNil(closed)
+        XCTAssertTrue(f.wire.sent.isEmpty);XCTAssertEqual(f.vault.reads,0)
+    }
+    func testSourceResolverRejectionCannotFallBackAndIndependentCardCannotAcquireRoute() throws {
+        let scope=KnowledgeSourceV1(courseID:"course",courseVersion:"1",sceneID:"scene")
+        let target=KnowledgeSourceV1(courseID:"course",courseVersion:"1",sceneID:"scene",knowledgeID:"one")
+        func card(_ source:KnowledgeSourceV1?) throws -> AI08KnowledgeCard {
+            .init(id:UUID(),content:try AI08CardContent(title:"title",explanation:"summary"),createdAt:Date(),
+                  modifiedAt:Date(),revision:0,source:source,courseExcerpt:"original")
+        }
+        let owned=try card(scope)
+        XCTAssertNil(AI08KnowledgeBrowser.courseSource(for:owned,resolve:{ _ in nil }))
+        XCTAssertEqual(AI08KnowledgeBrowser.courseSource(for:owned,resolve:{ _ in target }),target)
+        XCTAssertEqual(AI08KnowledgeBrowser.courseSource(for:owned,resolve:nil),scope)
+        XCTAssertNil(AI08KnowledgeBrowser.courseSource(for:try card(nil),resolve:{ _ in XCTFail("unexpected resolver"); return target }))
+        XCTAssertEqual(owned.source,scope)
     }
     func testColdLaunchDisabledOrOfflineDoesNotReadKeyOpenHostOrSend() throws {
         let f = try CourseRuntimeFixture(), r = f.runtime

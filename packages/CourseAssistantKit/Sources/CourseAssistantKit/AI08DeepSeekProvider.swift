@@ -89,21 +89,26 @@ import FoundationNetworking
     }
     public func stream(binding: AI08ProviderBinding, messages: [AI08ProviderMessage],
                        onText: @escaping @MainActor (String) -> Void) async throws {
+        try await stream(binding: binding, messages: messages, whileAuthorized: { true }, onText: onText)
+    }
+    public func stream(binding: AI08ProviderBinding, messages: [AI08ProviderMessage],
+                       whileAuthorized: @escaping @MainActor () -> Bool, onText: @escaping @MainActor (String) -> Void) async throws {
         guard store.enabled else { throw AI08ProviderError.disabled }
         guard store.current(binding) else { throw AI08ProviderError.stale }
         guard store.isVerifiedLearningBinding(binding) else { throw AI08ProviderError.configuration }
-        try await send(binding, messages, maxTokens: 512, onText)
+        try await send(binding, messages, maxTokens: 512, whileAuthorized: whileAuthorized, onText)
     }
     /// This is the only operation which promotes a saved configuration to verified. No course parameter exists.
     public func testMinimalQuestion(binding: AI08ProviderBinding, onText: @escaping @MainActor (String) -> Void) async throws {
         try await send(binding, [.init(role: .user, content: Self.testQuestion)], maxTokens: 64, markVerified: true, onText)
     }
-    private func send(_ b: AI08ProviderBinding, _ messages: [AI08ProviderMessage], maxTokens: Int, markVerified: Bool = false,
+    private func send(_ b: AI08ProviderBinding, _ messages: [AI08ProviderMessage], maxTokens: Int, markVerified: Bool = false, whileAuthorized: @escaping @MainActor () -> Bool = { true },
                       _ onText: @escaping @MainActor (String) -> Void) async throws {
         guard (1...16).contains(messages.count), messages.last?.role == .user,
               messages.allSatisfy({ !$0.content.isEmpty && $0.content.utf8.count <= 4096 }),
               messages.reduce(0, { $0 + $1.content.utf8.count }) <= 12288 else { throw AI08ProviderError.limit }
         try await guarded(b, purpose: markVerified ? .diagnostic : .learning, markVerified: markVerified) { [self] requestID in
+            guard whileAuthorized() else { throw AI08ProviderError.cancelled }
             var req = try request(.chat, b)
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             // Construct outbound JSON by allowlist; never serialize a local reference or configuration.
@@ -113,6 +118,7 @@ import FoundationNetworking
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
             var sse = AI08DeepSeekSSE()
             do {
+                guard whileAuthorized() else { throw AI08ProviderError.cancelled }
                 try await transport.perform(req, head: { [self] in try check($0, route: .chat) }, chunk: { [self] bytes in
                     try Task.checkCancellation()
                     guard store.ownsRequest(requestID, binding: b) else { throw AI08ProviderError.stale }

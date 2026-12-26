@@ -37,6 +37,7 @@ import XCTest
     }
 }
 @MainActor private final class TraceSink: AI08ExtractionSink {
+    var canPersistExtraction = true
     var responses: [UUID: Data] = [:]
     func acceptExtraction(sessionID: UUID, response: Data, context: AI08KnowledgeContext,
                           createdAt: Date) throws -> AI08SaveOutcome {
@@ -75,6 +76,15 @@ import XCTest
 }
 
 @MainActor final class AI08SessionTests: XCTestCase {
+    func testIdleExpiryDropsAuthorizedExtractionWhenPersistingBecomesUnavailable() async throws {
+        let f=SessionFixture(), e=f.engine
+        XCTAssertTrue(f.open());e.sendForFixture(.freeText("ordinary"),using:f.selected,consent:true)
+        let ask=try await f.provider.waitFor(0);await f.finish(ask,text:"ordinary")
+        f.sink.canPersistExtraction=false;f.now.seconds += 1800
+        XCTAssertTrue(e.checkExpiry());await Task.yield()
+        XCTAssertFalse(e.isEnding);XCTAssertNil(e.sessionID);XCTAssertEqual(e.notice,.notSaved)
+        XCTAssertEqual(f.provider.calls.count,1);XCTAssertTrue(f.sink.responses.isEmpty)
+    }
     func testNoWorkOnOpenCollapseAndRecordingWinsRace() async throws {
         for phase in [AI08HostFixture.Capture.preparing, .recording, .finishing] {
             let f = SessionFixture(.s07)

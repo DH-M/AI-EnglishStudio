@@ -39,7 +39,15 @@ public final class AI08SessionEngine: AI08SessionObservable {
     public var partial: String { hasLivePresentation ? buffer : "" }
     public var pendingQuestion: String? { hasLivePresentation ? promptInFlight : nil }
     public private(set) var sendingConsent = false
-    public private(set) var extractionConsent = false
+    private var extractionGrant = false
+    public private(set) var extractionConsent: Bool {
+        get { extractionGrant && canRequestExtraction }
+        set { extractionGrant = newValue }
+    }
+    public func extractionAvailabilityChanged() {
+        changed()
+        if !canRequestExtraction { setExtractionConsent(false) }
+    }
     private var authorizedHelp: (receipt: AssistantPauseReceiptV1, eventID: UUID)?
     public private(set) var isPresented = false
     public private(set) var isForeground = true
@@ -47,7 +55,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     public private(set) var reference: CourseReferenceV1?
     public var isReceiving: Bool { activeRequest != nil }
     public var isEnding: Bool { extractionID != nil }
-    public var canRequestExtraction: Bool { sink != nil }
+    public var canRequestExtraction: Bool { sink?.canPersistExtraction == true }
     public var hasUnsavedContent: Bool { sessionID != nil || isEnding }
     public var previewReference: String? {
         guard hasLivePresentation, includesReference, let ref = reference, isOpenReference(ref) else { return nil }
@@ -107,11 +115,14 @@ public final class AI08SessionEngine: AI08SessionObservable {
         let attemptID: UUID?
         let courseID, courseVersion, sceneID: String
         let mode: CourseModeV1
-        let objectID, knowledgeID: String?
+        let objectID, knowledgeID, visibleSelection: String?
         init(_ ref: CourseReferenceV1) {
             pageID = ref.token.pageID; hostSession = ref.token.sessionID; attemptID = ref.token.attemptID
             courseID = ref.courseID; courseVersion = ref.courseVersion; sceneID = ref.sceneID; mode = ref.mode
             objectID = ref.objectID; knowledgeID = ref.knowledgeID
+            // Two explicit sentence rows can share all course IDs; only the approved,
+            // display-safe sentence identifies the selected item, never any hidden source.
+            visibleSelection = ref.panelVisibleText
         }
     }
     private var removedReferences: [RemovedReference] = []
@@ -448,7 +459,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
             return // repeated termination must not replace a saved/not-saved terminal receipt
         }
         let completed = exchanges.filter { !locallyRetainedOnly.contains($0.id) && $0.referenceIsCurrent?() != false }, canExtract = isForeground && extractionConsent &&
-            (!isPresented || hasLivePresentation) && valid(locked) && availability() == .ready && sink != nil
+            (!isPresented || hasLivePresentation) && valid(locked) && availability() == .ready && canRequestExtraction
         discard(status: completed.isEmpty ? .noNewCards : .notSaved,
                 retainExtractionGrant: !completed.isEmpty && canExtract)
         guard !completed.isEmpty, canExtract, let sink else { return }
@@ -480,7 +491,10 @@ public final class AI08SessionEngine: AI08SessionObservable {
             guard let self, self.canFinish(id, locked) else { return }
             guard self.extractionSourcesAreCurrent?() != false else { self.discard(status:.notSaved); return }
             do {
-                try await provider.stream(binding: locked, messages: messages) { [weak self] part in
+                try await provider.stream(binding: locked, messages: messages, whileAuthorized: { [weak self] in
+                    guard let self, self.canFinish(id, locked) else { return false }
+                    return self.extractionSourcesAreCurrent?() != false
+                }) { [weak self] part in
                     guard let self, self.canFinish(id, locked) else { return }
                     guard result.utf8.count + part.utf8.count <= 24_576 else {
                         self.discard(status: .notSaved); return

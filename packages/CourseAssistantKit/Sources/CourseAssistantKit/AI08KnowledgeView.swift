@@ -9,6 +9,7 @@ import SwiftUI
     let canOpen: (KnowledgeSourceV1) -> Bool
     let open: (KnowledgeSourceV1) -> Bool
     let ask: (AI08KnowledgeCard) -> Void
+    let resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)?
     let onDetailDismiss: () -> Void
     @State private var cards: [AI08KnowledgeCard] = []
     @State private var query = ""
@@ -20,9 +21,11 @@ import SwiftUI
     public init(repository: AI08KnowledgeRepository, audio: (any AI08OfflineAudioPort)? = nil,
                 aiEnabled: Bool = false, canOpen: @escaping (KnowledgeSourceV1) -> Bool = { _ in false },
                 open: @escaping (KnowledgeSourceV1) -> Bool = { _ in false },
-                ask: @escaping (AI08KnowledgeCard) -> Void = { _ in }, onDetailDismiss: @escaping () -> Void = {}) {
+                ask: @escaping (AI08KnowledgeCard) -> Void = { _ in }, onDetailDismiss: @escaping () -> Void = {},
+                resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)? = nil) {
         _repository = ObservedObject(wrappedValue: repository); self.offlineAudio = audio; self.aiEnabled = aiEnabled
         self.canOpen = canOpen; self.open = open; self.ask = ask; self.onDetailDismiss = onDetailDismiss
+        self.resolveCourseSource = resolveCourseSource
     }
     public var body: some View {
         VStack(alignment: .leading) {
@@ -70,7 +73,7 @@ import SwiftUI
         .onChange(of: repository.publicationRevision) { _ in reload() }
         .sheet(item: $selection, onDismiss: { reload(); onDetailDismiss() }) { card in
             AI08KnowledgeDetail(card: card, repository: repository, audio: offlineAudio, aiEnabled: aiEnabled,
-                                canOpen: canOpen, open: open, ask: ask, finished: { selection = nil; reload() })
+                                canOpen: canOpen, open: open, ask: ask, resolveCourseSource: resolveCourseSource, finished: { selection = nil; reload() })
         }
     }
     private func reload() {
@@ -87,6 +90,7 @@ import SwiftUI
     let canOpen: (KnowledgeSourceV1) -> Bool
     let open: (KnowledgeSourceV1) -> Bool
     let ask: (AI08KnowledgeCard) -> Void
+    let resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)?
     let finished: () -> Void
     @State private var editing = false
     @State private var confirmDelete = false
@@ -126,9 +130,12 @@ import SwiftUI
                     Section("来源与操作") {
                         if let source = card.source {
                             Text(verbatim: AI08KnowledgeSceneSelection(source: source).label).font(.footnote)
-                            if canOpen(source) {
+                            if let target = AI08KnowledgeBrowser.courseSource(for: card, resolve: resolveCourseSource), canOpen(target) {
                                 Button("返回课程来源") {
-                                    if open(source) { finished() } else { message = "当前无法打开这个来源，知识卡仍可离线查看。" }
+                                    // The library or catalog can change after the button was rendered.
+                                    if let current = try? repository.cardForPreview(id: card.id, expectedRevision: card.revision),
+                                       let latest = AI08KnowledgeBrowser.courseSource(for: current, resolve: resolveCourseSource),
+                                       target == latest, canOpen(latest), open(latest) { finished() } else { message = "当前无法打开这个来源，知识卡仍可离线查看。" }
                                 }
                             } else { Text("当前无法打开这个来源，知识卡仍可离线查看。") }
                         } else { Text("独立知识卡，无课程来源。") }

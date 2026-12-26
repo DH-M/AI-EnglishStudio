@@ -38,6 +38,13 @@ public enum AI08KnowledgeSceneSelection: Hashable, Sendable {
 }
 
 public enum AI08KnowledgeBrowser {
+    /// Never turn an explicit resolver rejection into a fallback to a stale route.
+    public static func courseSource(for card: AI08KnowledgeCard,
+                                    resolve: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)?) -> KnowledgeSourceV1? {
+        guard card.source != nil else { return nil }
+        if let resolve { return resolve(card) }
+        return card.source
+    }
     /// The same local projection feeds the repository and the SwiftUI list. A filter
     /// only changes what is shown; it does not alter the cards or fetch a course.
     public static func newestFirst(_ cards: [AI08KnowledgeCard], query: String,
@@ -74,9 +81,15 @@ public struct AI08KnowledgeState {
 
 @MainActor public protocol AI08KnowledgeBacking: AnyObject {
     var storageScope: AI08KnowledgeStorageScope { get }
+    /// Cheap current readiness (no probe, read or write). Deferred backing must override.
+    var canPersistExtraction: Bool { get }
     func read() throws -> AI08KnowledgeState
     /// On throw, no part of the mutation or its receipt is persisted.
     func mutate(_ change: (inout AI08KnowledgeState) throws -> Void) throws
+}
+
+public extension AI08KnowledgeBacking {
+    var canPersistExtraction: Bool { storageScope != .unavailable }
 }
 
 /// A storage failure is never turned into a successful in-memory save.
@@ -100,10 +113,12 @@ public struct AI08KnowledgeState {
     }
     private let backing: any AI08KnowledgeBacking
     public var storageScope: AI08KnowledgeStorageScope { backing.storageScope }
+    public var canPersistExtraction: Bool { backing.canPersistExtraction && storageScope != .unavailable }
     public init(backing: any AI08KnowledgeBacking) { self.backing = backing }
 
     public func acceptExtraction(sessionID: UUID, response: Data, context: AI08KnowledgeContext,
                                  createdAt: Date) throws -> AI08SaveOutcome {
+        guard canPersistExtraction else { throw AI08KnowledgeError.unavailable }
         guard createdAt.timeIntervalSince1970.isFinite else { throw AI08KnowledgeError.invalidContent }
         if try backing.read().handled.contains(sessionID) { return .alreadyHandled }
         let candidates = try AI08ExtractionValidator.cards(from: response) // validate all before mutation

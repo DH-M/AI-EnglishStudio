@@ -66,19 +66,38 @@ final class StudioRepositoryTests: XCTestCase {
     }
 
     func testFrozenV1MigrationPreservesOriginal() throws {
-        let url=try file(); try frozenV1(url)
-        XCTAssertThrowsError(try StudioDatabase(readOnlyFileURL:url))
-        do {
-            let s=try StudioDatabase(fileURL:url)
-            XCTAssertEqual(try s.captureRecord(id:"old-note")?.rawText,"Original fixture")
-            try s.insert(CorpusRevision(id:"r",captureID:"old-note",kind:.manual,text:"New",source:"test",ordinal:1,createdAt:4,updatedAt:4))
+        let v5 = ["studio-v1-core", "studio-v2-learning", "studio-v3-offline-courses",
+                  "studio-v4-course-evidence", "studio-v5-room-listening"]
+
+        func verify(_ expected: [String], open: (URL) throws -> StudioDatabase) throws {
+            let url = try file()
+            try frozenV1(url)
+            XCTAssertThrowsError(try StudioDatabase(readOnlyFileURL: url))
+
+            func checkSchema(_ store: StudioDatabase) throws {
+                try store.queue.read { db in
+                    XCTAssertEqual(try Int.fetchOne(db, sql: "PRAGMA user_version"), expected.count)
+                    XCTAssertEqual(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY rowid"), expected)
+                }
+            }
+
+            do {
+                let store = try open(url)
+                try checkSchema(store)
+                XCTAssertEqual(try store.captureRecord(id: "old-note")?.rawText, "Original fixture")
+                try store.insert(CorpusRevision(id: "r", captureID: "old-note", kind: .manual,
+                                                text: "New", source: "test", ordinal: 1, createdAt: 4, updatedAt: 4))
+            }
+            let later = try open(url)
+            try checkSchema(later)
+            XCTAssertEqual(try later.revisions(forCapture: "old-note").map(\.text), ["New"])
+            XCTAssertEqual(try later.captureRecord(id: "old-note")?.rawText, "Original fixture")
         }
-        let later=try StudioDatabase(fileURL:url)
-        XCTAssertEqual(try later.revisions(forCapture:"old-note").map(\.text),["New"])
-        XCTAssertEqual(try later.captureRecord(id:"old-note")?.rawText,"Original fixture")
-        let meta = try later.queue.read { try String.fetchAll($0,sql:"SELECT identifier FROM grdb_migrations ORDER BY rowid") }
-        XCTAssertEqual(meta,["studio-v1-core","studio-v2-learning","studio-v3-offline-courses","studio-v4-course-evidence","studio-v5-room-listening"])
+
+        try verify(v5) { try StudioDatabase(fileURL: $0, courseOnly: true) }
+        try verify(v5 + ["studio-v6-personal-knowledge"]) { try StudioDatabase(fileURL: $0) }
     }
+
     func testMigrationFailureLeavesV1DataAndDDLIntact() throws {
         let url=try file(); try frozenV1(url,conflict:true)
         XCTAssertThrowsError(try StudioDatabase(fileURL:url))
@@ -160,7 +179,7 @@ final class StudioRepositoryTests: XCTestCase {
         for path in ["../private","/absolute","F:/stuff","foo//bar","a/./b","a\\b"] {XCTAssertThrowsError(try assets.insert(resource(path)))}
         let r=resource("Courses/marker.png");try assets.insert(r);XCTAssertEqual(try assets.resourceAsset(id:"r"),r)
         try knowledge.insert(word());try knowledge.insert(KnowledgeItem(id:"phrase",kind:.phrase,content:"a cup",meaning:"sample",difficulty:1,createdAt:1,updatedAt:1))
-        let pron=PronunciationEntry(id:"pron",knowledgeID:"w",ipa:"kʌp",accent:"en-US",syllables:"cup",stress:"1",resourceID:nil,createdAt:1,updatedAt:1)
+        let pron=PronunciationEntry(id:"pron",knowledgeID:"w",ipa:"k蕦p",accent:"en-US",syllables:"cup",stress:"1",resourceID:nil,createdAt:1,updatedAt:1)
         let rel=KnowledgeRelation(id:"rel",sourceID:"w",targetID:"phrase",kind:"component",createdAt:1,updatedAt:1)
         let example=ExampleUsage(id:"ex",knowledgeID:"w",text:"a cup",context:"fixture",source:"synthetic",createdAt:1,updatedAt:1)
         try knowledge.insert(pron);try knowledge.insert(rel);try knowledge.insert(example)
@@ -169,7 +188,7 @@ final class StudioRepositoryTests: XCTestCase {
     }
     func testImmutableCaptureAndTransactionalRemoval() throws {
         let s=try StudioDatabase(fileURL:file());try s.insert(profile())
-        let cap=CaptureRecord(id:"c",profileID:"p",inputMode:.text,rawText:"原文 Test",createdAt:1,updatedAt:1)
+        let cap=CaptureRecord(id:"c",profileID:"p",inputMode:.text,rawText:"鍘熸枃 Test",createdAt:1,updatedAt:1)
         try s.insert(cap)
         try s.insert(CorpusRevision(id:"r2",captureID:"c",kind:.correction,text:"Edited",source:"manual",ordinal:2,createdAt:3,updatedAt:3))
         try s.insert(CorpusRevision(id:"r1",captureID:"c",kind:.transcript,text:"Transcribed",source:"local",ordinal:1,createdAt:2,updatedAt:2))

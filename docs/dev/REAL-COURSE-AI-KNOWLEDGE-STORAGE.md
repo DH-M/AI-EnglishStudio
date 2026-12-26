@@ -27,3 +27,5 @@
 上述不是 Swift、GRDB、原生 App 或真机验证。Swift/Swiftc 不在此 Windows 机的可执行路径中。需在最终组合提交核对并执行 **6 个新增 SwiftPM/GRDB 用例** `PersonalKnowledgeStoreTests`，及 **2 个新增 App hosted 用例** `CourseAIKnowledgeDurabilityTests`。前者验证正式迁移、各句柄、真实错误和新 macOS sqlite3 只读进程；后者通过真正生产桥接和原 AI 提炼/编辑/删除/重放路径（只有模型响应是合成值）。保留既有具名清单及跨进程门禁。旧库文件为独立冻结 v4/v5 夹具，不从本次 v6 迁移生成；“07F”样本仅为不归属本迁移的模拟元数据，非正式 07F 验收。
 
 **待验证：**最终合并 SHA 的原生 Swift/GRDB、数据升级故障隔离，以及 iPhone 原 App 身份覆盖后的真实离线重开和旧学习/录音保留。不得以本分支的 Windows 证明或旧 R3 合成 IPA 代替。界面需要在出现“库不可用”时明确说明原因，不定位为“无卡片”。本轮未读取真实凭据、数据库或录音，未推送、签名、安装、发布或触发构建。
+
+工程复审补充：知识快照用 ARC 弱引用核验原 `StudioDatabase` 实例，而不是记录可能复用的内存地址。持有快照不会延长数据库连接寿命；原句柄释放后，同文件重新打开和不同文件的新句柄即使 owner、generation 和内容相同，也不能使用旧快照写入。新增原生测试 `testReleasedIssuerSnapshotCannotMutateReopenedOrUnrelatedStore` 同时检查拒绝后数据未动，以及当前句柄的正常快照仍能写入；截至本次本地复跑，Windows SQLite/源码专项仍为 8/8，SwiftPM 原生专项清单由 6 增至 7 项，另 2 项 App hosted 不变，均未借此宣称原生通过。

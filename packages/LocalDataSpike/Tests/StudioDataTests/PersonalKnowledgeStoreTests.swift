@@ -77,6 +77,40 @@ final class PersonalKnowledgeStoreTests: XCTestCase {
         XCTAssertTrue(try a.personalKnowledgeSnapshot().cards.isEmpty)
     }
 
+    func testReleasedIssuerSnapshotCannotMutateReopenedOrUnrelatedStore() throws {
+        let original=try file(), other=try file()
+        let old: PersonalKnowledgeSnapshot
+        weak var released: StudioDatabase?
+        do {
+            let issuer=try StudioDatabase(fileURL:original)
+            released=issuer
+            old=try issuer.personalKnowledgeSnapshot()
+        }
+        // Keeping a pending UI operation alive must not retain its original writer.
+        XCTAssertNil(released)
+        let c=card(), r=UUID()
+        for destination in [original,other] {
+            let writer=try StudioDatabase(fileURL:destination)
+            let own=try writer.personalKnowledgeSnapshot()
+            XCTAssertEqual(own.generation,old.generation)
+            XCTAssertEqual(own.cards,old.cards)
+            XCTAssertEqual(own.receipts,old.receipts)
+            // Both match profile, generation and content; only the issuing instance differs.
+            XCTAssertThrowsError(try writer.commitPersonalKnowledge(from:old,cards:[c.id:c],receipts:[r])) {
+                XCTAssertEqual($0 as? StoreError,.invalidInput)
+            }
+            let after=try writer.personalKnowledgeSnapshot()
+            XCTAssertEqual(after.generation,own.generation)
+            XCTAssertEqual(after.cards,own.cards)
+            XCTAssertEqual(after.receipts,own.receipts)
+            // Positive control: same data and mutation, but an authentic local snapshot.
+            try writer.commitPersonalKnowledge(from:own,cards:[c.id:c],receipts:[r])
+            let fresh=try writer.personalKnowledgeSnapshot()
+            XCTAssertEqual(fresh.cards[c.id],c)
+            XCTAssertEqual(fresh.receipts,[r])
+        }
+    }
+
     func testProfileIsolationAndConflictingWriters() throws {
         let url=try file();try seed(url)
         let a=try StudioDatabase(fileURL:url), b=try StudioDatabase(fileURL:url), c=card(), receipt=UUID()

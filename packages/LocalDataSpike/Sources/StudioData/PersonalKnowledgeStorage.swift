@@ -44,7 +44,9 @@ public struct PersonalKnowledgeRecord: Equatable, Sendable {
 }
 
 public struct PersonalKnowledgeSnapshot: Sendable {
-    fileprivate let issuingHandle: ObjectIdentifier
+    // An ARC weak reference is zeroed permanently when the issuer dies. Unlike an address,
+    // it cannot authenticate a later writer (or prolong the old database connection).
+    fileprivate let issuingHandle: @Sendable () -> StudioDatabase?
     fileprivate let owner: String
     public let generation: Int64
     public let cards: [UUID:PersonalKnowledgeRecord]
@@ -91,7 +93,7 @@ extension StudioDatabase {
                 let id = try Self.uuidField(row,"sessionID")
                 guard receipts.insert(id).inserted else { throw StoreError.damaged }
             }
-            return PersonalKnowledgeSnapshot(issuingHandle: ObjectIdentifier(self), owner: owner, generation: gen, cards: cards, receipts: receipts)
+            return PersonalKnowledgeSnapshot(issuingHandle: { [weak self] in self }, owner: owner, generation: gen, cards: cards, receipts: receipts)
         } }
     }
 
@@ -133,7 +135,7 @@ extension StudioDatabase {
 
     internal func commitPersonalKnowledge(owner: String, from before: PersonalKnowledgeSnapshot,
                                          cards: [UUID:PersonalKnowledgeRecord], receipts: Set<UUID>) throws {
-        guard ObjectIdentifier(self) == before.issuingHandle, owner == before.owner, before.receipts.isSubset(of:receipts) else { throw StoreError.invalidInput }
+        guard before.issuingHandle() === self, owner == before.owner, before.receipts.isSubset(of:receipts) else { throw StoreError.invalidInput }
         let addedReceipts = receipts.subtracting(before.receipts)
         let inserted = cards.filter { before.cards[$0.key] == nil }
         let edited = cards.filter { entry in before.cards[entry.key].map { $0 != entry.value } ?? false }

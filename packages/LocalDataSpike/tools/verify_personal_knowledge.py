@@ -130,7 +130,9 @@ print(json.dumps([os.getpid(),c.execute('PRAGMA user_version').fetchone(),list(c
         self.assertIn('storageScope = AI08KnowledgeStorageScope.personalDatabase',bridge)
         self.assertIn('personalKnowledgeSnapshot(owner: "local-owner")',STORAGE)
         self.assertIn('commitPersonalKnowledge(owner: "local-owner"',STORAGE)
-        self.assertIn('guard ObjectIdentifier(self) == before.issuingHandle, owner == before.owner',STORAGE)
+        self.assertIn('issuingHandle: { [weak self] in self }',STORAGE)
+        self.assertIn('guard before.issuingHandle() === self, owner == before.owner',STORAGE)
+        self.assertNotIn('ObjectIdentifier(self)',STORAGE)
         self.assertIn('UPDATE personalAIHeads SET revision=revision+1 WHERE profileID=? AND revision=?',STORAGE)
     def test_invalid_source_fk_or_future_version_not_writable_by_migration(self):
         c=self.c;c.execute('PRAGMA user_version=7')

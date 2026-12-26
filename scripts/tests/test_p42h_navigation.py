@@ -43,6 +43,31 @@ class NativeNavigationContract(unittest.TestCase):
                            "p41.explore.free", "route.learning", "route.speechCapture"):
             self.assertIn('"' + identifier + '"', today)
 
+    def test_unified_landing_gestures_and_hidden_toolbar_fallback(self):
+        today = contents(ROOT / "Features/Today/TodayFeature.swift")
+        self.assertIn(".toolbar(.hidden, for: .navigationBar)", today)
+        self.assertIn("StudioRoute.listeningLab", today)
+        self.assertIn("StudioRoute.roomGuided", today)
+        nav = contents(ROOT / "App/StudioNavigation.swift")
+        self.assertIn("inlineAssistant: true", nav)
+        surface = contents(ROOT / "AI/StudioAssistantSurface.swift")
+        self.assertIn("enabled:canOpen && !inlineAssistant", surface)
+        self.assertIn("!recordingBusy && !host.awaitingUser && sheet == nil && !pending", surface)
+        inline = surface.split("else if eligible && inlineAssistant {", 1)[1].split("} else if eligible", 1)[0]
+        for token in ("open(.toolbar,nil,center)", ".disabled(!canOpen)", 'accessibilityIdentifier("courseAI.open")'):
+            self.assertIn(token, inline)
+        for source, entry, destination in (
+            ("P41RoomUITests.swift", "p41.today.guided", "p41.room.step"),
+            ("P42PrototypeUITests.swift", "p42.entry", "p42.lesson"),
+        ):
+            test = contents(ROOT.parent / "ShellUITests" / source)
+            self.assertIn(f'id == "{entry}"', test)
+            self.assertIn("app.scrollViews.containing(.button, identifier: id)", test)
+            self.assertEqual(test.count("surface.coordinate(withNormalizedOffset:"), 2)
+            self.assertIn("start.press(forDuration: 0.1, thenDragTo: end)", test)
+            self.assertIn("assistant.isHittable", test)
+            self.assertIn(f'"{destination}"', test.split(f'tap(app, "{entry}")', 1)[1])
+
     def test_mode_summary_and_list_probes_are_not_writes(self):
         home = contents(ROOM / "P42ModeHub.swift")
         assert_read_only(self, home.split("@MainActor struct P42ModeHub", 1)[1].split("enum P42RoomRead", 1)[0])

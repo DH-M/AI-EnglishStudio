@@ -9,13 +9,13 @@ extension EnvironmentValues {
     }
 }
 @MainActor extension View {
-    func courseAssistantLanding(_ title:String) -> some View {
-        courseAssistantSurface(point:{ StudioCoursePoint(scene:"my-room", mode:.exploration,phase:.exploration,title:title) })
+    func courseAssistantLanding(_ title:String, inlineAssistant:Bool = false) -> some View {
+        courseAssistantSurface(point:{ StudioCoursePoint(scene:"my-room", mode:.exploration,phase:.exploration,title:title) }, inlineAssistant:inlineAssistant)
     }
     func courseAssistantSurface(point:@escaping ()->StudioCoursePoint?, admit:@escaping ()->Bool = {true},
         requiresResume:Bool = false, pause:@escaping ()->Void = {}, hint:(()->String?)? = nil,
-        shownHint:(()->Bool)? = nil) -> some View {
-        modifier(StudioAssistantSurface(point:point,admit:admit,requiresResume:requiresResume,pause:pause,hint:hint,shownHint:shownHint))
+        shownHint:(()->Bool)? = nil, inlineAssistant:Bool = false) -> some View {
+        modifier(StudioAssistantSurface(point:point,admit:admit,requiresResume:requiresResume,pause:pause,hint:hint,shownHint:shownHint,inlineAssistant:inlineAssistant))
     }
 }
 
@@ -32,12 +32,14 @@ extension EnvironmentValues {
     let point:()->StudioCoursePoint?, admit:()->Bool
     let requiresResume:Bool, pause:()->Void
     var hint:(()->String?)?, shownHint:(()->Bool)?
+    let inlineAssistant: Bool
     private enum Sheet: Int, Identifiable { case chat, guidance; var id:Self { self } }
 
     @ViewBuilder func body(content:Content) -> some View {
         if let center {
             let eligible = point() != nil
-            AI08FloatingPortal(enabled:eligible && !recordingBusy && !host.awaitingUser && sheet == nil && !pending,onOpen:{ open($0,nil,center) }) {
+            let canOpen = eligible && !recordingBusy && !host.awaitingUser && sheet == nil && !pending
+            AI08FloatingPortal(enabled:canOpen && !inlineAssistant,onOpen:{ open($0,nil,center) }) {
                 VStack(spacing:0) {
                     content.environment(\.studioAskVisible, point()?.mayReference == true && !recordingBusy ? { open(.selection,$0,center) } : nil)
                         .disabled(host.awaitingUser || pending)
@@ -51,6 +53,17 @@ extension EnvironmentValues {
                             .ai08ProtectFromFloatingButton()
                     } else if eligible && recordingBusy {
                         Text("录音正在进行或保存；完成后再问 AI。").font(.footnote).accessibilityIdentifier("courseAI.recordingBusy")
+                    } else if eligible && inlineAssistant {
+                        // Today and Explore hide the navigation bar, so a toolbar fallback
+                        // would disappear. Use the existing reserved space outside the scroll.
+                        Button { open(.toolbar,nil,center) } label: {
+                            Label("向 AI 助手提问", systemImage:"text.bubble")
+                                .labelStyle(.iconOnly).font(.title2)
+                                .frame(width:52,height:52).background(.green,in:Circle()).foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain).disabled(!canOpen)
+                        .accessibilityIdentifier("courseAI.open")
+                        .frame(height:72).frame(maxWidth:.infinity, alignment:.trailing).padding(.horizontal,16)
                     } else if eligible { Color.clear.frame(height:72).accessibilityHidden(true) }
                 }
             }

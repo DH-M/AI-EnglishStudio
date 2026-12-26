@@ -24,8 +24,15 @@ final class P42PrototypeUITests: XCTestCase {
         if !onScreen {
             // A ScrollView may keep an offscreen accessibility item alive.
             // Swipe away from the illustrated room so a scroll cannot become a book drag.
-            let high = app.coordinate(withNormalizedOffset: .init(dx: 0.06, dy: 0.42))
-            let low = app.coordinate(withNormalizedOffset: .init(dx: 0.06, dy: 0.82))
+            // The tab's assistant strip and tab bar are outside the landing ScrollView.
+            // Keep room gestures unchanged, especially the margin used to avoid a book drag.
+            let landing = id == "p42.entry" || id == "p41.today.guided"
+            let surface: XCUIElement = landing ? app.scrollViews.containing(.button, identifier: id).firstMatch : app
+            if landing {
+                XCTAssertTrue(surface.exists, "Missing landing scroll for " + id, file: file, line: line)
+            }
+            let high = surface.coordinate(withNormalizedOffset: .init(dx: 0.06, dy: landing ? 0.32 : 0.42))
+            let low = surface.coordinate(withNormalizedOffset: .init(dx: 0.06, dy: landing ? 0.74 : 0.82))
             let above = e.exists && e.frame.midY < app.frame.midY
             search: for towardTop in [above, !above] {
                 for _ in 0..<4 {
@@ -97,7 +104,11 @@ final class P42PrototypeUITests: XCTestCase {
         let explore = app.tabBars.buttons["探索"]
         XCTAssertTrue(explore.waitForExistence(timeout: 15))
         explore.tap()
+        XCTAssertTrue(element(app, "p41.explore.title").waitForExistence(timeout: 5))
+        let assistant = element(app, "courseAI.open")
+        XCTAssertTrue(assistant.waitForExistence(timeout: 5) && assistant.isHittable)
         tap(app, "p42.entry")
+        XCTAssertTrue(element(app, "p42.lesson").waitForExistence(timeout: 8))
     }
 
     @MainActor private func playAndFinish(_ app: XCUIApplication, _ id: String = "p42.listen") {

@@ -22,8 +22,15 @@ final class P41RoomUITests: XCTestCase {
             // At accessibility sizes both the scene and its controls scroll. After an
             // S01 button low in the tray, the S03 book may be ABOVE it. A learner may
             // scroll in either direction; leave the actual hit and state assertions intact.
-            let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.48))
-            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.84))
+            // The tab's assistant strip and tab bar are outside the landing ScrollView.
+            // Keep room gestures unchanged, especially the margin used to avoid a book drag.
+            let landing = id == "p41.today.guided" || id == "p41.explore.free"
+            let surface: XCUIElement = landing ? app.scrollViews.containing(.button, identifier: id).firstMatch : app
+            if landing {
+                XCTAssertTrue(surface.exists, "Missing landing scroll for " + id, file: file, line: line)
+            }
+            let high = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: landing ? 0.32 : 0.48))
+            let low = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: landing ? 0.74 : 0.84))
             let frame = view.exists ? view.frame : .null
             let above = !frame.isNull && frame.midY < app.frame.midY
             search: for towardTop in [above, !above] {
@@ -164,6 +171,8 @@ final class P41RoomUITests: XCTestCase {
         let enlarged = element(app, "p41.today.title")
         XCTAssertTrue(enlarged.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(enlarged.frame.height, regularHeight * 1.1, "Prove the larger category was actually applied.")
+        let assistant = element(app, "courseAI.open")
+        XCTAssertTrue(assistant.waitForExistence(timeout: 5) && assistant.isHittable)
         tap(app, "p41.today.guided")
         waitValue(app, "p41.room.step", "welcome")
         capture(app, "P41-Large")

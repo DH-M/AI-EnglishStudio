@@ -80,7 +80,7 @@ extension StudioRoute {
     var body:some View {
         NavigationStack(path:$path) {
             TodayFeature(page:page)
-                .courseAssistantLanding(page == .today ? "今天" : "探索")
+                .courseAssistantLanding(page == .today ? "今天" : "探索", inlineAssistant: true)
                 .navigationDestination(for:StudioRoute.self){StudioShell(container:container).destination($0)}
         }
         .environment(\.p42GoHome,{path=StudioRoute.pathToRoomHome(path)})

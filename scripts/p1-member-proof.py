@@ -13,7 +13,30 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_SOURCE = Path("ios/ResourcesSupport/BundledFixtureProbe.swift")
 TEST_SOURCE = Path("ios/ResourceTests/CourseFixtureTests.swift")
 
+def canonical_file(root, relative):
+    """Resolve only within the canonical root; never traverse a source link."""
+    if relative.anchor:
+        raise RuntimeError("absolute source")
+    cursor = root
+    for part in relative.parts:
+        if part == "..":
+            if cursor == root:
+                raise RuntimeError("source escapes root")
+            cursor = cursor.parent
+        else:
+            cursor = cursor / part
+            if cursor.is_symlink() or getattr(cursor, "is_junction", lambda: False)():
+                raise RuntimeError("unexpected source link")
+    canon = (root / relative).resolve(strict=True)
+    if not canon.is_relative_to(root) or not canon.is_file():
+        raise RuntimeError("unexpected source input")
+    return canon
+
+
 def memberships(gen, folder):
+    # macOS can spell the temporary root /var/... or /private/var/....
+    # Compare canonical paths, not mixed lexical/canonical representations.
+    folder = folder.resolve(strict=True)
     subprocess.run([gen,"generate","--spec","ios/project.yml"],cwd=folder,check=True,
                    stdout=subprocess.DEVNULL)
     files = list((folder/"ios").glob("*.xcodeproj/project.pbxproj"))
@@ -45,10 +68,8 @@ def memberships(gen, folder):
                 raise RuntimeError("unexpected PBX source tree")
             ref_id = parent.get(ref_id)
         path = Path("ios").joinpath(*pieces)
-        if path.is_absolute():
-            raise RuntimeError("absolute source")
-        canon=(folder/path).resolve(strict=True)
-        allowed=(folder/("packages/CourseAssistantKit/Tests/CourseAssistantKitTests" if kind=="assistantTests" else "ios")).resolve(strict=True)
+        canon = canonical_file(folder, path)
+        allowed = folder / ("packages/CourseAssistantKit/Tests/CourseAssistantKitTests" if kind == "assistantTests" else "ios")
         if not canon.is_relative_to(allowed):
             raise RuntimeError("unexpected target source scope")
         return canon.relative_to(folder).as_posix()
@@ -83,16 +104,14 @@ def main():
         sys.exit("usage: p1-member-proof.py <pinned XcodeGen binary>")
     gen = str(Path(sys.argv[1]).resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix="p1-generated-members-") as scratch:
-        repo = Path(scratch)
+        repo = Path(scratch).resolve(strict=True)
         # Copy tracked inputs only: no private recordings, project cache or simulator data.
         raw = subprocess.check_output(["git","ls-files","-z","--","ios/","packages/","config/"],cwd=ROOT)
         for record in raw.split(b"\0"):
             if not record:
                 continue
             rel = Path(record.decode("utf-8"))
-            src = ROOT/rel
-            if src.is_symlink() or not src.is_file() or not src.resolve().is_relative_to(ROOT):
-                raise RuntimeError("unexpected source input")
+            src = canonical_file(ROOT, rel)
             dst = repo/rel
             dst.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(src,dst)

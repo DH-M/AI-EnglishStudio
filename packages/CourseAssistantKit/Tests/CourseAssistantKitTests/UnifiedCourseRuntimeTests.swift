@@ -1,0 +1,178 @@
+import Foundation
+import XCTest
+@testable import CourseAssistantKit
+
+// Only this test target has a synthetic store, vault and HTTP transport. The device
+// initializer has no mock provider, memory fallback, or fixture course selection.
+@MainActor private final class CourseBackingFixture: AI08KnowledgeBacking {
+    let storageScope = AI08KnowledgeStorageScope.personalDatabase
+    var state = AI08KnowledgeState()
+    var failWrite = false
+    var conflictingSession: UUID?
+    func read() throws -> AI08KnowledgeState { state }
+    func mutate(_ change: (inout AI08KnowledgeState) throws -> Void) throws {
+        if let conflictingSession { state.handled.insert(conflictingSession); throw AI08KnowledgeError.staleEdit }
+        var copy = state; try change(&copy)
+        if failWrite { throw AI08KnowledgeError.unavailable }
+        state = copy
+    }
+}
+@MainActor private final class CourseRuntimeFixture {
+    let vault = AI11VaultFixture(), disk = AI11DiskFixture(), wire = AI11WireFixture()
+    let store: AI08ConfigStore, provider: AI08DeepSeekProvider, runtime: AI08CourseRuntime
+    let backend = CourseBackingFixture()
+    final class Capture { var busy = false }; let capture = Capture()
+    init(unavailable: Bool = false) throws {
+        let config = try AI08ConfigStore(persistence:disk, vault:vault)
+        let adapter = AI08DeepSeekProvider(store:config, transport:wire)
+        let repo = unavailable ? AI08KnowledgeRepository(backing:AI08UnavailableKnowledgeBacking()) : AI08KnowledgeRepository(backing:backend)
+        store = config; provider = adapter
+        runtime = AI08CourseRuntime(store:config,provider:adapter,repository:repo,captureBusy:{ [capture] in capture.busy })
+    }
+    func verified() async throws -> AI08ProviderBinding {
+        try store.setEnabled(true)
+        let id = try store.save(alias:"fixture",modelID:"test-model",newKey:"test-credential-unusable")
+        let binding = try XCTUnwrap(store.configs.first).binding
+        try await provider.testMinimalQuestion(binding:binding) { _ in }; try store.setDefault(id)
+        wire.sent.removeAll(); return binding
+    }
+    func settle() async {
+        for _ in 0..<2000 where runtime.engine.isEnding || runtime.engine.isReceiving { await Task.yield() }
+        XCTAssertFalse(runtime.engine.isEnding); XCTAssertFalse(runtime.engine.isReceiving)
+    }
+}
+
+@MainActor final class UnifiedCourseRuntimeTests: XCTestCase {
+    private func reference(_ h: AI08HostFixture, _ card: AI08KnowledgeCard) -> CourseReferenceV1 {
+        .init(token:h.token,courseID:"fixture-personal",courseVersion:"1",sceneID:"one",mode:.knowledge,
+              phase:.knowledgeCard,knowledgeID:card.id.uuidString,displayTitle:card.content.title,
+              visibleText:card.content.explanation,helpPolicy:.visibleOnly)
+    }
+    func testColdLaunchDisabledOrOfflineDoesNotReadKeyOpenHostOrSend() throws {
+        let f = try CourseRuntimeFixture(), r = f.runtime
+        XCTAssertFalse(r.openStandalone()); XCTAssertEqual(r.availability,.disabled)
+        XCTAssertEqual(f.vault.reads,0); XCTAssertFalse(r.store.cleanupPending)
+        try r.store.setEnabled(true); XCTAssertEqual(r.availability,.unconfigured)
+        let host = AI08HostFixture(.explore)
+        r.updateReachability(false)
+        XCTAssertFalse(r.openCourse(host:host,entry:.floating,token:host.token,reference:host.reference,currentToken:{host.token}))
+        XCTAssertNil(host.receipt); XCTAssertTrue(f.wire.sent.isEmpty); XCTAssertEqual(f.vault.reads,0)
+    }
+    func testCommittedCardsRemainAvailableWithAIRepeatedlyDisabledOrOffline() async throws {
+        let f = try CourseRuntimeFixture(), r = f.runtime, e = r.engine
+        let b = try await f.verified(); let baseline = f.vault.reads
+        XCTAssertTrue(r.openStandalone()); XCTAssertEqual(r.panelBinding,b)
+        XCTAssertTrue(f.wire.sent.isEmpty); XCTAssertEqual(f.vault.reads,baseline)
+        e.send(.freeText("test"),using:b); XCTAssertEqual(e.notice,.confirmConsent); XCTAssertTrue(f.wire.sent.isEmpty)
+        e.setSendingConsent(true); e.setExtractionConsent(true); e.send(.freeText("test"),using:b); await f.settle()
+        e.end(); e.end(); await f.settle()
+        XCTAssertEqual(e.notice,.saved(1)); XCTAssertEqual(f.wire.sent.map(\.model),[b.modelID,b.modelID])
+        try r.store.setEnabled(false); r.updateReachability(false); r.background(); r.foreground()
+        let old = try XCTUnwrap(r.repository.list().first)
+        let edited = try AI08CardContent(title:"edited",explanation:"offline")
+        try r.repository.edit(id:old.id,expectedRevision:old.revision,content:edited,date:Date())
+        XCTAssertEqual(try r.repository.list().first?.content,edited)
+        XCTAssertFalse(r.openStandalone()); XCTAssertEqual(f.wire.sent.count,2)
+    }
+    func testCourseBridgeHonorsCurrentTokenRecordingAndRevocationWithoutAutoRequests() async throws {
+        let f = try CourseRuntimeFixture(), r = f.runtime, h = AI08HostFixture(.s08)
+        let b = try await f.verified(); h.hasConfiguration=true; h.enabled=true
+        f.capture.busy=true; XCTAssertEqual(r.availability,.recordingBusy)
+        XCTAssertFalse(r.openCourse(host:h,entry:.toolbar,token:h.token,reference:h.reference,currentToken:{h.token})); XCTAssertNil(h.receipt)
+        f.capture.busy=false
+        XCTAssertTrue(r.openCourse(host:h,entry:.toolbar,token:h.token,reference:h.reference,currentToken:{h.token}))
+        XCTAssertFalse(r.openStandalone()); XCTAssertNil(r.engine.previewReference)
+        r.engine.setSendingConsent(true); r.engine.send(.freeText("What is the answer?"),using:b)
+        XCTAssertEqual(r.engine.notice,.needsHostHelp); XCTAssertTrue(f.wire.sent.isEmpty)
+        r.pageChanged(); XCTAssertTrue(h.awaitingUser); XCTAssertTrue(h.helpEvents.isEmpty); XCTAssertFalse(h.playing)
+        XCTAssertTrue(r.openStandalone()); r.engine.setSendingConsent(true); f.wire.pauseNext=true
+        r.engine.send(.freeText("sample"),using:b)
+        for _ in 0..<2000 where f.wire.resume == nil { await Task.yield() }
+        let finish=try XCTUnwrap(f.wire.resume); try r.store.setEnabled(false); finish(); await f.settle()
+        XCTAssertNil(r.engine.sessionID); XCTAssertNil(r.panelBinding); XCTAssertFalse(r.engine.isPresented)
+        XCTAssertTrue(r.engine.visibleExchanges.isEmpty); XCTAssertEqual(f.wire.sent.count,1)
+    }
+    func testLibraryWarningNeverFallsBackToEphemeralSuccess() async throws {
+        let f=try CourseRuntimeFixture(unavailable:true), b=try await f.verified(), r=f.runtime
+        XCTAssertThrowsError(try r.repository.list()); XCTAssertTrue(r.openStandalone())
+        let e=r.engine; e.setSendingConsent(true); e.setExtractionConsent(true)
+        XCTAssertFalse(e.canRequestExtraction); XCTAssertFalse(e.extractionConsent)
+        e.send(.freeText("study"),using:b); await f.settle(); e.end(); await f.settle()
+        XCTAssertEqual(f.wire.sent.count,1); XCTAssertEqual(e.notice,.notSaved); XCTAssertThrowsError(try r.repository.list())
+    }
+    func testKnowledgeCardRemovedDuringExtractionCannotBeResavedByLateReply() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine
+        let response=Data(#"{"cards":[{"title":"one","explanation":"a local note"}]}"#.utf8)
+        _ = try r.repository.acceptExtraction(sessionID:UUID(),response:response,context:.none,createdAt:Date())
+        let card=try XCTUnwrap(r.repository.list().first); let host=AI08HostFixture(.knowledge)
+        host.enabled=true;host.hasConfiguration=true
+        XCTAssertTrue(r.openCard(card,host:host,token:host.token,displayedReference:reference(host,card),currentToken:{host.token}))
+        XCTAssertEqual(e.previewReference,card.content.explanation)
+        e.setSendingConsent(true);e.setExtractionConsent(true);e.send(.freeText("example?"),using:b);await f.settle()
+        f.wire.pauseNext=true; e.end()
+        for _ in 0..<2000 where f.wire.resume == nil { await Task.yield() }
+        let release=try XCTUnwrap(f.wire.resume)
+        try r.repository.delete(id:card.id,expectedRevision:card.revision)
+        release(); await f.settle(); XCTAssertEqual(e.notice,.notSaved); XCTAssertTrue(try r.repository.list().isEmpty)
+        XCTAssertFalse(r.openCard(card,host:host,token:host.token,displayedReference:reference(host,card),currentToken:{host.token})); XCTAssertEqual(f.wire.sent.count,2)
+    }
+    func testSeparateWriterRevokesCardDuringStreamWithoutReplayingOrKeepingReply() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine
+        let data=Data(#"{"cards":[{"title":"one","explanation":"a local note"}]}"#.utf8)
+        _ = try r.repository.acceptExtraction(sessionID:UUID(),response:data,context:.none,createdAt:Date())
+        let card=try XCTUnwrap(r.repository.list().first); let h=AI08HostFixture(.knowledge)
+        h.enabled=true;h.hasConfiguration=true
+        XCTAssertTrue(r.openCard(card,host:h,token:h.token,displayedReference:reference(h,card),currentToken:{h.token}))
+        f.wire.pauseNext=true;e.setSendingConsent(true);e.send(.freeText("example?"),using:b)
+        for _ in 0..<2000 where f.wire.resume == nil { await Task.yield() }
+        let release=try XCTUnwrap(f.wire.resume); let publication=r.repository.publicationRevision
+        f.backend.state.cards.removeValue(forKey:card.id);release();await f.settle()
+        XCTAssertEqual(r.repository.publicationRevision,publication);XCTAssertEqual(e.notice,.stalePage)
+        XCTAssertTrue(e.visibleExchanges.isEmpty);XCTAssertFalse(e.offersRetry(for:b));e.retryLast(using:b)
+        XCTAssertEqual(f.wire.sent.count,1);XCTAssertTrue(try r.repository.list().isEmpty)
+    }
+    func testEditedCardStaysEditedAndNoOutboundRequestAcceptsStalePreview() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine
+        let response=Data(#"{"cards":[{"title":"one","explanation":"a local note"}]}"#.utf8)
+        _ = try r.repository.acceptExtraction(sessionID:UUID(),response:response,context:.none,createdAt:Date())
+        let card=try XCTUnwrap(r.repository.list().first); let h=AI08HostFixture(.knowledge)
+        h.enabled=true;h.hasConfiguration=true
+        let protectedHost = AI08HostFixture(.listen); protectedHost.enabled=true; protectedHost.hasConfiguration=true
+        XCTAssertFalse(r.openCard(card,host:protectedHost,token:protectedHost.token,displayedReference:protectedHost.reference,currentToken:{protectedHost.token}))
+        XCTAssertNil(protectedHost.receipt)
+        XCTAssertTrue(r.openCard(card,host:h,token:h.token,displayedReference:reference(h,card),currentToken:{h.token}));e.setSendingConsent(true)
+        try r.repository.edit(id:card.id,expectedRevision:card.revision,content:AI08CardContent(title:"mine",explanation:"new note"),date:Date())
+        e.send(.freeText("example?"),using:b);XCTAssertTrue(f.wire.sent.isEmpty);XCTAssertNil(e.previewReference)
+        XCTAssertEqual(try r.repository.list().first?.content.title,"mine")
+    }
+    func testFailedStoreCommitDoesNotPublishOrClaimSaved() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified(), r=f.runtime, e=r.engine
+        let revision=r.repository.publicationRevision
+        XCTAssertTrue(r.openStandalone());e.setSendingConsent(true);e.setExtractionConsent(true)
+        e.send(.freeText("one"),using:b);await f.settle();f.backend.failWrite=true;e.end();await f.settle()
+        XCTAssertEqual(e.notice,.notSaved);XCTAssertEqual(r.repository.publicationRevision,revision)
+        XCTAssertTrue(try r.repository.list().isEmpty);XCTAssertTrue(f.backend.state.handled.isEmpty);XCTAssertEqual(f.wire.sent.count,2)
+    }
+    func testConcurrentCommitIsHandledOnlyByTheMatchingPersistentReceipt() throws {
+        let f = try CourseRuntimeFixture(), id = UUID(), response = Data(#"{"cards":[]}"#.utf8)
+        f.backend.conflictingSession = id
+        XCTAssertEqual(try f.runtime.repository.acceptExtraction(sessionID:id,response:response,context:.none,createdAt:Date()),.alreadyHandled)
+        XCTAssertThrowsError(try f.runtime.repository.acceptExtraction(sessionID:UUID(),response:response,context:.none,createdAt:Date())) {
+            XCTAssertEqual($0 as? AI08KnowledgeError,.staleEdit)
+        }
+        XCTAssertEqual(f.backend.state.handled,Set([id]));XCTAssertTrue(f.wire.sent.isEmpty)
+    }
+    func testExhaustedCredentialRevisionReturnsErrorBeforeStorageOrVaultMutation() async throws {
+        let f=try CourseRuntimeFixture(), b=try await f.verified()
+        let bytes=try XCTUnwrap(f.disk.bytes)
+        var obj=try XCTUnwrap(try JSONSerialization.jsonObject(with:bytes) as? [String:Any])
+        var items=try XCTUnwrap(obj["configs"] as? [[String:Any]])
+        items[0]["revision"]=NSNumber(value:Int.max);obj["configs"]=items
+        f.disk.bytes=try JSONSerialization.data(withJSONObject:obj)
+        let old=f.disk.bytes, slots=f.vault.data.count
+        let reopened=try AI08ConfigStore(persistence:f.disk,vault:f.vault)
+        XCTAssertThrowsError(try reopened.save(id:b.configID,alias:"fixture",modelID:"different",newKey:"synthetic-other"))
+        XCTAssertThrowsError(try reopened.setActive(b.configID,false));XCTAssertEqual(f.disk.bytes,old)
+        XCTAssertEqual(f.vault.data.count,slots)
+    }
+}

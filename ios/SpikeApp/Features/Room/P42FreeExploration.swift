@@ -42,7 +42,11 @@ import AVFoundation
                     Button("不保存这次，继续探索"){self.pending=nil;message=nil}.disabled(saving)
                 }
             }.padding()
-        }.navigationTitle("自由探索 · 六个物品")
+        }.courseAssistantSurface(point:{
+            guard mounted,phase == .active,opened == nil,let c=course else{return nil}
+            return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,presentation:presentation)
+        },admit:{!saving && !launching && !wantsHome},pause:{voice.stop()})
+        .navigationTitle("自由探索 · 六个物品")
             .toolbar { ToolbarItem(placement:.topBarTrailing) { home } }
             .task {
                 do {
@@ -99,6 +103,11 @@ import AVFoundation
                             if let message {Text(message).font(.footnote)}
                             }.padding()
                         }.background(P41Ink.paper).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
+                            .courseAssistantSurface(point:{
+                                guard mounted,phase == .active,opened?.id==card.id else{return nil}
+                                return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,
+                                    presentation:presentation,title:card.word,knowledgeID:card.knowledgeID)
+                            },admit:{!saving && !launching && !wantsHome},pause:{voice.stop()})
                             .navigationTitle(card.word).toolbar {
                             ToolbarItem(placement:.cancellationAction){home}
                             ToolbarItem(placement:.confirmationAction){Button("关闭"){invalidate();opened=nil}}

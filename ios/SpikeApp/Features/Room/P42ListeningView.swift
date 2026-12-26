@@ -69,6 +69,8 @@ struct P42ListeningView: View {
                 if prior != nil && now == nil { panel = nil; scroll.scrollTo("top",anchor:.top) }
             }
         }.background(P41Ink.paper.ignoresSafeArea()).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
+            .courseAssistantSurface(point:{panel == nil ? assistantPoint:nil},admit:{model.ready},requiresResume:true,
+                pause:{model.stop("assistant")},hint:{assistantPoint?.phase == .unanswered ? model.node?.rangeHelp:nil},shownHint:hintShown)
             .navigationTitle("听力互动").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.topBarTrailing) { homeButton } }
             .task { if model.state == nil && !model.loading && model.failure == nil && model.landingEntry == .waiting { model.load() } }
@@ -102,7 +104,9 @@ struct P42ListeningView: View {
                                 if p == .cards { P42FormalCards(course:c,model:model) }
                                 if p == .listen,let t = model.node { P42FormalListeningPanel(course:c,node:t,model:model).onAppear { model.reportPresented("chunk",applies:true) } }
                             }.padding().studioControlWriteGate(busy: model.busy, locked: { model.busy })
-                        }.accessibilityIdentifier(p == .cards ? "p42f.cards.scroll" : "p42f.reference.scroll")
+                        }.courseAssistantSurface(point:{panel == p && p != .help ? assistantPoint:nil},admit:{model.ready},requiresResume:true,
+                            pause:{model.stop("assistant")},hint:{assistantPoint?.phase == .unanswered ? model.node?.rangeHelp:nil},shownHint:hintShown)
+                        .accessibilityIdentifier(p == .cards ? "p42f.cards.scroll" : "p42f.reference.scroll")
                             .background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar { ToolbarItem(placement:.cancellationAction) { homeButton }; ToolbarItem(placement:.confirmationAction) {
@@ -120,6 +124,17 @@ struct P42ListeningView: View {
                 Button("留在这里",role:.cancel) {}
             } message:{ Text("保留已做的事情，不计作完成，也不移动物品。") }
             .environment(\.p42RequestPracticeHome,requestHome)
+    }
+    private var assistantPoint:StudioCoursePoint? {
+        guard model.mounted,model.visible,model.practiceContentAvailable,model.landingEntry == .result(.ready),
+              let c=model.course,let s=model.state,!leaving,!abandon,!skipConfirm else {return nil}
+        return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.listening,
+            phase:(s.feedback != nil || model.node == nil) ? .answerShown:.unanswered,
+            session:s.session,attempt:s.feedback?.completedAttempt ?? s.attempt.id,presentation:model.presentation)
+    }
+    private var hintShown:(()->Bool)? {
+        guard let p=assistantPoint,p.phase == .unanswered,let session=p.session,let attempt=p.attempt else {return nil}
+        return { model.assistantRangeWasShown(session:session,attempt:attempt) }
     }
     @ViewBuilder private var entryStatus:some View {
         switch model.landingEntry {
@@ -270,6 +285,7 @@ struct P42ListeningView: View {
             } else {
                 if let line = c.clip(t.correctFeedbackAudioID) {
                     Text(line.text).font(.system(.headline,design:.serif))
+                    StudioAskLine(visibleText:line.text,identifier:"p42f.feedback")
                     if let zh = c.translations[line.id] {
                         P42FeedbackLineTranslation(chinese:zh,onReveal:{model.stop("feedbackTranslation")},onShown:{model.recordResultTranslation(task:t.id,attempt:gate.completedAttempt,clip:line.id)})
                     }

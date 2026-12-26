@@ -2,6 +2,19 @@ import Foundation
 
 @MainActor
 extension P42ListeningModel {
+    /// Called only after the native assistant panel actually rendered the original
+    /// local range hint. Merely opening/chatting/asking permission earns no facts.
+    func assistantRangeWasShown(session:UUID,attempt:UUID) -> Bool {
+        guard mounted,visible,practiceContentAvailable,state?.session==session,state?.attempt.id==attempt,
+              state?.feedback==nil, let task=node?.id else { return false }
+        submit { s,f in
+            guard s.session==session,s.attempt.id==attempt,s.feedback==nil else {return}
+            s.attempt.permits.insert("range"); s.attempt.help.insert("range")
+            f.append(.init(attemptID:attempt,taskID:task,kind:"helpRequested",detail:"range"))
+            f.append(.init(attemptID:attempt,taskID:task,kind:"helpPresented",detail:"range"))
+        }
+        return true
+    }
     func requestHelp(_ kind:String) {
         guard ready, state?.feedback == nil, let t = node, let aid = state?.attempt.id else { return }
         stop("helpOpened"); beginActivePractice()

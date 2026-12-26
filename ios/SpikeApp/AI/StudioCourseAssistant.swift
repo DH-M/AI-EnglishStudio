@@ -1,0 +1,200 @@
+import Combine
+import SwiftUI
+import CourseAssistantKit
+
+/// A capability, not a microphone controller. Owners publish prior to awaiting
+/// permission, through recorder preparation, and until the final file is settled.
+@MainActor final class StudioCaptureUse {
+    private var owners = Set<UUID>()
+    var isBusy: Bool { !owners.isEmpty }
+    private var busyObservers:[UUID:()->Void] = [:]
+    var becameBusy: (() -> Void)?
+    func onBusy(_ id:UUID,_ stop:@escaping ()->Void){busyObservers[id]=stop}
+    func forget(_ id:UUID){busyObservers[id]=nil}
+    func set(_ owner: UUID, _ busy: Bool) {
+        let old = isBusy
+        if busy { owners.insert(owner) } else { owners.remove(owner) }
+        if !old && isBusy { becameBusy?(); for stop in Array(busyObservers.values) {stop()} }
+    }
+}
+
+@MainActor private final class StudioKnowledgeSlot: AI08KnowledgeBacking {
+    var storageScope: AI08KnowledgeStorageScope { .personalDatabase }
+    var database: CourseAIKnowledgeBacking?
+    func read() throws -> AI08KnowledgeState {
+        guard let database else { throw StudioWorkspace.Issue.missing }
+        return try database.read()
+    }
+    func mutate(_ change: (inout AI08KnowledgeState) throws -> Void) throws {
+        guard let database else { throw StudioWorkspace.Issue.missing }
+        try database.mutate(change)
+    }
+}
+
+/// One instance per real app container. Cold launch constructs no database, vault
+/// read, provider request, reachability observer or synthetic learning state.
+@MainActor final class StudioCourseAssistant: ObservableObject {
+    private let workspace: StudioWorkspace
+    let capture = StudioCaptureUse()
+    private let slot = StudioKnowledgeSlot()
+    lazy var library = AI08KnowledgeRepository(backing:slot)
+    @Published private(set) var runtime: AI08CourseRuntime?
+    @Published private(set) var libraryReady = false
+    private var runtimeObservation: AnyCancellable?
+    private var runtimeLoad: Task<AI08CourseRuntime, Error>?
+    private var storageLoad: Task<Void, Error>?
+    private weak var activePage: StudioCourseHost?
+    init(workspace: StudioWorkspace) {
+        self.workspace = workspace
+        capture.becameBusy = { [weak self] in self?.revokeCurrentPage() }
+    }
+    func prepareRuntime() async throws -> AI08CourseRuntime {
+        if let runtime { return runtime }
+        if let runtimeLoad { return try await runtimeLoad.value }
+        let task = Task { @MainActor () throws -> AI08CourseRuntime in
+            let directory = try await workspace.assistantConfigurationDirectory()
+            let runtime = try AI08CourseRuntime(supportDirectory: directory, repository:library,
+                captureBusy: { [weak capture = self.capture] in capture?.isBusy ?? true }, online:false)
+            self.runtimeObservation = runtime.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+            self.runtime = runtime
+            return runtime
+        }
+        runtimeLoad = task
+        defer { runtimeLoad = nil }
+        return try await task.value
+    }
+    func prepareLibrary() async throws {
+        if libraryReady { return }
+        if let storageLoad { return try await storageLoad.value }
+        let task = Task { @MainActor () throws -> Void in
+            let db = try await workspace.personalKnowledgeDatabase()
+            slot.database = CourseAIKnowledgeBacking(database:db)
+            libraryReady = true
+        }
+        storageLoad = task
+        defer { storageLoad = nil }
+        try await task.value
+    }
+    func claim(_ page: StudioCourseHost) {
+        if activePage !== page { revokeCurrentPage(); activePage = page }
+    }
+    func release(_ page: StudioCourseHost) {
+        page.invalidate()
+        if activePage === page { runtime?.pageChanged(); activePage = nil }
+    }
+    func revokeCurrentPage() {
+        activePage?.invalidate()
+        runtime?.pageChanged(); activePage = nil
+    }
+    func sceneChanged(_ phase: ScenePhase) {
+        if phase == .active { runtime?.foreground() }
+        else { revokeCurrentPage(); runtime?.background() }
+    }
+}
+private struct StudioCourseAssistantKey: EnvironmentKey {
+    static let defaultValue: StudioCourseAssistant? = nil
+}
+extension EnvironmentValues {
+    var studioCourseAssistant: StudioCourseAssistant? {
+        get { self[StudioCourseAssistantKey.self] }
+        set { self[StudioCourseAssistantKey.self] = newValue }
+    }
+}
+
+/// Deliberately no target, answer, score, grade, recording ID, file paths or transcript.
+struct StudioCoursePoint: Equatable {
+    var course = "my-room-listening"
+    var version = "3"
+    var scene: String
+    var mode: CourseModeV1
+    var phase: CoursePhaseV1
+    var session: UUID? = nil
+    var attempt: UUID? = nil
+    var presentation: UUID? = nil
+    var title: String = "My Room"
+    var knowledgeID: String? = nil
+    var mayReference: Bool {
+        switch (mode, phase) {
+        case (.listening,.answerShown),(.exploration,.exploration),(.knowledge,.knowledgeCard): return true
+        default: return false
+        }
+    }
+}
+
+@MainActor final class StudioCourseHost: ObservableObject, AssistantCourseHostV1 {
+    let pageID = UUID()
+    private let fallbackSession = UUID()
+    private var generation = 0
+    private var actual: () -> StudioCoursePoint? = { nil }
+    private var anchor: StudioCoursePoint?
+    private var available: () -> AssistantAvailability = { .disabled }
+    private var pause: () -> Void = {}
+    private var showHint: (() -> Bool)?
+    private var authorizedKind: CourseHelpKindV1?
+    private var pendingHelp: UUID?
+    private var confirmedHelp: UUID?
+    private(set) var receipt: AssistantPauseReceiptV1?
+    @Published private(set) var awaitingUser = false
+    private var requiresResume = false
+
+    func begin(at point: StudioCoursePoint, actual: @escaping () -> StudioCoursePoint?,
+               available: @escaping () -> AssistantAvailability, requiresResume: Bool,
+               pause: @escaping () -> Void, shownHint: (() -> Bool)?) -> HostContextToken? {
+        guard actual() == point, available() != .recordingBusy else { return nil }
+        self.actual = actual; self.available = available; self.pause = pause
+        self.showHint = shownHint; self.requiresResume = requiresResume
+        if anchor != point { generation &+= 1; receipt = nil; pendingHelp = nil; confirmedHelp = nil }
+        anchor = point
+        // Cancel transport/automatic continuation before even a metadata/database await.
+        pause(); awaitingUser = requiresResume
+        return currentToken
+    }
+    var availability: AssistantAvailability { available() }
+    var currentToken: HostContextToken? {
+        guard let anchor, actual() == anchor, available() != .recordingBusy else { return nil }
+        return .init(pageID:pageID, sessionID:anchor.session ?? fallbackSession,
+                     attemptID:anchor.attempt, revision:0, presentation:generation)
+    }
+    func prepareAssistant(source: AssistantEntrySourceV1, token: HostContextToken) -> AssistantPrepareResultV1 {
+        guard availability == .ready else { return .unavailable(availability) }
+        guard currentToken == token else { return .stale }
+        if let receipt { return .prepared(receipt) }
+        let r = AssistantPauseReceiptV1(id:UUID(),token:token)
+        receipt = r; awaitingUser = requiresResume; return .prepared(r)
+    }
+    func ownsAssistantPause(_ r: AssistantPauseReceiptV1) -> Bool { receipt == r && currentToken == r.token }
+    func authorizeCourseHelp(_ kind:CourseHelpKindV1, receipt r:AssistantPauseReceiptV1, eventID:UUID) -> CourseHelpAuthorizationV1 {
+        guard ownsAssistantPause(r), availability == .ready else { return .stale }
+        guard showHint != nil, anchor?.phase == .unanswered else { return .denied }
+        authorizedKind = kind; pendingHelp = eventID
+        return .authorized
+    }
+    func requestCourseHelp(_ kind:CourseHelpKindV1, receipt r:AssistantPauseReceiptV1, eventID:UUID) -> CourseHelpResultV1 {
+        guard ownsAssistantPause(r), availability == .ready else { return .stale }
+        guard authorizedKind == kind else { return .denied }
+        if confirmedHelp == eventID { return .shown }
+        guard pendingHelp == eventID, let showHint else { return .denied }
+        pendingHelp = nil
+        guard showHint() else { return .cancelled }
+        confirmedHelp = eventID; return .shown
+    }
+    func dismissAssistant(_ r: AssistantPauseReceiptV1) -> AssistantDismissResultV1 {
+        guard ownsAssistantPause(r) else { return .ignored }
+        receipt = nil; pendingHelp = nil; confirmedHelp = nil
+        return .awaitUser
+    }
+    func resume(_ token:HostContextToken) -> Bool {
+        guard awaitingUser, receipt == nil, currentToken == token else { return false }
+        awaitingUser = false
+        return true // never play, open the microphone, award, or advance
+    }
+    func invalidate() {
+        generation &+= 1; anchor = nil; receipt = nil; pendingHelp = nil; confirmedHelp = nil
+        actual = { nil }; available = { .disabled }; pause = {}; showHint = nil
+        awaitingUser = false
+    }
+    func openKnowledgeSource(_ source:KnowledgeSourceV1) -> KnowledgeDestinationV1 {
+        // Navigation from a card belongs to the trusted Library router, never the provider.
+        .unavailable
+    }
+}

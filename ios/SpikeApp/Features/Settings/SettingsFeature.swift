@@ -40,6 +40,11 @@ struct SettingsFeature: View {
 
     var body: some View {
         List {
+            Section("课程与 AI") {
+                StudioBuildIdentity()
+                NavigationLink("AI 设置",value:StudioRoute.feature(.aiTutor)).accessibilityIdentifier("courseAI.settings")
+                NavigationLink("我的知识库",value:StudioRoute.feature(.library)).accessibilityIdentifier("courseAI.library")
+            }
             Section("本地验证") {
                 LabeledContent("运行环境", value: context.title)
                 NavigationLink("P2 本地数据验证", value: StudioRoute.dataValidation)

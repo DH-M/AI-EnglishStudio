@@ -24,6 +24,7 @@ struct P42EnglishPlaybackRow: View {
     }
 
     var body: some View {
+        VStack(alignment:.leading,spacing:0) {
         P42PlaybackLineLayout(bodyInset: speakerWidth + speakerSpacing) {
             StudioGatedButton(action: play) {
                 HStack(alignment: .firstTextBaseline, spacing: speakerSpacing) {
@@ -69,6 +70,8 @@ struct P42EnglishPlaybackRow: View {
                         .onAppear(perform: onReveal)
                 }
             }
+        }
+        StudioAskLine(visibleText:english,identifier:identifier)
         }
         .onChange(of: identifier) { _, _ in showsTranslation = false }
     }

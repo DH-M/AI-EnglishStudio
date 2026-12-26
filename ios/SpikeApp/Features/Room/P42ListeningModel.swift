@@ -260,7 +260,7 @@ final class P42ListeningModel: ObservableObject {
             return
         }
         if reason != "replaced" { holdPace() }
-        if ["home","leavingView","background","routeLost","outputChanged","systemInterruption","userStop","pause","modeMenu","modeChanged","newRound"].contains(reason), engagedSince != nil {
+        if ["home","leavingView","background","routeLost","outputChanged","systemInterruption","assistant","userStop","pause","modeMenu","modeChanged","newRound"].contains(reason), engagedSince != nil {
             submit { s,f in
                 guard let t = s.feedback?.taskID ?? self.node?.id else { return }
                 f.append(.init(attemptID:s.feedback?.completedAttempt ?? s.attempt.id,taskID:t,kind:"practicePaused",detail:reason))

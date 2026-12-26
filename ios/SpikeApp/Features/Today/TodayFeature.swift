@@ -240,6 +240,8 @@ struct TodayFeature: View {
             Divider()
             routeRow("录音与回听", symbol: "waveform", route: .feature(.speechCapture), id: "route.speechCapture")
             Divider()
+            routeRow("我的知识库", symbol: "books.vertical", route: .feature(.library), id: "courseAI.library")
+            routeRow("AI 设置", symbol: "slider.horizontal.3", route: .feature(.aiTutor), id: "courseAI.settings")
             routeRow("开发验证", symbol: "wrench.and.screwdriver", route: .feature(.settings), id: "route.settings")
         }
     }

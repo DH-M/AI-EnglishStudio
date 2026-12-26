@@ -8,10 +8,10 @@ import StudioDomain
 public final class StudioDatabase: Sendable {
     let queue: DatabaseQueue
 
-    public init(fileURL: URL) throws {
+    public init(fileURL: URL, courseOnly: Bool = false) throws {
         queue = try translated {
             guard fileURL.isFileURL, fileURL.lastPathComponent.hasSuffix(".sqlite") else { throw StoreError.invalidInput }
-            if try Self.existingAttributes(at:fileURL) == nil { try Self.publishFresh(at:fileURL) }
+            if try Self.existingAttributes(at:fileURL) == nil { try Self.publishFresh(at:fileURL, courseOnly:courseOnly) }
             guard let attributes = try Self.existingAttributes(at:fileURL),
                   attributes[.type] as? FileAttributeType == .typeRegular,
                   ((attributes[.size] as? NSNumber)?.int64Value ?? 0)>0 else { throw StoreError.unsupportedSchema }
@@ -26,7 +26,10 @@ public final class StudioDatabase: Sendable {
             config.busyMode = .timeout(5)
             let writer = try DatabaseQueue(path: fileURL.path, configuration: config)
             try writer.read { try Self.recognize($0) }
-            try StudioSchema.migrator().migrate(writer)
+            let currentVersion = try writer.read { try Int.fetchOne($0,sql:"PRAGMA user_version") ?? -1 }
+            if courseOnly {
+                if currentVersion < 5 { try StudioSchema.migrator().migrate(writer, upTo: StudioSchema.names[4]) }
+            } else { try StudioSchema.migrator().migrate(writer) }
             try writer.read { db in
                 try Self.recognize(db)
                 guard try Int.fetchOne(db,sql:"PRAGMA foreign_keys")==1 else { throw StoreError.damaged }
@@ -47,6 +50,19 @@ public final class StudioDatabase: Sendable {
                 guard let version = try Int.fetchOne(db,sql:"PRAGMA user_version"), version >= 2 else { throw StoreError.unsupportedSchema }
             }
             return reader
+        }
+    }
+
+    /// Explicit library/AI access, on the same writer as real practice. v6 is an
+    /// atomic append; a failed knowledge migration never reinitializes a file.
+    public func enablePersonalKnowledge() throws {
+        try translated {
+            try queue.read { try Self.recognize($0) }
+            try StudioSchema.migrator().migrate(queue)
+            try queue.read {
+                try Self.recognize($0)
+                guard try Int.fetchOne($0,sql:"PRAGMA user_version") == 6 else { throw StoreError.unsupportedSchema }
+            }
         }
     }
 
@@ -104,6 +120,7 @@ public final class StudioDatabase: Sendable {
                   try Int.fetchOne(db,sql:"SELECT COUNT(*) FROM pragma_index_list('listeningFacts') i WHERE i.[unique]=1 AND (SELECT group_concat(name) FROM pragma_index_info(i.name))='eventID'")==1
             else { throw StoreError.damaged }
         }
+        if version >= 6 { try PersonalKnowledgeSchema.validate(db) }
         guard try String.fetchOne(db,sql:"PRAGMA quick_check(1)")=="ok",
               try Row.fetchOne(db,sql:"PRAGMA foreign_key_check")==nil else { throw StoreError.damaged }
     }
@@ -115,7 +132,7 @@ public final class StudioDatabase: Sendable {
     /// Build the full schema at a private temporary sibling and exclusively rename the completed
     /// file into place. A process death can leave only this unpublished temporary, never
     /// an empty production file; a racing initializer can only win, never be replaced.
-    private static func publishFresh(at url: URL) throws {
+    private static func publishFresh(at url: URL, courseOnly:Bool) throws {
         let fm = FileManager.default
         let temporary = url.deletingLastPathComponent().appendingPathComponent(".studio-init-"+UUID().uuidString+".sqlite")
         try Data().write(to:temporary,options:.withoutOverwriting)
@@ -123,7 +140,8 @@ public final class StudioDatabase: Sendable {
         do {
             var config=Configuration(); config.foreignKeysEnabled=true; config.busyMode = .timeout(5)
             let db=try DatabaseQueue(path:temporary.path,configuration:config)
-            try StudioSchema.migrator().migrate(db)
+            if courseOnly { try StudioSchema.migrator().migrate(db, upTo: StudioSchema.names[4]) }
+            else { try StudioSchema.migrator().migrate(db) }
             try db.read { connection in
                 guard try String.fetchOne(connection,sql:"PRAGMA journal_mode")?.lowercased()=="delete" else { throw StoreError.unavailable }
                 try Self.recognize(connection)

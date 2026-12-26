@@ -19,10 +19,12 @@ struct AppContainer {
     let deviceCheck: DeviceCheck
     let ai: any AIProviderRegistry
     let workspace: StudioWorkspace
+    let assistant: StudioCourseAssistant
     let audio: AudioDiagnosticsEntry
 
     init(context: RuntimeContext, repository: any DeviceCheckRepository,
          ai: any AIProviderRegistry, audio: AudioDiagnosticsEntry, workspace: StudioWorkspace = StudioWorkspace()) {
+        self.assistant = StudioCourseAssistant(workspace: workspace)
         self.workspace = workspace
         self.context = context
         self.deviceCheck = DeviceCheck(repository: repository)

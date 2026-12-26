@@ -30,6 +30,7 @@ enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
 
 enum StudioRoute: Hashable {
     case feature(StudioFeature), interactionProbe, audioProbe, resources, dataValidation
+    case knowledgeSource(String)
     case archivedRecap(String, UUID)
     case roomModes, listeningMenu, listeningRecords, listeningQueue, listeningPreferences, roomPractice(P42PracticeEntry)
     case roomGuided, roomFree, recordingDiagnostics, listeningLab, listeningDiagnostics, roomListening, roomExploreSix
@@ -38,6 +39,7 @@ enum StudioRoute: Hashable {
 @MainActor
 struct StudioShell: View {
     let container: AppContainer
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView {
@@ -47,6 +49,8 @@ struct StudioShell: View {
                 .tabItem { Label("探索", systemImage: "safari") }
         }
         .tint(P41LandingColors.forest)
+        .environment(\.studioCourseAssistant, container.assistant)
+        .onChange(of:scenePhase) { _,phase in container.assistant.sceneChanged(phase) }
     }
 
     private func landing(_ page: P41LandingPage) -> some View {
@@ -76,6 +80,7 @@ extension StudioRoute {
     var body:some View {
         NavigationStack(path:$path) {
             TodayFeature(page:page)
+                .courseAssistantLanding(page == .today ? "今天" : "探索")
                 .navigationDestination(for:StudioRoute.self){StudioShell(container:container).destination($0)}
         }
         .environment(\.p42GoHome,{path=StudioRoute.pathToRoomHome(path)})
@@ -88,12 +93,13 @@ extension StudioRoute {
     @ViewBuilder
     func destination(_ route: StudioRoute) -> some View {
         switch route {
+        case .knowledgeSource(let id): StudioKnowledgeSource(id:id)
         case .archivedRecap(let group,let session):
             P42ArchivedRecap(workspace:container.workspace,group:group,session:session).toolbar(.hidden,for:.tabBar)
         case .roomModes:
-            P42ModeHub(workspace:container.workspace).toolbar(.hidden,for:.tabBar)
+            P42ModeHub(workspace:container.workspace).courseAssistantLanding("My Room").toolbar(.hidden,for:.tabBar)
         case .listeningMenu:
-            P42ListeningMenu(workspace:container.workspace).toolbar(.hidden,for:.tabBar)
+            P42ListeningMenu(workspace:container.workspace).courseAssistantLanding("My Room").toolbar(.hidden,for:.tabBar)
         case .listeningRecords, .listeningQueue:
             P42ListeningHistory(workspace:container.workspace,queueOnly:route == .listeningQueue).toolbar(.hidden,for:.tabBar)
         case .listeningPreferences:
@@ -115,8 +121,8 @@ extension StudioRoute {
         case .feature(.today): TodayFeature(page: .today)
         case .feature(.learning): LearningFeature(workspace: container.workspace)
         case .feature(.speechCapture): SpeechCaptureFeature()
-        case .feature(.aiTutor): AITutorFeature(registry: container.ai)
-        case .feature(.library): LibraryFeature()
+        case .feature(.aiTutor): StudioCourseSettings(center: container.assistant)
+        case .feature(.library): StudioCourseLibrary(center: container.assistant)
         case .feature(.progress): ProgressFeature()
         case .feature(.settings): SettingsFeature(context: container.context, check: container.deviceCheck)
         case .interactionProbe: SpikeHome().navigationTitle("本地交互验证")

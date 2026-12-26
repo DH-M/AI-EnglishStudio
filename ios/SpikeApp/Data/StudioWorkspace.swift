@@ -42,8 +42,21 @@ actor StudioWorkspace {
     private func courseStore() throws -> StudioDatabase {
         if let courses { return courses }
         guard let root = try folder(fixture: false, create: true) else { throw Issue.unsafeLocation }
-        let db = try StudioDatabase(fileURL: root.appendingPathComponent("studio.sqlite"))
+        let db = try StudioDatabase(fileURL: root.appendingPathComponent("studio.sqlite"), courseOnly: true)
         courses = db
+        return db
+    }
+
+    /// User-initiated AI configuration only. Keeps the product's own metadata away
+    /// from the isolated configuration probe, exports and learner transcripts.
+    func assistantConfigurationDirectory() throws -> URL {
+        guard let root = try folder(fixture: false, create: true) else { throw Issue.unsafeLocation }
+        return root
+    }
+
+    func personalKnowledgeDatabase() throws -> StudioDatabase {
+        let db = try courseStore()
+        try db.enablePersonalKnowledge()
         return db
     }
 
@@ -238,7 +251,7 @@ actor StudioWorkspace {
         guard duration.isFinite, duration > 0, duration <= 65_000 else { throw Issue.invalidClip }
         let createdMillis = Int64(before.st_birthtimespec.tv_sec) * 1000 + Int64(before.st_birthtimespec.tv_nsec) / 1_000_000
         guard let r = try folder(fixture: false, create: true) else { throw Issue.unsafeLocation }
-        let db = try StudioDatabase(fileURL: r.appendingPathComponent("studio.sqlite"))
+        let db = try courseStore()
         let cap = try db.ensureRecordingCapture(id: uuid, originalCreatedAt: createdMillis)
         let media = StudioAudioRepository(database: db, mediaRoot: r.appendingPathComponent("P2Media"))
         // Never reconcile unrelated learner files during a single-clip import.

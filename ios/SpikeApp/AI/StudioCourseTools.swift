@@ -1,0 +1,159 @@
+import SwiftUI
+import CourseAssistantKit
+
+struct StudioBuildIdentity: View {
+    let bundle:Bundle
+    init(bundle:Bundle = .main) {self.bundle=bundle}
+    private var values:[String] {
+        let info=bundle.infoDictionary ?? [:]
+        let revision=(info["StudioSourceRevision"] as? String ?? "").lowercased()
+        let valid=revision.utf8.count==40 && revision.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+        return [bundle.bundleIdentifier ?? "未核验",info["CFBundleShortVersionString"] as? String ?? "未核验",
+                info["CFBundleVersion"] as? String ?? "未核验",info["StudioHostKind"] as? String ?? "未核验",
+                valid ? String(revision.prefix(12)):"未核验"]
+    }
+    var body:some View {
+        let v=values
+        VStack(alignment:.leading,spacing:4){
+            Text("版本 "+v[1]+" · build "+v[2]).bold()
+            Text("宿主 "+v[3]+" · 源码 "+v[4]).font(.footnote.monospaced())
+        }.accessibilityElement(children:.ignore).accessibilityLabel("版本与构建身份")
+            .accessibilityValue(v.joined(separator:"|")).accessibilityIdentifier("courseAI.buildIdentity")
+    }
+}
+@MainActor struct StudioCourseSettings:View {
+    @ObservedObject var center:StudioCourseAssistant
+    @State private var failed=false
+    @State private var retry=0
+    var body:some View {
+        Group {
+            if let r=center.runtime { AI08ConfigurationView(store:r.store,provider:r.provider) }
+            else if failed { VStack {Text("无法读取本 App 配置。没有清除或迁移其他 App 的密钥。");Button("重试"){failed=false;retry+=1} } }
+            else { ProgressView("打开本机配置…") }
+        }.navigationTitle("AI 设置").task(id:retry) {
+            do {_ = try await center.prepareRuntime()} catch {failed=true}
+        }
+    }
+}
+
+/// Match *only* exact locally authored type/text/voice. The model can never nominate
+/// an audio ID/path. For unmatched text choose text-only; do not enumerate remote voices.
+@MainActor private final class StudioKnowledgeAudio: ObservableObject, AI08OfflineAudioPort {
+    weak var lock:StudioCaptureUse?
+    var course:P42FormalCourse?
+    private let voice=CourseVoice(availableVoices:{[]})
+    var recordingPhase:AI08KnowledgeRecordingPhase { lock?.isBusy == false ? .idle:.recording }
+    func playAuthorizedExact(text:String,part:AI08ClipPart,requiredVoice:AI08VoiceRole)->Bool {
+        guard recordingPhase == .idle,let c=course else{return false}
+        let ids:[String]
+        switch part {
+        case .word: ids=c.cards.map(\.wordAudioID)
+        case .phrase: ids=c.chunks.map(\.audioID)
+        case .example: ids=c.cards.map(\.exampleAudioID)
+        }
+        guard let clip=ids.compactMap({c.clip($0)}).first(where:{ $0.text==text && $0.voice==(requiredVoice == .kristin ? "Kristin":"Sam") }),
+              let bytes=c.bytes(for:clip),recordingPhase == .idle else{return false}
+        return voice.playLine(text,accent:"en-US",clip:bytes,onFinished:nil,onFailure:nil) == .bundled
+    }
+    func speakWithInstalledVoiceOnly(text:String)->Bool { false }
+    func stop(){voice.stop()}
+}
+
+@MainActor struct StudioCourseLibrary:View {
+    @ObservedObject var center:StudioCourseAssistant
+    @StateObject private var audio=StudioKnowledgeAudio()
+    @StateObject private var host=StudioCourseHost()
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.p42Navigate) private var push
+    @State private var mounted=false,failed=false
+    @State private var retry=0
+    @State private var audioOwner=UUID()
+    @State private var page=UUID()
+    @State private var pendingCard:AI08KnowledgeCard?
+    @State private var pendingSource:KnowledgeSourceV1?
+    @State private var selection:AI08KnowledgeCard?
+    @State private var chat=false
+    @State private var message:String?
+    var body:some View {
+        VStack {
+            if center.libraryReady {
+                AI08KnowledgeView(repository:center.library,audio:audio,aiEnabled:center.runtime?.availability == .ready,
+                    canOpen:canOpen,open:{ s in guard canOpen(s) else{return false};pendingSource=s;return true },
+                    ask:{pendingCard=$0},onDetailDismiss:detailDismissed)
+            } else if failed {
+                Text("知识库暂时不可用，课程和旧记录没有被清除。")
+                Button("重试读取"){failed=false;retry+=1}
+            } else {ProgressView("打开本地知识库…")}
+            if let message {Text(message).font(.footnote)}
+            if let runtime=center.runtime {StudioExtractionNotice(runtime:runtime)}
+        }.navigationTitle("我的知识库")
+        .task(id:retry) {
+            // Optional config failure must never hide an existing offline library.
+            do {try await center.prepareLibrary()} catch {failed=true}
+            guard !Task.isCancelled else{return}
+            audio.lock=center.capture;audio.course=try? P42FormalCourse.load()
+            _ = try? await center.prepareRuntime()
+        }
+        .onAppear {mounted=true;center.capture.onBusy(audioOwner){[weak audio] in audio?.stop()} }
+        .onDisappear {mounted=false;center.capture.forget(audioOwner);reset()}
+        .onChange(of:phase){_,p in if p != .active {reset()} }
+        .onP42OutputChange {audio.stop()}
+        .sheet(isPresented:$chat,onDismiss:{
+            if selection != nil {center.runtime?.engine.collapse()}; selection=nil
+        }) {
+            if let r=center.runtime,let binding=r.panelBinding ?? r.selection(){
+                StudioAssistantChat(runtime:r,selected:binding,storageReady:center.libraryReady,hint:nil,close:{chat=false})
+            }
+        }
+    }
+    private func reset(){
+        audio.stop();pendingCard=nil;pendingSource=nil;selection=nil;page=UUID();chat=false;center.release(host)
+    }
+    private func canOpen(_ s:KnowledgeSourceV1)->Bool {
+        guard let c=audio.course,s.courseID==c.courseID,s.courseVersion==String(c.version),s.sceneID=="my-room" else{return false}
+        return s.knowledgeID == nil || c.cards.contains{$0.knowledgeID==s.knowledgeID}
+    }
+    private func detailDismissed() {
+        audio.stop()
+        defer { pendingCard=nil;pendingSource=nil }
+        guard mounted,phase == .active,!center.capture.isBusy else{return}
+        if let source=pendingSource,canOpen(source) {
+            if let id=source.knowledgeID {push(.knowledgeSource(id))} else {push(.roomModes)}
+            return
+        }
+        guard let card=pendingCard,let r=center.runtime else{return}
+        selection=card
+        let point=StudioCoursePoint(course:"personal-knowledge",version:"1",scene:"selected-card",mode:.knowledge,
+                              phase:.knowledgeCard,presentation:page,title:card.content.title,knowledgeID:card.id.uuidString)
+        center.claim(host)
+        guard let token=host.begin(at:point,actual:{mounted && selection==card && page==point.presentation ? point:nil},
+            available:{center.capture.isBusy ? .recordingBusy:r.availability},requiresResume:false,pause:{audio.stop()},shownHint:nil) else{return}
+        let ref=CourseReferenceV1(token:token,courseID:point.course,courseVersion:point.version,sceneID:point.scene,mode:point.mode,
+            phase:point.phase,knowledgeID:card.id.uuidString,displayTitle:card.content.title,visibleText:card.content.explanation,helpPolicy:.visibleOnly)
+        chat=r.openCard(card,host:host,token:token,displayedReference:ref,currentToken:{[weak host] in host?.currentToken})
+        if !chat {selection=nil;message="卡片或配置已改变，没有发送。请重新打开。"}
+    }
+}
+
+@MainActor struct StudioKnowledgeSource:View {
+    let id:String
+    @State private var course:P42FormalCourse?
+    @StateObject private var voice=CourseVoice()
+    @Environment(\.scenePhase) private var phase
+    var body:some View {
+        ScrollView {
+            if let c=course,let card=c.cards.first(where:{$0.knowledgeID==id}){
+                P42WordMaterial(course:c,card:card,play:{id,slow in
+                    guard phase == .active,let clip=c.clip(id) else{return}
+                    _=voice.playLine(clip.text,accent:"en-US",clip:c.bytes(for:clip),rate:slow ? 0.8:1,onFinished:nil,onFailure:nil)
+                },stop:{voice.stop()},reveal:{_ in}).padding()
+            } else {Text("课程来源暂不可用，知识卡仍可离线阅读。")}
+        }.courseAssistantSurface(point:{
+            guard let c=course,let card=c.cards.first(where:{$0.knowledgeID==id}) else{return nil}
+            return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,title:card.word,knowledgeID:id)
+        },pause:{voice.stop()})
+        .navigationTitle("课程原文").task {course=try? P42FormalCourse.load()}
+        .onDisappear {voice.stop()}.onChange(of:phase){_,value in if value != .active {voice.stop()} }
+        .onP42OutputChange {voice.stop()}
+    }
+}

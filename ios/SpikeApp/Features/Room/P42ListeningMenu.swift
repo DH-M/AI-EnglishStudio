@@ -181,6 +181,10 @@ struct P42ListeningPreferences:View {
                 } else if let message { Text(message) } else { ProgressView() }
             }.padding().frame(maxWidth:540,alignment:.leading)
         }.background(P41Ink.paper).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
+        .courseAssistantSurface(point:{
+            guard let c=course,let s=state,phase == .active else{return nil}
+            return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.listening,phase:.answerShown,session:s.session,title:"已保存的小结")
+        },pause:{voice.stop()})
         .navigationTitle("已保存的小结").navigationBarTitleDisplayMode(.inline)
         .toolbar{ToolbarItem(placement:.topBarTrailing){P42RoomHomeButton(beforeHome:{voice.stop()})}}
         .task {

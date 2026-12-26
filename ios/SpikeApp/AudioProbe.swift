@@ -19,6 +19,7 @@ extension EnvironmentValues {
 /// P0 recording and P2 explicit copy validation; never initiated at launch.
 @MainActor
 struct AudioProbeView: View {
+    @Environment(\.studioCourseAssistant) private var courseAI
     let indexRecording: ((String) async throws -> Bool)?
     let originalCopy: ((String) async throws -> StudioOriginalCopy)?
     init(indexRecording: ((String) async throws -> Bool)? = nil,
@@ -120,6 +121,7 @@ struct AudioProbeView: View {
         }
         .navigationTitle(showsValidation ? "录音与副本验证" : "录音与回听")
         .onAppear {
+            audio.captureUse = courseAI?.capture
             audio.enter(foreground: scenePhase == .active)
         }
         .onDisappear {
@@ -355,7 +357,11 @@ private actor AudioProbeStore {
 @MainActor
 private final class AudioProbeController: NSObject, ObservableObject, AVAudioRecorderDelegate, AVAudioPlayerDelegate {
     enum Mode: Equatable { case idle, loading, requesting, preparing, recording, saving, playing }
-    @Published private(set) var mode: Mode = .idle
+    weak var captureUse: StudioCaptureUse?
+    private let captureOwner = UUID()
+    @Published private(set) var mode: Mode = .idle {
+        didSet { captureUse?.set(captureOwner, [.requesting,.preparing,.recording,.saving].contains(mode)) }
+    }
     @Published private(set) var clips: [AudioProbeClip] = []
     @Published private(set) var selectedID: String?
     @Published private(set) var status = "准备录音时，请点击「开始录音」。"

@@ -116,6 +116,9 @@ One-time verified unsigned arm64 iPhoneOS trial IPA 0.1 (10) delivered, not form
 
 Full 51616516844 completed 145 iOS/52 host/19 screenshot/cold restart/Release, but formal B record publication failed at integer row ID schema mismatch. Strict producer/consumer type correction only; repeat exact-SHA A/B/C; pre-acceptance remains separate.
 
+### 2026-12-26 真实课程、AI 助手及知识库统一体验线
+仅在已授权的独立真实课程分支接线；不修改 P4.2 正式工作树、启动 07F 正式开发或自动推送。真实课程入口、精确教学上下文和录音互斥、Keychain、GRDB v6、分类验收及回退要求见[统一任务及当前门禁](COURSE-AI-INTEGRATION.md)。之后按 Windows 证据、独立复审、同 SHA 原生验证、IPA、用户真机分别记录。
+
 ### P4.2 真机反馈整改（2026-12-25）
 
 在 `18c631352ff675f8ed8db061ddcb442b19478091` 上调整练习结果和自由探索词卡。原听力内容、课程身份、评分与奖励继续使用 07H 规则。当前停在 P4.2 真机复验阶段。后续按 07F 进入 P4.3 情景口语，须先由用户验收 P4.2 并明确启动。新增听力内容另行安排。[本轮整改与复验记录](P4.2-DEVICE-FEEDBACK.md)

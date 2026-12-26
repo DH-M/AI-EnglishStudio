@@ -30,7 +30,7 @@ enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
 
 enum StudioRoute: Hashable {
     case feature(StudioFeature), interactionProbe, audioProbe, resources, dataValidation
-    case knowledgeSource(String)
+    case previousRoomSource(String),knowledgeSource(String)
     case archivedRecap(String, UUID)
     case roomModes, listeningMenu, listeningRecords, listeningQueue, listeningPreferences, roomPractice(P42PracticeEntry)
     case roomGuided, roomFree, recordingDiagnostics, listeningLab, listeningDiagnostics, roomListening, roomExploreSix
@@ -93,6 +93,7 @@ extension StudioRoute {
     @ViewBuilder
     func destination(_ route: StudioRoute) -> some View {
         switch route {
+        case .previousRoomSource(let id): StudioPreviousRoomSource(id:id)
         case .knowledgeSource(let id): StudioKnowledgeSource(id:id)
         case .archivedRecap(let group,let session):
             P42ArchivedRecap(workspace:container.workspace,group:group,session:session).toolbar(.hidden,for:.tabBar)

@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import CourseAssistantKit
 
@@ -38,25 +39,45 @@ struct StudioBuildIdentity: View {
 
 /// Match *only* exact locally authored type/text/voice. The model can never nominate
 /// an audio ID/path. For unmatched text choose text-only; do not enumerate remote voices.
-@MainActor private final class StudioKnowledgeAudio: ObservableObject, AI08OfflineAudioPort {
+@MainActor final class StudioKnowledgeAudio: ObservableObject, AI08OfflineAudioPort {
     weak var lock:StudioCaptureUse?
     var course:P42FormalCourse?
-    private let voice=CourseVoice(availableVoices:{[]})
+    private let voice=CourseVoice(availableVoices:{[]}) // exact bundled lookup never falls through
+    private let localSpeech:CourseVoice
+    init(availableOfflineVoices:@escaping ()->[AVSpeechSynthesisVoice] = {
+        // Apple's on-device synthesizer only. Restrict to first-party English voices
+        // reported by BOTH available-voice enumeration and the exact-ID resolver.
+        // No language fallback, downloadable catalog, personal voice or extension.
+        AVSpeechSynthesisVoice.speechVoices().compactMap { candidate in
+            let id=candidate.identifier
+            guard candidate.language.caseInsensitiveCompare("en-US") == .orderedSame,
+                  id.hasPrefix("com.apple.voice.") || id.hasPrefix("com.apple.ttsbundle.") || id==AVSpeechSynthesisVoiceIdentifierAlex,
+                  let installed=AVSpeechSynthesisVoice(identifier:id), installed.identifier==id,
+                  !installed.voiceTraits.contains(.isPersonalVoice),!installed.voiceTraits.contains(.isNoveltyVoice)
+            else {return nil}
+            return installed
+        }
+    }) {localSpeech=CourseVoice(availableVoices:availableOfflineVoices)}
     var recordingPhase:AI08KnowledgeRecordingPhase { lock?.isBusy == false ? .idle:.recording }
     func playAuthorizedExact(text:String,part:AI08ClipPart,requiredVoice:AI08VoiceRole)->Bool {
         guard recordingPhase == .idle,let c=course else{return false}
         let ids:[String]
         switch part {
-        case .word: ids=c.cards.map(\.wordAudioID)
+        case .word: ids=c.cards.filter { $0.word==text || c.clip($0.wordAudioID)?.text==text }.map(\.wordAudioID)
         case .phrase: ids=c.chunks.map(\.audioID)
         case .example: ids=c.cards.map(\.exampleAudioID)
         }
-        guard let clip=ids.compactMap({c.clip($0)}).first(where:{ $0.text==text && $0.voice==(requiredVoice == .kristin ? "Kristin":"Sam") }),
+        guard let clip=ids.compactMap({c.clip($0)}).first(where:{ (part == .word || $0.text==text) && $0.voice==(requiredVoice == .kristin ? "Kristin":"Sam") }),
               let bytes=c.bytes(for:clip),recordingPhase == .idle else{return false}
+        localSpeech.stop()
         return voice.playLine(text,accent:"en-US",clip:bytes,onFinished:nil,onFailure:nil) == .bundled
     }
-    func speakWithInstalledVoiceOnly(text:String)->Bool { false }
-    func stop(){voice.stop()}
+    func speakWithInstalledVoiceOnly(text:String)->Bool {
+        guard recordingPhase == .idle,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return false}
+        voice.stop()
+        return localSpeech.playLine(text,accent:"en-US",clip:nil,onFinished:nil,onFailure:nil) == .installedVoice
+    }
+    func stop(){voice.stop();localSpeech.stop()}
 }
 
 @MainActor struct StudioCourseLibrary:View {
@@ -65,7 +86,8 @@ struct StudioBuildIdentity: View {
     @StateObject private var host=StudioCourseHost()
     @Environment(\.scenePhase) private var phase
     @Environment(\.p42Navigate) private var push
-    @State private var mounted=false,failed=false
+    @State private var mounted=false
+    @State private var failed=false
     @State private var retry=0
     @State private var audioOwner=UUID()
     @State private var page=UUID()
@@ -110,6 +132,10 @@ struct StudioBuildIdentity: View {
         audio.stop();pendingCard=nil;pendingSource=nil;selection=nil;page=UUID();chat=false;center.release(host)
     }
     private func canOpen(_ s:KnowledgeSourceV1)->Bool {
+        if s.courseID=="p41-room" {
+            return s.courseVersion=="1" && s.sceneID=="p41-room.explore"
+                && RoomObject.allCases.contains { $0.rawValue==s.knowledgeID }
+        }
         guard let c=audio.course,s.courseID==c.courseID,s.courseVersion==String(c.version),s.sceneID=="my-room" else{return false}
         return s.knowledgeID == nil || c.cards.contains{$0.knowledgeID==s.knowledgeID}
     }
@@ -118,7 +144,8 @@ struct StudioBuildIdentity: View {
         defer { pendingCard=nil;pendingSource=nil }
         guard mounted,phase == .active,!center.capture.isBusy else{return}
         if let source=pendingSource,canOpen(source) {
-            if let id=source.knowledgeID {push(.knowledgeSource(id))} else {push(.roomModes)}
+            if source.courseID=="p41-room",let id=source.knowledgeID { push(.previousRoomSource(id)) }
+            else if let id=source.knowledgeID {push(.knowledgeSource(id))} else {push(.roomModes)}
             return
         }
         guard let card=pendingCard,let r=center.runtime else{return}

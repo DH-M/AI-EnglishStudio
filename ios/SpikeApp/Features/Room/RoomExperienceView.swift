@@ -91,6 +91,12 @@ struct RoomExperienceView: View {
                 }
             }
         }
+        .courseAssistantSurface(point:{
+            guard hasEntered,scenePhase == .active else{return nil}
+            return .init(course:"p41-room",version:"1",scene:"p41-room."+session.step.rawValue,
+                         mode:.exploration,phase:.exploration,title:"My Room",
+                         knowledgeID:session.selection?.rawValue)
+        },requiresResume:true,pause:{session.pause()})
         .background(P41Ink.paper.ignoresSafeArea())
         .foregroundStyle(P41Ink.ink)
         .toolbar(.hidden, for: .navigationBar)
@@ -174,6 +180,7 @@ struct RoomExperienceView: View {
             if showWords, let line = visiblePhrase, !line.isEmpty {
                 Text(line).font(.system(.title3, design: .serif))
                     .accessibilityIdentifier("p41.room.word-text")
+                StudioAskLine(visibleText:line,identifier:"p41.room.word-text")
             }
             if let issue = session.checkpointMessage {
                 Text(issue).font(.caption).fixedSize(horizontal: false, vertical: true)

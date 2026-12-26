@@ -49,6 +49,18 @@ class P42NamedGateTests(unittest.TestCase):
                 self.assertTrue(found)
                 self.assertEqual(Counter(found), Counter(expected))
 
+    def test_unified_targets_preserve_actual_test_bundle_ownership_and_package_inventory(self):
+        targets=json.loads((ROOT/"config/course-ai-ios-targets.json").read_bytes())
+        roots={"EnglishStudioSpikeTests":["ios/SpikeTests","ios/ResourceTests"],"EnglishStudioShellUITests":["ios/ShellUITests"],
+               "CourseAssistantKitAcceptanceTests":["packages/CourseAssistantKit/Tests/CourseAssistantKitTests"]}
+        self.assertEqual(set(targets),set(roots))
+        for target,dirs in roots.items():
+            self.assertEqual(targets[target],sorted(registered(ROOT,dirs)))
+        pkg=json.loads((ROOT/"packages/CourseAssistantKit/Checks/native-cases.json").read_bytes())
+        self.assertEqual(sorted(n.replace(".","/") for n in pkg),targets["CourseAssistantKitAcceptanceTests"])
+        flat=[n for tests in targets.values() for n in tests]
+        self.assertEqual(sorted(flat),sorted(json.loads((ROOT/"config/p1-required-xctests.json").read_bytes())))
+
     def test_xcresult_does_not_substitute_duplicate_suite_or_unregistered_passing_test(self):
         def report(ids, required):
             rows = [{"nodeType": "Test Case", "nodeIdentifier": x + "()", "result": "Passed"} for x in ids]

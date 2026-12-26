@@ -16,10 +16,12 @@ DIAGNOSTIC = re.compile(STAMP + r'EnglishStudioShellUITests-Runner\[(\d+):\d+\] 
 SUMMARY = re.compile(r'\s*EnglishStudioShellUITests-Runner \((\d+)\) encountered an error \(The test runner failed to initialize for UI testing\. \(Underlying Error: Timed out waiting for AX loaded notification\)\)')
 KNOWN_ASSET_NOISE = re.compile(STAMP + r"EnglishStudioSpike\[\d+:\d+\] \[asset\] #FactoryInstall Unable to query results, error: 5")
 ERROR = re.compile(r"\berror\s*:|Error Domain=|encountered an error|XCTAssert[^\n]*failed|Executed \d+ tests?, with [1-9]\d* failures?\b|[1-9]\d* (?:tests? )?skipped\b|\[error\]", re.I)
-EXPECTED_HOSTED = 118
+_registered=json.loads((Path(__file__).resolve().parents[1]/"config/course-ai-ios-targets.json").read_bytes())
+HOSTED_NAMES=frozenset(_registered["EnglishStudioSpikeTests"])
+EXPECTED_HOSTED = len(HOSTED_NAMES)
 
 
-def eligible(text, hosted=EXPECTED_HOSTED):
+def eligible(text, hosted=None):
     """Require the sole documented AX failure, with every app-host case passed."""
     from collections import Counter
     lines = text.splitlines()
@@ -44,6 +46,13 @@ def eligible(text, hosted=EXPECTED_HOSTED):
         return False
     started = Counter((name, method) for name, method, state in cases if state == "started")
     passed = Counter((name, method) for name, method, state in cases if state == "passed")
+    # Preserve the original narrow recovery: if a different target has started
+    # (including AI package tests), never erase/retry. Also require every exact
+    # hosted case, not merely a coincidentally matching count.
+    if hosted is None:
+        hosted=EXPECTED_HOSTED
+        if {name.removeprefix("EnglishStudioSpikeTests.")+"/"+method for name,method in started} != HOSTED_NAMES:
+            return False
     return (len(started) == hosted and started == passed and all(n == 1 for n in passed.values())
             and any("Test Suite 'EnglishStudioSpikeTests.xctest' passed" in line for line in lines)
             and sum("** TEST FAILED **" in line for line in lines) == 1)

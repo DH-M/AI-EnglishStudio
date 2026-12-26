@@ -1,3 +1,4 @@
+import io
 import json
 from pathlib import Path
 import plistlib
@@ -58,6 +59,28 @@ class CourseIdentityTests(unittest.TestCase):
             self.assertEqual(I.validate_ipa(path,SH,self.allow)["executableSha256"],I.digest(binary()))
             with zipfile.ZipFile(path,"a") as z:z.writestr(prefix+"unapproved-tests/",b"")
             with self.assertRaisesRegex(ValueError,"alien IPA directory"):I.validate_ipa(path,SH,self.allow)
+
+    def test_offline_delivery_requires_expected_official_digest_runs_and_inner_identity(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(I,"LEGAL_SHA256",I.digest(b"license")), patch.object(I,"PRIVACY",I.digest(b"privacy")):
+            inner=io.BytesIO()
+            with zipfile.ZipFile(inner,"w") as z:
+                for n,raw in self.files.items():z.writestr("Payload/EnglishStudioSpike.app/"+n,raw)
+            data=inner.getvalue(); identity=I.validate_ipa(io.BytesIO(data),SH,self.allow)
+            ipa=I.CONFIG["ipa"]; path=Path(d)/"download.zip"; sha=I.digest(data)
+            manifest={"sourceSha":SH,"sourceShort":SH[:12],"hostKind":I.HOST,"scheme":I.PRODUCT,"repository":"DH-M/AI-EnglishStudio",
+                      "ref":I.CONFIG["candidateRef"],"runId":"12","runAttempt":"1","bundleId":I.BUNDLE,"marketingVersion":"0.1","buildNumber":"11",
+                      "sha256":sha,"sizeBytes":len(data),"filename":ipa,"courseIdentity":identity,"executableSha256":identity["executableSha256"],
+                      "signing":"unsigned","requiresLocalSigning":True,"verification":{"fullCourseIdentity":identity,"runId":8,"runAttempt":1,"sha":SH,"runner":"macos-15-intel"}}
+            def write(m):
+                with zipfile.ZipFile(path,"w") as z:
+                    z.writestr(ipa,data);z.writestr(ipa+".sha256",sha+"  "+ipa);z.writestr("package.json",json.dumps(m));z.writestr("BUILD-AND-INSTALL.txt","test")
+                return I.digest(path.read_bytes())
+            good=write(manifest); self.assertEqual(I.check_delivery(path,SH,good,8,12,self.allow)["ipaSha256"],sha)
+            for dig,b,c in [("0"*64,8,12),(good,9,12),(good,8,14)]:
+                with self.assertRaises(ValueError):I.check_delivery(path,SH,dig,b,c,self.allow)
+            for key,value in [("executableSha256","a"*64),("bundleId","other"),("runAttempt","2")]:
+                bad=write(manifest|{key:value})
+                with self.assertRaises(ValueError):I.check_delivery(path,SH,bad,8,12,self.allow)
 
     def test_full_requires_real_release_identity_not_just_sim_tests(self):
         row=self.verify()

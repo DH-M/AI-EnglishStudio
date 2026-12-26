@@ -22,3 +22,21 @@
 - B 为 full（不是 quick），C 为 candidate，须同一分支同一完整 SHA 的 B 真实成功，从 GitHub 官方 API 校验 Run/Attempt、workflow、owner、SHA、实际步骤、artifact ID/digest、具名 XCTest/截图和设备构建回执。B 与 C 各记录实际 Mach-O 哈希，跨构建可能有非确定性 UUID；C 中 IPA 必须匹配 C 自身 .app。旧 P4.2、R3、AI02 均不能用于本轮。
 - 授权限 Public、标准免费 macos-15-intel；workflow_dispatch，confirm_free_quota=true、expected_sha=<冻结40位SHA>、mac_runner=macos-15-intel；B 不填 verification_run_id，C 填新 B 官方 run ID。普通向该新分支推送不启动三模式或旧 p31/p41；使用已登记路径 .github/workflows/p42-ios.yml，无须改旧分支或默认分支。本地工作未触发 B/C。候选文件 AI-English-Studio-Course-AI-unsigned.ipa。
 - 需要手机核对时，只核对交付 SHA-256、送签输入、签后 Bundle ID/版本和 App 内短码；不索取 Apple ID 密码、证书、Key、数据库或隐私内容，不要求卸载现有正式 App。真机、VoiceOver 朗读、录音路由、真实 DeepSeek 单独记验收，模拟结果不替代。
+
+## C 已正式生成并下载之后的离线复核
+
+从官方 C run 的 API/下载元数据独立取得 artifact digest、B/C run ID；不要把 ZIP 自己宣称的 SHA 作为预期值。以冻结源码检出执行以下只读命令（不联网、不提取到用户数据目录）：
+
+    python3 scripts/course_ai_identity.py delivery-audit --delivery <官方C下载.zip> --official-digest <官方外层64位SHA256> --sha <冻结源码40位SHA> --full-run <B-run-ID> --candidate-run <C-run-ID>
+
+此检查逐项核验外层 ZIP、内部 IPA、manifest、.sha256 和实际构建身份，输出可供签前核对的 IPA/可执行哈希；自身不证明提供 digest 的人或渠道是 GitHub。未成功时暂停交付，不用旧包或 R3 替代。
+
+## B 原生证据必须包含什么
+
+以生产冻结点 282b629a70b78354c1aea04d4767ca129c3d9ab5 逐文件清点（不是执行结果）：App hosted 126、Shell UI 36、CourseAssistantKit 独立 77，共 239 个 iOS XCTest；另有 59 个 macOS host XCTest、24 张截图、109 个课程资源。清单及权限门禁的最终 commit SHA 在申请/交付时外置记录，避免把自引用 SHA 硬写进源码。
+
+- iOS 模拟器：config/p1-required-xctests.json 与实际 .xcresult 的测试名称精确双向匹配；config/course-ai-ios-targets.json 另按 App hosted、Shell UI、独立 CourseAssistantKit 单元测试目标分别核对。原先 152 个 iOS 例被独立的 floor 名单保护。App hosted 真实课程组合用例是 CourseAIEndToEndTests/testRealCourseConsentMockTransportAndPersistentKnowledgeJourney；不访问真实 AI 服务。
+- macOS SwiftPM 数据库：config/p2-required-host-tests.json 与真实日志逐名核对，原有 52 个不删。包括正式 GRDB 写入、独立 sqlite3 进程只读复开，从 v5 升级、拒绝陈旧写入与失败仍可学习。
+- 截图：22 个历史视图加 CourseAI-BuildIdentityLarge、CourseAI-OfflineGuidance；必须从同一次模拟器 XCTest 取满24张并逐张复审，不把截屏当作手机实测。当前 App 导航对设置、AI 配置、课程入口、暂停和显式回原题作断言。
+- 工程：在固定 Xcode 16.4 (16F6) / iOS SDK 18.5 下由 XcodeGen 实际生成工程并复查真实入口、成员、支持的平台与精确依赖，证明完整 Debug 模拟器与 Release iPhoneOS device 构建。原有全量重启、课程资源审核保留。只有原先严格匹配的模拟器 AX 启动故障允许一个窄化的本次进程重试；必须全部具名 App hosted 通过且 UI 和其他套件未启动，绝不因失败用例、跳过、缺件而重跑掩盖。
+- Windows 只能实际执行 Python 工程、SQLite/子进程和工作流 lint 等；不能在 Windows 宣称执行过上述原生 XCTest、在装 App 的 VoiceOver 朗读、真网络或签装。C 不代替 B；纸面签装路径也不是手机验收。

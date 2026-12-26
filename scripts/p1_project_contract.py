@@ -80,7 +80,7 @@ for tid in root["targets"]:
     if name == NAME:
         entries=[f for f in sources if re.search(r"(?m)^\s*@main\b",(IOS/f).read_text(encoding="utf-8"))]
         require(entries==["SpikeApp/EnglishStudioSpikeApp.swift"] and
-                re.search(r"@main\s+struct\s+EnglishStudioSpikeApp\s*:\s*App\b",(IOS/entries[0]).read_text(encoding="utf-8")),
+                re.search(r"@main\s+(?:@MainActor\s+)?struct\s+EnglishStudioSpikeApp\s*:\s*App\b",(IOS/entries[0]).read_text(encoding="utf-8")),
                 "production SwiftUI entry drift")
     resources = sorted(phases["PBXResourcesBuildPhase"])
     require(resources == sorted(CONFIG["resourceRoots"][name]), f"unexpected resources for {name}: {resources}")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -98,8 +99,43 @@ def validate_ipa(path, sha, assets):
             data[name[len(prefix):]]=i
         return validate_payload(list(data), lambda n:z.read(data[n]), sha, assets)
 
+def check_delivery(path, sha, expected_digest, full_run, candidate_run, assets):
+    """Offline validation only. Caller independently obtains the official C artifact digest and run IDs."""
+    check(isinstance(expected_digest,str) and re.fullmatch(r"[0-9a-f]{64}",expected_digest),"supply official C download digest")
+    check(type(full_run) is int and type(candidate_run) is int and min(full_run,candidate_run)>0 and full_run!=candidate_run,"need B and later C run IDs")
+    h=hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda:f.read(1048576),b""):h.update(block)
+    actual=h.hexdigest()
+    check(actual==expected_digest,"download differs from GitHub artifact digest")
+    ipa=CONFIG["ipa"]
+    with zipfile.ZipFile(path) as z:
+        files={info.filename:info for info in z.infolist()}
+        check(len(files)==len(z.infolist()) and set(files)=={ipa,ipa+".sha256","package.json","BUILD-AND-INSTALL.txt"},
+              "not the isolated official delivery set")
+        for name,info in files.items():
+            check(not info.flag_bits&1 and stat.S_IFMT(info.external_attr>>16) in (0,stat.S_IFREG)
+                  and 0<info.file_size<=(256*1024*1024 if name==ipa else 256*1024),"unexpected artifact member")
+        raw=z.read(ipa); checksum=digest(raw)
+        check(z.read(ipa+".sha256").decode("ascii").strip()==checksum+"  "+ipa,"IPA checksum mismatch")
+        m=json.loads(z.read("package.json"))
+        receipt=validate_ipa(io.BytesIO(raw),sha,assets)
+        check(all(m.get(k)==v for k,v in {"sourceSha":sha,"sourceShort":sha[:12],"hostKind":HOST,"scheme":PRODUCT,
+            "repository":"DH-M/AI-EnglishStudio","ref":CONFIG["candidateRef"],"runId":str(candidate_run),"runAttempt":"1",
+            "bundleId":BUNDLE,"marketingVersion":CONFIG["version"],"buildNumber":CONFIG["build"],"sha256":checksum,
+            "sizeBytes":len(raw),"filename":ipa,"courseIdentity":receipt,"executableSha256":receipt["executableSha256"],
+            "signing":"unsigned","requiresLocalSigning":True}.items()),"manifest disagrees with downloaded candidate")
+        v=m.get("verification") or {}; previous=v.get("fullCourseIdentity") or {}
+        check(v.get("runId")==full_run and v.get("runAttempt")==1 and v.get("sha")==sha and v.get("runner")=="macos-15-intel"
+              and re.fullmatch(r"[0-9a-f]{64}",str(previous.get("executableSha256")))
+              and (previous|{"executableSha256":receipt["executableSha256"]})==receipt,
+              "download not linked to expected same-source Full")
+        return {"downloadSha256":actual,"ipaSha256":checksum,"fullRun":full_run,"candidateRun":candidate_run,**receipt}
+
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("action",choices=("device-audit","ipa-audit")); ap.add_argument("--ipa",type=Path); ap.add_argument("--sha"); args=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument("action",choices=("device-audit","ipa-audit","delivery-audit")); ap.add_argument("--ipa",type=Path); ap.add_argument("--sha")
+    ap.add_argument("--delivery",type=Path); ap.add_argument("--official-digest"); ap.add_argument("--full-run",type=int); ap.add_argument("--candidate-run",type=int)
+    args=ap.parse_args()
     if args.action=="device-audit":
         sha=os.environ["GITHUB_SHA"]
         check(subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()==sha,"wrong checkout")
@@ -107,6 +143,8 @@ def main():
         audit=validate_device(base/CONFIG["deviceDerived"]/"Build"/"Products"/"Release-iphoneos"/(PRODUCT+".app"),sha,rules(ROOT))
         dest=base/CONFIG["evidence"]/"course-ai-device.json"
         with dest.open("x", encoding="utf-8") as f: json.dump(audit,f,indent=2);f.write(chr(10))
+    elif args.action=="delivery-audit":
+        audit=check_delivery(args.delivery,args.sha,args.official_digest,args.full_run,args.candidate_run,rules(ROOT))
     else:
         audit=validate_ipa(args.ipa,args.sha,rules(ROOT))
     print(json.dumps(audit,sort_keys=True))

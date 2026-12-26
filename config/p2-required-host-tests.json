@@ -50,5 +50,12 @@
   "ListeningPracticeQueueTests/testOnlyEffectivePracticeOnThreeDistinctDaysUnlocksWithoutExtraXP",
   "ListeningPracticeQueueTests/testInterruptedAttemptKeepsV1HelpWhenFinishedUnderV2",
   "ListeningPracticeQueueTests/testFreeExplorationWritesOnlyIdempotentP2ObservationAndLeavesResumeUntouched",
-  "ListeningAudioHistoryTests/testV2SamFactSurvivesV3FailureRetryAndRetainsOriginalSource"
+  "ListeningAudioHistoryTests/testV2SamFactSurvivesV3FailureRetryAndRetainsOriginalSource",
+  "PersonalKnowledgeStoreTests/testCourseOnlyStillWorksAfterFailedUpgrade",
+  "PersonalKnowledgeStoreTests/testFreshProcessReadsCommittedKnowledgeOffline",
+  "PersonalKnowledgeStoreTests/testProfileIsolationAndConflictingWriters",
+  "PersonalKnowledgeStoreTests/testReceiptAndEditsSurviveReopen",
+  "PersonalKnowledgeStoreTests/testRollbackOnInvalidBatchAndCorruptRefusal",
+  "PersonalKnowledgeStoreTests/testV5UpgradePreservesLegacyInventory",
+  "PersonalKnowledgeStoreTests/testReleasedIssuerSnapshotCannotMutateReopenedOrUnrelatedStore"
 ]

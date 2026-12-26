@@ -27,7 +27,7 @@ import StudioData
         try head(try XCTUnwrap(HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,
             headerFields:["Content-Type":"text/event-stream"])))
         let content = messages.first?["role"] == "system" ?
-            #"{"cards":[{"title":"Shelf","explanation":"A board for books."}]}"# : "Local response"
+            #"{"cards":[{"title":"Reading","explanation":"A local study note."}]}"# : "Local response"
         let packet:[String:Any] = ["choices":[["index":0,"delta":["content":content]]]]
         let body = String(decoding:try JSONSerialization.data(withJSONObject:packet),as:UTF8.self)
         _ = try chunk(Data(("data: " + body + "\n\n").utf8))
@@ -45,6 +45,8 @@ final class CourseAIEndToEndTests: XCTestCase {
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false)
         defer { try? FileManager.default.removeItem(at:directory) }
         let dbURL=directory.appendingPathComponent("studio.sqlite")
+        let course=try P42FormalCourse.load()
+        let book=try XCTUnwrap(course.cards.first { $0.objectID == "book" })
         let session:UUID, cardID:UUID
         do {
             let db=try StudioDatabase(fileURL:dbURL)
@@ -63,28 +65,32 @@ final class CourseAIEndToEndTests: XCTestCase {
             let token=try XCTUnwrap(host.begin(at:p,actual:{p},available:{r.availability},requiresResume:true,
                 pause:{stops+=1},shownHint:nil))
             let ref=CourseReferenceV1(token:token,courseID:p.course,courseVersion:p.version,sceneID:p.scene,mode:p.mode,
-                phase:p.phase,knowledgeID:nil,displayTitle:p.title,visibleText:"The shelf.",helpPolicy:.visibleOnly)
+                phase:p.phase,knowledgeID:nil,displayTitle:p.title,visibleText:book.word,helpPolicy:.visibleOnly)
             XCTAssertTrue(r.openCourse(host:host,entry:.selection,token:token,reference:ref,currentToken:{host.currentToken}))
             XCTAssertEqual(stops,1); XCTAssertTrue(host.awaitingUser); XCTAssertTrue(wire.turns.isEmpty)
-            e.send(.freeText("Explain shelf."),using:binding)
+            e.send(.freeText("Explain this word."),using:binding)
             XCTAssertEqual(e.notice,.confirmConsent); XCTAssertTrue(wire.turns.isEmpty)
-            e.setSendingConsent(true); e.setExtractionConsent(true); e.send(.freeText("Explain shelf."),using:binding)
+            e.setSendingConsent(true); e.setExtractionConsent(true); e.send(.freeText("Explain this word."),using:binding)
             await settle(e)
             XCTAssertEqual(wire.turns.count,1)
-            XCTAssertTrue(try XCTUnwrap(wire.turns.first?.last?["content"]).hasSuffix("The shelf."))
+            XCTAssertTrue(try XCTUnwrap(wire.turns.first?.last?["content"]).hasSuffix(book.word))
             XCTAssertEqual(e.visibleExchanges.map(\.answer),["Local response"])
             session=try XCTUnwrap(e.sessionID); e.end(); e.end(); await settle(e)
             XCTAssertEqual(e.notice,.saved(1)); XCTAssertEqual(wire.turns.count,2)
-            let card=try XCTUnwrap(library.list(query:"Shelf").first); cardID=card.id
+            let card=try XCTUnwrap(library.list(query:"Reading").first); cardID=card.id
             XCTAssertEqual(card.source?.courseID,p.course)
+            XCTAssertEqual(card.courseExcerpt,book.word); XCTAssertNil(card.source?.knowledgeID)
+            XCTAssertEqual(StudioCourseSourceResolver.resolve(card,course:course)?.knowledgeID,book.knowledgeID)
             r.updateReachability(false); try cfg.setEnabled(false)
             try library.edit(id:card.id,expectedRevision:card.revision,
-                content:AI08CardContent(title:"My shelf",explanation:"Offline edit"),date:Date())
+                content:AI08CardContent(title:"My wording",explanation:"Offline edit"),date:Date())
             XCTAssertEqual(wire.turns.count,2)
         }
         let reopened=AI08KnowledgeRepository(backing:CourseAIKnowledgeBacking(database:try StudioDatabase(fileURL:dbURL)))
         let edited=try XCTUnwrap(reopened.list(query:"Offline edit").first)
-        XCTAssertEqual(edited.id,cardID); XCTAssertEqual(edited.content.title,"My shelf")
+        XCTAssertEqual(edited.id,cardID); XCTAssertEqual(edited.content.title,"My wording")
+        XCTAssertEqual(edited.courseExcerpt,book.word); XCTAssertNil(edited.source?.knowledgeID)
+        XCTAssertEqual(StudioCourseSourceResolver.resolve(edited,course:course)?.knowledgeID,book.knowledgeID)
         try reopened.delete(id:cardID,expectedRevision:edited.revision)
         let readOnly=AI08KnowledgeRepository(backing:CourseAIKnowledgeBacking(database:try StudioDatabase(readOnlyFileURL:dbURL)))
         XCTAssertTrue(try readOnly.list().isEmpty)

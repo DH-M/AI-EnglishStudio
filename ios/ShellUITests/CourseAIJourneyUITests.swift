@@ -15,17 +15,19 @@ final class CourseAIJourneyUITests: XCTestCase {
     @MainActor private func item(_ id: String, _ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
-    @MainActor private func tap(_ id: String, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let control = item(id,app)
+    @MainActor private func reveal(_ control:XCUIElement, in app:XCUIApplication) -> Bool {
         for up in [true,false] {
             for _ in 0..<6 {
-                if (control.exists || control.waitForExistence(timeout: 1)) && control.isHittable {
-                    XCTAssertTrue(control.isEnabled, id,file:file,line:line); control.tap(); return
-                }
+                if (control.exists || control.waitForExistence(timeout:1)) && control.isHittable { return true }
                 if up { app.swipeUp() } else { app.swipeDown() }
             }
         }
-        XCTFail("Required course control not reachable: " + id,file:file,line:line)
+        return control.exists && control.isHittable
+    }
+    @MainActor private func tap(_ id: String, _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let control=item(id,app)
+        guard reveal(control,in:app) else { return XCTFail("Required course control not reachable: " + id,file:file,line:line) }
+        XCTAssertTrue(control.isEnabled,id,file:file,line:line); control.tap()
     }
     @MainActor private func snap(_ a: XCUIApplication, _ name: String) {
         let shot = XCTAttachment(data:a.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png")
@@ -38,13 +40,14 @@ final class CourseAIJourneyUITests: XCTestCase {
         XCTAssertTrue(explore.waitForExistence(timeout:10)); explore.tap()
         tap("route.settings",a)
         let stamp=item("courseAI.buildIdentity",a)
-        for _ in 0..<7 { if stamp.exists && stamp.isHittable { break }; a.swipeUp() }
-        XCTAssertTrue(stamp.waitForExistence(timeout:4)); XCTAssertTrue(stamp.isHittable)
+        XCTAssertTrue(reveal(stamp,in:a))
         let revision=try XCTUnwrap(Bundle(for:Self.self).object(forInfoDictionaryKey:"StudioSourceRevision") as? String)
         XCTAssertNotNil(revision.range(of:"^[0-9a-f]{40}$",options:.regularExpression))
         XCTAssertEqual(stamp.value as? String,"com.dhm.aienglishstudio.spike|0.1|11|course-ai|" + String(revision.prefix(12)))
         snap(a,"CourseAI-BuildIdentityLarge")
         tap("courseAI.settings",a)
+        // Confirm the real provider configuration rendered, without enabling or issuing a request.
+        XCTAssertTrue(reveal(item("ai11.config.add",a),in:a))
         XCTAssertEqual(a.alerts.count,0)
     }
     @MainActor func testUnconfiguredAssistantReturnsToSameRealQuestionForExplicitContinue() {
@@ -52,6 +55,11 @@ final class CourseAIJourneyUITests: XCTestCase {
         tap("p42f.entry",a); tap("p42h.mode.listening",a); tap("p42h.menu.core",a)
         let first=item("p42f.step.S04a",a)
         XCTAssertTrue(first.waitForExistence(timeout:14))
+        let help=item("courseAI.open",a)
+        XCTAssertTrue(help.waitForExistence(timeout:8))
+        XCTAssertEqual(help.label,"向 AI 助手提问") // same label for floating and toolbar alternatives
+        XCTAssertGreaterThanOrEqual(help.frame.width,44)
+        XCTAssertGreaterThanOrEqual(help.frame.height,44)
         tap("courseAI.open",a)
         XCTAssertTrue(item("courseAI.unavailable",a).waitForExistence(timeout:8))
         XCTAssertFalse(item("ai11.chat.panel",a).exists)

@@ -179,7 +179,7 @@ final class StudioRepositoryTests: XCTestCase {
         for path in ["../private","/absolute","F:/stuff","foo//bar","a/./b","a\\b"] {XCTAssertThrowsError(try assets.insert(resource(path)))}
         let r=resource("Courses/marker.png");try assets.insert(r);XCTAssertEqual(try assets.resourceAsset(id:"r"),r)
         try knowledge.insert(word());try knowledge.insert(KnowledgeItem(id:"phrase",kind:.phrase,content:"a cup",meaning:"sample",difficulty:1,createdAt:1,updatedAt:1))
-        let pron=PronunciationEntry(id:"pron",knowledgeID:"w",ipa:"k蕦p",accent:"en-US",syllables:"cup",stress:"1",resourceID:nil,createdAt:1,updatedAt:1)
+        let pron=PronunciationEntry(id:"pron",knowledgeID:"w",ipa:"kʌp",accent:"en-US",syllables:"cup",stress:"1",resourceID:nil,createdAt:1,updatedAt:1)
         let rel=KnowledgeRelation(id:"rel",sourceID:"w",targetID:"phrase",kind:"component",createdAt:1,updatedAt:1)
         let example=ExampleUsage(id:"ex",knowledgeID:"w",text:"a cup",context:"fixture",source:"synthetic",createdAt:1,updatedAt:1)
         try knowledge.insert(pron);try knowledge.insert(rel);try knowledge.insert(example)
@@ -188,7 +188,7 @@ final class StudioRepositoryTests: XCTestCase {
     }
     func testImmutableCaptureAndTransactionalRemoval() throws {
         let s=try StudioDatabase(fileURL:file());try s.insert(profile())
-        let cap=CaptureRecord(id:"c",profileID:"p",inputMode:.text,rawText:"鍘熸枃 Test",createdAt:1,updatedAt:1)
+        let cap=CaptureRecord(id:"c",profileID:"p",inputMode:.text,rawText:"原文 Test",createdAt:1,updatedAt:1)
         try s.insert(cap)
         try s.insert(CorpusRevision(id:"r2",captureID:"c",kind:.correction,text:"Edited",source:"manual",ordinal:2,createdAt:3,updatedAt:3))
         try s.insert(CorpusRevision(id:"r1",captureID:"c",kind:.transcript,text:"Transcribed",source:"local",ordinal:1,createdAt:2,updatedAt:2))

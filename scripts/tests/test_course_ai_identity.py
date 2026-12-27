@@ -20,6 +20,10 @@ def binary(platform=2, signature=False, crypt=0):
     return struct.pack("<8I",0xfeedfacf,0x100000c,0,2,3 if signature else 2,len(commands),0,0)+commands
 
 class CourseIdentityTests(unittest.TestCase):
+    def test_no_configured_simulator_entry_in_device_binary(self):
+        for marker in (b"--configured-dock14", b"FixtureTransport14", b"configuredDock14"):
+            with self.assertRaisesRegex(ValueError,"simulator fixture"):
+                I.executable(binary()+marker)
     def setUp(self):
         self.info={"CFBundleIdentifier":I.BUNDLE, "CFBundleExecutable":I.PRODUCT,"CFBundleVersion":"12","CFBundleShortVersionString":"0.1",
         "CFBundleDisplayName":"AI English Studio","CFBundlePackageType":"APPL","DTSDKName":"iphoneos18.5","DTPlatformName":"iphoneos",

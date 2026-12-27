@@ -19,8 +19,8 @@ from p42_build import VerificationError, verify_candidate
 UID="576ad35f-b201-478d-8e13-0bdc51e31d20"
 def reports():
     d={"deviceId":UID.upper(),"modelName":"iPhone 12","platform":"iOS Simulator","osVersion":"18.5","architecture":"x86_64"}
-    counts={"passedTests":3,"expectedFailures":0,"skippedTests":0,"failedTests":0}
-    summary={"result":"Passed","testFailures":[],"totalTestCount":3,**counts,"devicesAndConfigurations":[{"device":d,**counts}]}
+    counts={"passedTests":len(f.CASES),"expectedFailures":0,"skippedTests":0,"failedTests":0}
+    summary={"result":"Passed","testFailures":[],"totalTestCount":len(f.CASES),**counts,"devicesAndConfigurations":[{"device":d,**counts}]}
     bundles={}
     for case in f.CASES:
         target,rest=case.split("/",1)
@@ -133,6 +133,12 @@ class FocusedModes(unittest.TestCase):
         step3="[2026-12-27 09:16:12 +0000] Status=3, isTerminal=NO, Elapsed=05:12.\n"
         step4="[2026-12-27 09:17:40 +0000] Status=4, isTerminal=NO, Elapsed=06:40.\n"
         self.assertEqual(self.boot_monitor([log,step3,step4,""],expected="hard limit"), (420,1))
+
+    def test_empty_and_r5_only_selection_cannot_pass(self):
+        for cases in ((),(f.SMOKE,f.JADE,f.SWITCH)):
+            with patch.object(f,"CASES",cases),self.assertRaises(VerificationError):
+                tree,summary=reports()
+                f.verify_cases(tree,summary,UID)
 
     def test_fixed_selection_summary_and_target_urls(self):
         t,s=reports();self.assertEqual(f.verify_cases(t,s,UID),sorted(f.CASES));f.check_inventory()
@@ -256,14 +262,14 @@ class FocusedModes(unittest.TestCase):
                     import struct, zlib
                     def chunk(kind,data):
                         return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
-                    raw=(b"\0"+bytes([len(n)])*1170)*2532
+                    raw=(b"\0"+bytes([sum(n.encode())%256])*1170)*2532
                     image=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1170,2532,8,0,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
                     (dest/(n+".png")).write_bytes(image)
                     rows.append({"suggestedHumanReadableName":n,"exportedFileName":n+".png"})
                 (dest/"manifest.json").write_text(json.dumps([{"testIdentifierURL":uri,"attachments":rows}]))
             with patch.object(f,"focused_context"),patch.object(f,"evidence",return_value=out),patch.object(f.subprocess,"run",side_effect=export) as tool:
-                f.inspect();self.assertEqual(tool.call_count,2)
-                self.assertEqual(len(json.loads((out/"focused-result.json").read_bytes())["screenshots"]),6)
+                f.inspect();self.assertEqual(tool.call_count,len(f.SHOTS))
+                self.assertEqual(len(json.loads((out/"focused-result.json").read_bytes())["screenshots"]),12)
             (out/"focused-shots").rename(out/"prior")
             def foreign(cmd,**kw):
                 export(cmd,**kw)

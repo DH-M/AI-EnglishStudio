@@ -10,7 +10,7 @@ import zipfile
 
 from course_ai_identity import BUNDLE, CONFIG, ROOT, validate_ipa
 from p1_assets import rules, unique
-from phase12_focused import CASES, RUNNER, UNVERIFIED, unverified_inventory
+from phase12_focused import SCHEMA, SHOTS, CASES, RUNNER, UNVERIFIED, unverified_inventory
 
 FILENAME="AI-English-Studio-Course-AI-Experience-unsigned.ipa"
 
@@ -43,6 +43,12 @@ def audit(path, sha, outer_digest, focus_run, exp_run, receipt_digest, evidence_
             "artifactKind":"focused-experience-only","formalCandidate":False,"fullVerified":False,"notVerified":UNVERIFIED,"notVerifiedInventory":unverified_inventory()}
     check(all(row.get(k)==v for k,v in checks.items()),"experience manifest disagrees with actual app or scope")
     v=row.get("verification") or {}
+    images=v.get("screenshots",{})
+    expected={name:case for case,names in SHOTS.items() for name in names}
+    check(v.get("scopeSchema")==SCHEMA and set(images)==set(expected) and
+          all(images[n].get("case")==case and re.fullmatch("[0-9a-f]{64}",images[n].get("sha256",""))
+              for n,case in expected.items()) and len({img["sha256"] for img in images.values()})==len(expected),
+          "invalid focused screenshot inventory")
     check(v.get("mode")=="focused" and v.get("runId")==focus_run and v.get("runAttempt")==1 and v.get("sha")==sha
           and v.get("runner")==RUNNER and v.get("receiptDigest")=="sha256:"+receipt_digest and
           v.get("evidence",{}).get("digest")=="sha256:"+evidence_digest and v.get("cases")==sorted(CASES) and

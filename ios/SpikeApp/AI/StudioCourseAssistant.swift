@@ -70,7 +70,7 @@ import CourseAssistantKit
         } }
     }
     #if DEBUG && targetEnvironment(simulator)
-    /// Hosted XCTest only, no launch argument or product navigation can install a runtime.
+    var configuredFixture14 = false
     /// Use an explicitly isolated temporary workspace and mock transport, never the device vault.
     func installTestRuntime12(_ supplied:AI08CourseRuntime) { precondition(runtime==nil);runtime=supplied }
     #endif
@@ -79,6 +79,15 @@ import CourseAssistantKit
         if let runtimeLoad { return try await runtimeLoad.value }
         let task = Task { @MainActor () throws -> AI08CourseRuntime in
             let directory = try await workspace.assistantConfigurationDirectory()
+            #if DEBUG && targetEnvironment(simulator)
+            if configuredFixture14 {
+                try await prepareLibrary()
+                let pair=try await AI08CourseRuntime.configuredDock14(directory:directory,repository:library)
+                installTestRuntime12(pair.0)
+                dock.installTestVoice12(pair.1)
+                return pair.0
+            }
+            #endif
             let runtime = try AI08CourseRuntime(supportDirectory: directory, repository:library,
                 captureBusy: { [weak capture = self.capture] in capture?.isBusy ?? true }, online:false)
             self.runtimeObservation = runtime.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -117,7 +126,16 @@ import CourseAssistantKit
         activePage?.invalidate()
         runtime?.pageChanged(); activePage = nil
     }
+    private var permissionSheet = false
     func sceneChanged(_ phase: ScenePhase) {
+        // Keep only a pending authorization. Never resume capture from a scene callback.
+        if phase == .inactive, dock.voice?.phase == .authorizing {
+            permissionSheet=true
+            dock.voice?.permissionSheetInactive()
+            return
+        }
+        if phase == .active && permissionSheet { permissionSheet=false; return }
+        permissionSheet=false
         if phase == .active { runtime?.foreground(); dock.foreground(true) }
         else { dock.foreground(false); revokeCurrentPage(); runtime?.background() }
     }

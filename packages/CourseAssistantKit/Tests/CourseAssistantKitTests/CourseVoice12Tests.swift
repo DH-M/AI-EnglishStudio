@@ -180,6 +180,44 @@ import XCTest
         f.voice.cancelTurn();now(.voiceActivity);now(.final("previous audio",confident:true))
         XCTAssertEqual(f.wire.calls.count,2);f.voice.end()
     }
+    func testRestrictedStrategyReadSwitchAndLateCancellation() async throws {
+        let f=VoiceFixture12(.s08), v=f.voice
+        XCTAssertFalse(f.engine.allowsFreeText)
+        v.startVoice(); XCTAssertEqual(f.io.authCount,0)
+        v.readTextAloud=true; v.sendStudyStrategy(); v.sendStudyStrategy()
+        await f.until {f.wire.calls.count==1}
+        XCTAssertEqual(f.wire.calls[0].messages,[.init(role:.user,content:CourseOutboundPolicyV1.strategyQuestion)])
+        XCTAssertTrue(f.io.speech.isEmpty)
+        f.wire.complete(0,"**Practice** slowly.")
+        await f.until {f.io.speech.count==1}
+        XCTAssertEqual(f.io.speech,["Practice slowly."])
+        f.io.starts[0]();XCTAssertEqual(v.phase,.speaking);f.io.dones[0](true)
+        v.readTextAloud=false; v.sendStudyStrategy()
+        await f.until {f.wire.calls.count==2}
+        f.wire.complete(1,"silent");await f.until {v.phase == .paused}
+        XCTAssertEqual(f.io.speech.count,1)
+        v.readTextAloud=true;v.sendStudyStrategy()
+        await f.until {f.wire.calls.count==3}
+        v.cancelTurn(); f.wire.complete(2,"late")
+        await Task.yield()
+        XCTAssertEqual(f.io.speech.count,1);XCTAssertEqual(f.engine.visibleExchanges.count,2)
+        XCTAssertTrue(f.io.reads.isEmpty);v.end()
+    }
+    func testLocalLanguageFailureKeepsTextAvailable() async throws {
+        let f=VoiceFixture12()
+        f.io.authError = .microphone; f.voice.startVoice()
+        await f.until {f.voice.phase == .failed}
+        XCTAssertTrue(f.voice.statusText.contains("麦克风"))
+        f.io.authError = .locale; f.voice.startVoice()
+        await f.until {f.voice.phase == .failed}
+        XCTAssertTrue(f.voice.statusText.contains("换语言"))
+        XCTAssertTrue(f.io.reads.isEmpty);XCTAssertTrue(f.wire.calls.isEmpty)
+        f.voice.sendText("中文 and English")
+        await f.until {f.wire.calls.count==1}
+        f.wire.complete(0,"ok");await f.until {f.voice.phase == .paused}
+        f.voice.end()
+        XCTAssertTrue(f.engine.endDetail.contains("未开启提炼"))
+    }
     func testMissingReferenceAndRestrictedPageCannotReuseOldAnswerOrLateSpeech() async throws {
         let f=VoiceFixture12();let r=try await f.start()
         f.engine.removeReference();r(.voiceActivity);r(.final("reference changed",confident:true))

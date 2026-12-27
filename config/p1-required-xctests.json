@@ -256,5 +256,11 @@
   "CourseAIJourneyUITests/testJadeDockThreeFormsKeepCourseNavigationReachable",
   "CourseAIEndToEndTests/testDockCollapseAndRetargetPreserveSessionWithoutSendingOldContext",
   "CourseVoice12Tests/testApprovedHumanContextMatchesPreviewAndCannotLeakIDsAfterWithdrawalOrRestriction",
-  "StudioDock12Tests/testRevokedWriteAdmissionCancelsPendingOpenBeforeAnyRuntimeOrSend"
+  "StudioDock12Tests/testRevokedWriteAdmissionCancelsPendingOpenBeforeAnyRuntimeOrSend",
+  "CourseAIJourneyUITests/testConfiguredKeyboardAndLongReply",
+  "CourseAIJourneyUITests/testConfiguredLargeVoiceSwitchAndReopen",
+  "CourseAIJourneyUITests/testConfiguredRestrictedListeningHelp",
+  "CourseAIEndToEndTests/testDockPermissionInactiveBackgroundAndFreshReopen",
+  "CourseVoice12Tests/testRestrictedStrategyReadSwitchAndLateCancellation",
+  "CourseVoice12Tests/testLocalLanguageFailureKeepsTextAvailable"
 ]

@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Sources" / "CourseAssistantKit"
 TEST = ROOT / "Tests" / "CourseAssistantKitTests"
-NAMES = set('AI08ConfigPanel AI08ConfigPresentation AI08ConfigStore AI08Credentials AI08DeepSeekProvider AI08DeepSeekSSE AI08DeepSeekTransport AI08Extraction AI08KnowledgeRepository AI08KnowledgeView AI08OverlayGeometry AI08OverlayPanel AI08Provider AI08SessionEngine CourseContractV1 AI08CourseRuntime CourseVoice12 CourseVoice12Contract DeviceCourseVoiceIO12'.split())
+NAMES = set('AI08ConfigPanel AI08ConfigPresentation AI08ConfigStore AI08Credentials AI08DeepSeekProvider AI08DeepSeekSSE AI08DeepSeekTransport AI08Extraction AI08KnowledgeRepository AI08KnowledgeView AI08OverlayGeometry AI08OverlayPanel AI08Provider AI08SessionEngine CourseContractV1 AI08CourseRuntime CourseVoice12 CourseVoice12Contract DeviceCourseVoiceIO12 ConfiguredDock14'.split())
 
 def read(name): return (SRC / (name + '.swift')).read_text(encoding='utf-8-sig')
 def git_sha(text):
@@ -27,6 +27,14 @@ class CourseKitBoundary(unittest.TestCase):
         for token in ('AI08HostFixture','AI08SessionRuntime','AI08PrototypeLauncher','AI08MemoryKnowledgeBacking','AI08OverlayPrototype','AI08SessionLocalUITestHost','@main','@testable import','import XCTest','shared-fixture','fixture-room'):
             self.assertNotIn(token,text)
         self.assertTrue((TEST/'Support'/'AI08HostFixture.swift').is_file());self.assertTrue((TEST/'Support'/'AI08MemoryKnowledgeBacking.swift').is_file())
+    def test_configured_simulator_only(self):
+        fixture=read('ConfiguredDock14').strip()
+        self.assertTrue(fixture.startswith('#if DEBUG && targetEnvironment(simulator)\n'))
+        self.assertTrue(fixture.endswith('#endif'))
+        self.assertEqual(fixture.count('#'),2)
+        for token in ('URLSession','AI08DeviceVault','DeviceCourseVoiceIO12','setSendingConsent','setExtractionConsent'):
+            self.assertNotIn(token,fixture)
+        self.assertIn('transport:wire',fixture)
     def test_no_external_package_or_remote_build_dependency(self):
         p=(ROOT/'Package.swift').read_text(encoding='utf-8-sig');self.assertNotIn('.package(',p)
         self.assertIn('.target(name: "CourseAssistantKit")',p);self.assertIn('.testTarget(',p)
@@ -86,7 +94,7 @@ class CourseKitBoundary(unittest.TestCase):
         baseline=[n for n in actual if not n.startswith('CourseVoice12Tests.')]
         self.assertEqual(len(baseline),77)
         self.assertEqual(hashlib.sha256(('\n'.join(baseline)+'\n').encode()).hexdigest(),'729027207a840c126c9e045d19f53ea445497082c097b25ed0b28edadc3bdcba')
-        self.assertEqual(len(actual),90)
+        self.assertEqual(len(actual),92)
     def test_voice12_audio_stays_on_device_and_model_uses_original_guarded_send(self):
         io=read('DeviceCourseVoiceIO12'); app=read('CourseVoice12')
         for t in ('supportsOnDeviceRecognition','r.isAvailable','request.requiresOnDeviceRecognition=true',
@@ -96,7 +104,11 @@ class CourseKitBoundary(unittest.TestCase):
             self.assertIn(t,io)
         for t in ('URLSession','credential(for:', 'FileManager','AVAudioRecorder','write(to:','SpeechAnalyzer'):
             self.assertNotIn(t,io)
-        self.assertEqual(app.count('engine.send('),1)
+        self.assertEqual(app.count('engine.send('),2)
+        fixed=app.split('public func sendStudyStrategy()',1)[1].split('private func trackRequest',1)[0]
+        for t in ('!engine.allowsFreeText','guard pin()', 'engine.send(.studyStrategy,using:b)', 'trackRequest(voice:false)'):
+            self.assertIn(t,fixed)
+        self.assertNotIn('.freeText',fixed)
         submit=app.split('private func submit(',1)[1].split('private func engineChanged',1)[0]
         for t in ('stillAllowed','engine.previewReference == nil','engine.allowsFreeText','engine.send(.freeText(q),using:b)'):
             self.assertIn(t,submit)

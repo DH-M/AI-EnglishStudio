@@ -264,6 +264,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
             }
             changed(); self.host = host; self.receipt = lease; self.currentToken = currentToken; self.referenceIsCurrent = referenceIsCurrent
             self.reference = reference; includesReference = reference.map { !removedReferences.contains(RemovedReference($0)) } ?? false
+            if sessionID == nil { notice = .ready; endDetail="" }
             isPresented = true; userInteracted(); return true
         }
     }
@@ -491,6 +492,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     }
 
     /// Closes in-memory chat immediately. One locked binding, one extraction, no retry queue.
+    public private(set) var endDetail = ""
     public func end() {
         guard !isEnding else { return }
         guard let id = sessionID, let locked = binding else {
@@ -499,6 +501,8 @@ public final class AI08SessionEngine: AI08SessionObservable {
         }
         let completed = exchanges.filter { !locallyRetainedOnly.contains($0.id) && $0.referenceIsCurrent?() != false }, canExtract = isForeground && extractionConsent &&
             (!isPresented || hasLivePresentation) && valid(locked) && availability() == .ready && canRequestExtraction
+        endDetail = !extractionConsent ? "对话已结束，未开启提炼。" :
+            completed.isEmpty ? "没有可提炼的完整问答。" : "提炼未完成，不会自动补发。"
         discard(status: completed.isEmpty ? .noNewCards : .notSaved,
                 retainExtractionGrant: !completed.isEmpty && canExtract)
         guard !completed.isEmpty, canExtract, let sink else { return }
@@ -542,12 +546,14 @@ public final class AI08SessionEngine: AI08SessionObservable {
                 }
                 guard self.canFinish(id, locked) else { return }
                 guard self.extractionSourcesAreCurrent?() != false else { self.discard(status:.notSaved); return }
+                _ = try AI08ExtractionValidator.cards(from:Data(result.utf8))
+                self.endDetail = "知识点保存失败，请检查本机存储。"
                 let outcome = try sink.acceptExtraction(sessionID: id, response: Data(result.utf8),
                                                         context: context, createdAt: Date())
                 switch outcome {
                 case .saved(let n) where (1...3).contains(n): self.discard(status: .saved(n))
                 case .saved: self.discard(status: .notSaved)
-                case .noNewCards, .alreadyHandled: self.discard(status: .noNewCards)
+                case .noNewCards, .alreadyHandled: self.endDetail="没有新增知识点。"; self.discard(status: .noNewCards)
                 }
             } catch { if self.extractionID == id { self.discard(status: .notSaved) } }
         }

@@ -41,8 +41,11 @@ import StudioData
     var spoke:(@MainActor (Bool)->Void)?
     var quiet:(@MainActor ()->Void)?
     var listens=0,grants=0
+    var delay=false
+    var grant:CheckedContinuation<Void,Never>?
     func authorize(locale:String,stillAllowed:@escaping @MainActor ()->Bool) async throws {
         guard stillAllowed() else {throw VoiceProblem12.cancelled};grants+=1
+        if delay { await withCheckedContinuation { grant=$0 } }
     }
     func listen(locale:String,receive:@escaping @MainActor (VoiceInput12)->Void) throws {input=receive;listens+=1}
     func finishInput(){}
@@ -57,6 +60,52 @@ final class CourseAIEndToEndTests: XCTestCase {
         XCTAssertFalse(e.isReceiving); XCTAssertFalse(e.isEnding)
     }
     #if DEBUG && targetEnvironment(simulator)
+    @MainActor func testDockPermissionInactiveBackgroundAndFreshReopen() async throws {
+        let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {try? FileManager.default.removeItem(at:tmp)}
+        let center=StudioCourseAssistant(workspace:StudioWorkspace(support:{tmp}))
+        try await center.prepareLibrary()
+        let (rt,_)=try await AI08CourseRuntime.configuredDock14(directory:tmp,repository:center.library)
+        center.installTestRuntime12(rt)
+        let dock=center.dock, host=StudioCourseHost(), io=DockFixtureIO12()
+        let voice=CourseVoice12(engine:rt.engine,selection:{rt.selection()},available:{rt.availability},io:io)
+        dock.installTestVoice12(voice)
+        let point=StudioCoursePoint(scene:"my-room",mode:.exploration,phase:.exploration,title:"Today")
+        dock.mount(.init(host:host,point:{point},admit:{true},requiresResume:false,pause:{},hint:nil,shownHint:nil,card:nil))
+        func waitUntil(_ ready:()->Bool) async {
+            let deadline=Date().addingTimeInterval(5)
+            while !ready() && Date()<deadline {await Task.yield()}
+            XCTAssertTrue(ready())
+        }
+        dock.open(host.pageID)
+        await waitUntil { !dock.pending }
+        rt.engine.setSendingConsent(true)
+        io.delay=true; voice.startVoice()
+        await waitUntil {io.grant != nil}
+        center.sceneChanged(.inactive)
+        io.grant?.resume();io.grant=nil
+        await waitUntil {voice.phase == .paused}
+        center.sceneChanged(.active)
+        XCTAssertTrue(voice.statusText.contains("权限已允许"))
+        XCTAssertEqual(io.listens,0)
+        io.delay=false; voice.resumeVoice()
+        await waitUntil {io.listens==1}
+        let old=try XCTUnwrap(io.input)
+        dock.end();dock.open(host.pageID)
+        await waitUntil {!dock.pending}
+        old(.voiceActivity); old(.final("old",confident:true))
+        XCTAssertEqual(voice.phase,.idle);XCTAssertNil(voice.conversationID);XCTAssertEqual(io.listens,1)
+        rt.engine.setSendingConsent(true);voice.startVoice()
+        await waitUntil {io.listens==2}
+        voice.pause();io.delay=true;voice.resumeVoice()
+        await waitUntil {io.grant != nil}
+        center.sceneChanged(.inactive);center.sceneChanged(.background)
+        io.grant?.resume();io.grant=nil
+        center.sceneChanged(.active)
+        await waitUntil {!dock.pending}
+        XCTAssertNil(io.input);XCTAssertEqual(io.listens,2);XCTAssertNil(io.spoke)
+        dock.end()
+    }
     @MainActor func testDockCollapseAndRetargetPreserveSessionWithoutSendingOldContext() async throws {
         let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:tmp,withIntermediateDirectories:false)

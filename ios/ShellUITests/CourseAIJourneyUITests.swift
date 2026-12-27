@@ -2,12 +2,13 @@ import XCTest
 
 /// Native, product entry points only. Never supply a provider key or select a paid action.
 final class CourseAIJourneyUITests: XCTestCase {
-    @MainActor private func launch(large: Bool = false) -> XCUIApplication {
+    @MainActor private func launch(large: Bool = false, configured:Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         let suite = UUID().uuidString.lowercased()
         app.launchArguments = ["--p3-course-test", suite]
         app.launchEnvironment["P41_UI_SUITE"] = suite
+        if configured { app.launchArguments.append("--configured-dock14") }
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
         return app
@@ -133,5 +134,109 @@ final class CourseAIJourneyUITests: XCTestCase {
         XCTAssertFalse(item("p42f.step.S04b",a).exists)
         XCTAssertFalse(resume.exists)
         XCTAssertEqual(a.alerts.count,0)
+    }
+    @MainActor private func consent14(_ app:XCUIApplication) {
+        tap("courseAI.open",app)
+        let toggle=item("courseAI.consent",app)
+        XCTAssertTrue(toggle.waitForExistence(timeout:8))
+        let scroll=item("courseAI.messages",app)
+        for _ in 0..<6 {
+            if toggle.isHittable && scroll.frame.contains(CGPoint(x:toggle.frame.midX,y:toggle.frame.midY)) {break}
+            scroll.swipeUp()
+        }
+        XCTAssertTrue(toggle.isHittable)
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout:4))
+    }
+    @MainActor private func type14(_ text:String, in a:XCUIApplication) {
+        let field=item("courseAI.input",a), kb=a.keyboards.firstMatch
+        XCTAssertTrue(field.isHittable)
+        field.tap()
+        XCTAssertTrue(kb.waitForExistence(timeout:5))
+        a.typeText(text)
+        for id in ["courseAI.input","courseAI.send","courseAI.done"] {
+            let control=item(id,a)
+            XCTAssertTrue(control.isHittable && control.isEnabled,id)
+            XCTAssertTrue(a.frame.contains(control.frame),id)
+            XCTAssertLessThanOrEqual(control.frame.maxY,kb.frame.minY,id)
+        }
+    }
+    @MainActor func testConfiguredKeyboardAndLongReply() {
+        let a=launch(configured:true)
+        consent14(a)
+        XCTAssertEqual(a.buttons["courseAI.resize"].label,"放大")
+        type14("hello",in:a)
+        snap(a,"Dock14-Keyboard")
+        tap("courseAI.send",a)
+        let answer=a.staticTexts.matching(NSPredicate(format:"label ENDSWITH %@", "第一轮完成")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout:6))
+        XCTAssertFalse(answer.label.contains("**"))
+        XCTAssertTrue(a.keyboards.firstMatch.waitForNonExistence(timeout:5))
+        let messages=item("courseAI.messages",a)
+        XCTAssertGreaterThan(answer.frame.height,messages.frame.height)
+        snap(a,"Dock14-LongReply")
+        let y=answer.frame.minY
+        messages.swipeDown()
+        XCTAssertGreaterThan(answer.frame.minY,y)
+        tap("courseAI.options",a)
+        XCTAssertTrue(a.switches["朗读文字回答"].waitForExistence(timeout:4))
+        XCTAssertTrue(item("courseAI.input",a).isHittable)
+        tap("courseAI.options",a)
+        XCTAssertTrue(a.switches["朗读文字回答"].waitForNonExistence(timeout:4))
+        type14("again",in:a)
+        tap("courseAI.done",a)
+        XCTAssertTrue(a.keyboards.firstMatch.waitForNonExistence(timeout:5))
+        snap(a,"Dock14-Dismissed")
+        tap("courseAI.send",a)
+        XCTAssertTrue(a.staticTexts["第二轮完成"].waitForExistence(timeout:6))
+        XCTAssertTrue(a.staticTexts["第二轮完成"].isHittable)
+        reopen14(a)
+        tap("courseAI.collapse",a)
+        XCTAssertTrue(a.tabBars.buttons["探索"].isHittable)
+    }
+    @MainActor private func reopen14(_ a:XCUIApplication) {
+        tap("courseAI.end",a)
+        XCTAssertEqual(a.descendants(matching:.any).matching(identifier:"courseAI.open").count,1)
+        tap("courseAI.open",a)
+        XCTAssertTrue(item("courseAI.input",a).waitForExistence(timeout:6))
+        XCTAssertEqual(item("courseAI.voice.status",a).label,"尚未收音，点开启语音或打字。")
+        XCTAssertEqual(a.buttons.matching(identifier:"courseAI.end").count,1)
+        XCTAssertFalse(item("courseAI.open",a).exists)
+    }
+    @MainActor func testConfiguredLargeVoiceSwitchAndReopen() {
+        let a=launch(large:true,configured:true)
+        consent14(a)
+        tap("courseAI.voice.start",a)
+        XCTAssertTrue(a.staticTexts["正在听，可慢慢说。"].waitForExistence(timeout:4))
+        tap("courseAI.collapse",a)
+        tap("courseAI.open",a)
+        XCTAssertTrue(a.staticTexts["正在听，可慢慢说。"].exists)
+        a.buttons["改用文字"].tap()
+        type14("hello",in:a)
+        snap(a,"Dock14-LargeKeyboard")
+        tap("courseAI.done",a)
+        reopen14(a)
+        snap(a,"Dock14-Reopened")
+    }
+    @MainActor func testConfiguredRestrictedListeningHelp() {
+        let a=launch(configured:true)
+        tap("p42f.entry",a); tap("p42h.mode.listening",a); tap("p42h.menu.core",a)
+        let first=item("p42f.step.S04a",a)
+        XCTAssertTrue(first.waitForExistence(timeout:14))
+        consent14(a)
+        XCTAssertTrue(a.staticTexts["当前为未答题，只提供本题提示和通用方法。"].exists)
+        XCTAssertFalse(item("courseAI.input",a).exists)
+        tap("courseAI.resize",a)
+        tap("courseAI.strategy",a)
+        XCTAssertTrue(a.staticTexts["先听一遍，再跟读。"].waitForExistence(timeout:6))
+        tap("courseAI.showHint",a)
+        XCTAssertTrue(item("courseAI.hint",a).waitForExistence(timeout:4))
+        XCTAssertTrue(item("courseAI.hint",a).isHittable)
+        XCTAssertFalse(item("courseAI.showHint",a).exists)
+        snap(a,"Dock14-Restricted")
+        tap("courseAI.end",a)
+        if item("courseAI.resume",a).exists {tap("courseAI.resume",a)}
+        XCTAssertTrue(first.exists)
+        XCTAssertFalse(item("p42f.step.S04b",a).exists)
     }
 }

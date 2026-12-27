@@ -96,6 +96,15 @@ private func ai08InlineText(_ source: String) -> Text {
     return result
 }
 
+extension AI08SessionEngine {
+    public var terminalCaption:String {
+        switch notice {
+        case .noNewCards,.notSaved: return endDetail.isEmpty ? notice.caption : endDetail
+        default: return notice.caption
+        }
+    }
+}
+
 extension AI08SessionNotice {
     public var caption: String {
         switch self {

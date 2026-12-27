@@ -24,11 +24,40 @@ RUNNER = "macos-15-intel"
 SMOKE = "EnglishStudioSpikeTests/LaunchProbeTests/testSpikeEntryLoadsInNativeAppHost"
 JADE = "EnglishStudioShellUITests/CourseAIJourneyUITests/testJadeDockThreeFormsKeepCourseNavigationReachable"
 SWITCH = "EnglishStudioShellUITests/P42PrototypeUITests/testListeningAssistanceAndTapPlacementPersistAcrossRelaunch"
-CASES = (SMOKE, JADE, SWITCH)
+KEYBOARD = "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredKeyboardAndLongReply"
+LARGE = "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredLargeVoiceSwitchAndReopen"
+RESTRICTED = "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredRestrictedListeningHelp"
+LIFECYCLE = "EnglishStudioSpikeTests/CourseAIEndToEndTests/testDockPermissionInactiveBackgroundAndFreshReopen"
+SESSION = "EnglishStudioSpikeTests/CourseAIEndToEndTests/testDockCollapseAndRetargetPreserveSessionWithoutSendingOldContext"
+PACKAGE = (
+    "AI08KnowledgeTests/testEndToEndSameModelExtractionWritesOnlyValidatedCardsAndTrueStatus",
+    "AI08SessionTests/testDeniedCancelledAndStaleHelpNeverBecomeRenderableOrRecorded",
+    "AI08SessionTests/testRevokedExtractionConsentSurvivesReopenManualAndExpiryWithoutCall",
+    "CourseVoice12Tests/testApprovedHumanContextMatchesPreviewAndCannotLeakIDsAfterWithdrawalOrRestriction",
+    "CourseVoice12Tests/testClearExitStopsOnceAndDiscussionOfCommandIsAnOrdinaryQuestion",
+    "CourseVoice12Tests/testCoursePlaybackAndRecordingHaveIndependentPriorityAndRejectCapturedAudio",
+    "CourseVoice12Tests/testEarlySystemFinalPreservesThinkingPauseAndAppendsFollowingSegment",
+    "CourseVoice12Tests/testLocalLanguageFailureKeepsTextAvailable",
+    "CourseVoice12Tests/testMissingReferenceAndRestrictedPageCannotReuseOldAnswerOrLateSpeech",
+    "CourseVoice12Tests/testModeSwitchAndCancelIgnoreStaleSpeechAndLateProviderCompletion",
+    "CourseVoice12Tests/testNoGrantNoDevicePermissionAndLatePermissionCannotStartAfterBackground",
+    "CourseVoice12Tests/testNoisePartialAndLowConfidenceNeverSendOrSilentlyEnd",
+    "CourseVoice12Tests/testPermissionDeniedLeavesDeviceSilentAndTextStillUsesOriginalEngine",
+    "CourseVoice12Tests/testRestrictedStrategyReadSwitchAndLateCancellation",
+    "CourseVoice12Tests/testRevokingModelOrSendingConsentNeverAllowsAutoResume",
+    "CourseVoice12Tests/testSynthesisCancellationAndAudioInterruptionRequireExplicitRecovery",
+    "CourseVoice12Tests/testTwoHandsFreeTurnsWaitForCompletedReplyThenSpeechFinishBeforeMicRearms",
+    "CourseVoice12Tests/testWaitAndAmbiguousExitStayLocalUntilExplicitContinueOrEnd",
+)
+CASES = (SMOKE, JADE, SWITCH, KEYBOARD, LARGE, RESTRICTED, LIFECYCLE, SESSION,
+         *("CourseAssistantKitAcceptanceTests/"+case for case in PACKAGE))
 SHOTS = {JADE: ("Course12-JadeOrb", "Course12-Compact", "Course12-Expanded"),
+         KEYBOARD: ("Dock14-Keyboard","Dock14-LongReply","Dock14-Dismissed"),
+         LARGE: ("Dock14-LargeKeyboard","Dock14-Reopened"),
+         RESTRICTED: ("Dock14-Restricted",),
          SWITCH: ("Focused-Reward-On", "Focused-Reward-Off", "Focused-Reward-AfterRelaunch")}
-SCHEMA = "course-ai.focused.v1"
-UNVERIFIED = ["Full 258-case iOS suite", "59 SwiftPM/GRDB host tests", "27-image Full visual inventory",
+SCHEMA = "course-ai.focused.v2"
+UNVERIFIED = ["Full 264-case iOS suite", "59 SwiftPM/GRDB host tests", "27-image Full visual inventory",
               "Full cross-process restart gate", "remaining course and voice regression",
               "physical device installation, permissions, live conversation and provider requests"]
 STEPS = ("Check out exact source", "Check authorization and toolchain", "Generate and validate project",
@@ -42,6 +71,8 @@ def focused_context():
 
 
 def check_inventory():
+    require(len(CASES)==len(set(CASES))==26 and set(SHOTS)=={JADE, SWITCH, KEYBOARD, LARGE, RESTRICTED}
+            and len({s for names in SHOTS.values() for s in names})==12, "incomplete focused scope")
     inventory = read_json(ROOT / "config/course-ai-ios-targets.json")
     for case in CASES:
         target, ident = case.split("/", 1)
@@ -67,6 +98,7 @@ def check_device(row):
 
 
 def verify_cases(tree, summary, udid):
+    check_inventory()
     expected = len(CASES)
     counts=("passedTests","totalTestCount","skippedTests","failedTests","expectedFailures")
     require(all(type(summary.get(k)) is int for k in counts),"missing or invalid exact counts")
@@ -177,6 +209,7 @@ def receipt(result,sha,run,support):
 
 
 def check_receipt(row,sha,run,support):
+    check_inventory()
     require(re.fullmatch("[0-9a-f]{40}",sha) and type(run) is int and run>0,"invalid requested source/run")
     ref=receipt({"cases":sorted(CASES),"screenshots":{}},sha,run,support)
     for key in ("screenshots","finishedAt"): del ref[key]
@@ -240,7 +273,7 @@ def verify_focused(api,sha,run_id,now=None):
     support={"id":ev["id"],"digest":ev["digest"]};check_receipt(rec,sha,run_id,support)
     require(parse_timestamp(run["created_at"])<=parse_timestamp(rec["finishedAt"])<=parse_timestamp(run["updated_at"])<=now+dt.timedelta(minutes=5),
             "unbound proof time")
-    return {"mode":"focused","runId":run_id,"runAttempt":1,"sha":sha,"runner":RUNNER,"receiptId":proof["id"],
+    return {"scopeSchema":SCHEMA,"screenshots":rec["screenshots"],"mode":"focused","runId":run_id,"runAttempt":1,"sha":sha,"runner":RUNNER,"receiptId":proof["id"],
             "receiptDigest":proof["digest"],"evidence":support,"cases":sorted(CASES),"notVerified":UNVERIFIED}
 
 

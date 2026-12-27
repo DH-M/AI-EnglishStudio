@@ -57,6 +57,7 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
 }
 
 @MainActor final class DeviceCourseVoiceIO12: NSObject, CourseVoiceIO12, AVSpeechSynthesizerDelegate {
+    var authorizationStage: ((String)->Void)?
     var onInterruption: (() -> Void)?
     private var engine: AVAudioEngine?, recognizer:SFSpeechRecognizer?, task:SFSpeechRecognitionTask?, bridge:PCMBridge12?
     private let synth=AVSpeechSynthesizer()
@@ -98,12 +99,14 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
         // Authorization may still be undetermined here. Check local-only capability first,
         // but do not use a pre-permission transient availability result to block the prompt.
         _ = try localRecognizer(locale,requireAvailable:false)
+        authorizationStage?("正在检查语音识别权限，请在系统提示中选择。")
         let speech:SFSpeechRecognizerAuthorizationStatus
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
             speech=await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning:$0) } }
         } else { speech=SFSpeechRecognizer.authorizationStatus() }
         guard stillAllowed() else { throw VoiceProblem12.cancelled }
         guard speech == .authorized else { throw VoiceProblem12.speechPermission }
+        authorizationStage?("正在检查麦克风权限，请在系统提示中选择。")
         let mic=await AVAudioApplication.requestRecordPermission()
         guard stillAllowed() else { throw VoiceProblem12.cancelled }
         guard mic else { throw VoiceProblem12.microphone }
@@ -134,6 +137,7 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
             b.attach(to:node,format:format); tapInstalled=true
             task=recognize12(r,request,deliver:receive)
             e.prepare(); try e.start()
+            guard e.isRunning else { throw VoiceProblem12.input }
         } catch { stop(); throw error }
     }
     func finishInput() {

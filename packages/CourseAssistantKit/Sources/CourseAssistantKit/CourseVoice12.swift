@@ -42,6 +42,10 @@ import Combine
     public convenience init(runtime: AI08CourseRuntime) {
         self.init(engine: runtime.engine, selection: { runtime.selection() },
                   available: { runtime.availability }, io: DeviceCourseVoiceIO12())
+        (io as? DeviceCourseVoiceIO12)?.authorizationStage = { [weak self] stage in
+            guard self?.phase == .authorizing else {return}
+            self?.mark(.authorizing,stage)
+        }
         (io as? DeviceCourseVoiceIO12)?.onInterruption = { [weak self] in self?.interrupt() }
     }
     #endif
@@ -59,6 +63,9 @@ import Combine
         }
     }
     private func mark(_ value: CourseVoicePhase12, _ caption: String) {
+        #if DEBUG
+        lastStartupEvent = value.rawValue
+        #endif
         if phase != value { phase = value }
         if statusText != caption { statusText = caption }
     }
@@ -86,13 +93,31 @@ import Combine
         invalidate(); if !preserveIntent { wantsVoice=false }
         mark(failed ? .failed : .paused, caption)
     }
+    #if DEBUG
+    // In-memory test diagnostics only. No transcripts, requests or identifiers.
+    private(set) var lastStartupEvent = "idle"
+    #endif
+    private var permissionInterrupted = false
+    public func permissionSheetInactive() {
+        if phase == .authorizing { permissionInterrupted = true }
+    }
     public func startVoice() {
+        guard engine.allowsFreeText else {
+            mark(.paused,"当前未答题，只能使用本题提示或通用方法。"); return
+        }
         if phase == .authorizing || (wantsVoice && [.listening,.requesting,.speaking].contains(phase)) { return }
         guard !engine.isReceiving else { mark(.requesting,"请先停止当前回复。"); return }
         invalidate(clearDraft:true); wantsVoice=false
         guard pin() else {
-            mark(.paused, recording ? "课程录音优先；结束后可继续。" : courseAudio ? "听课程中；暂停课程后可提问。" : "请先在当前学习页确认发送范围、联网及默认模型。"); return
+            if recording { mark(.paused,"课程录音优先，结束后可继续。") }
+            else if courseAudio { mark(.paused,"听课程中，暂停课程后可提问。") }
+            else if !foreground { mark(.paused,"请回到前台再开启语音。") }
+            else if !engine.sendingConsent { mark(.paused,"请先允许按当前范围发送识别文字。") }
+            else if available() == .offline { mark(.paused,"当前离线，请联网后再试。") }
+            else { mark(.paused,"请重新核对当前页面和已验证的默认模型。") }
+            return
         }
+        authorized=false; permissionInterrupted=false
         mode = .voice; wantsVoice=true; conversationID=conversationID ?? UUID()
         mark(.authorizing,"正在检查本机麦克风与端侧听写权限…")
         let id=lease, language=localeID
@@ -103,12 +128,22 @@ import Combine
                     guard let self else { return false }
                     return self.lease == id && self.wantsVoice && self.stillAllowed
                 })
-                guard lease==id, wantsVoice, stillAllowed else { return }
+                guard lease==id else { return }
+                guard wantsVoice, stillAllowed, engine.allowsFreeText else {
+                    suspend("页面或发送范围已变，请重新确认。"); return
+                }
+                if permissionInterrupted {
+                    suspend("权限已允许，点“继续说”开始收音。"); return
+                }
                 authorized=true; beginTurn()
             } catch {
                 guard lease==id else { return }
                 authorized=false; mode = .text
-                suspend((error as? VoiceProblem12 ?? .input).caption,failed:true)
+                let problem=error as? VoiceProblem12 ?? .input
+                suspend(problem.caption,failed:true)
+                #if DEBUG
+                lastStartupEvent = String(describing:problem)
+                #endif
             }
         }
     }
@@ -174,10 +209,22 @@ import Combine
         if conversationID != nil { mark(.paused,"学习位置已改变，正在核对当前范围。") }
     }
     public func contextDidChange() {
-        moving=false; restoreIfAllowed()
+        moving=false
+        if phase == .ended && engine.hasLivePresentation {
+            invalidate(clearDraft:true); wantsVoice=false; authorized=false
+            conversationID=nil; engineSession=nil; selected=nil; scope=nil; citation=nil
+            requestedInVoice=false; mode = .text; mark(.idle,"尚未收音，点开启语音或打字。")
+        }
+        if !engine.allowsFreeText {
+            wantsVoice=false; authorized=false; mode = .text
+            mark(.idle,"本题仅提供通用方法和原有提示。")
+            return
+        }
+        if !wantsVoice && phase == .paused { mark(.paused,"收音已暂停，确认发送范围后可继续。") }
+        restoreIfAllowed()
     }
     private func beginTurn() {
-        guard wantsVoice, authorized, stillAllowed, !engine.isReceiving else {
+        guard wantsVoice, authorized, stillAllowed, engine.allowsFreeText, !engine.isReceiving else {
             suspend("当前状态不可收音，请确认后继续。"); return
         }
         invalidate(clearDraft:true); openSegment()
@@ -192,6 +239,7 @@ import Combine
                 guard self.stillAllowed else { self.suspend("当前发送范围、模型或许可已改变。"); return }
                 self.receive(event)
             }
+            guard lease==id, segment==part, wantsVoice, stillAllowed else { return }
             mark(.listening,"正在听，可慢慢说。")
             watchdog?.cancel()
             watchdog=Task { @MainActor [weak self] in
@@ -278,10 +326,24 @@ import Combine
             suspend("本题不能发送自由提问。可使用课程原有提示或完成后再问。"); return
         }
         engine.send(.freeText(q),using:b)
+        trackRequest(voice:voice)
+    }
+    public func sendStudyStrategy() {
+        guard !engine.isReceiving, !engine.isEnding, !engine.allowsFreeText else { return }
+        switchToText(); transcript=""
+        guard pin(), let b=selected else { mark(.paused,"请确认发送范围和模型。"); return }
+        conversationID=conversationID ?? UUID()
+        engine.send(.studyStrategy,using:b)
+        trackRequest(voice:false)
+    }
+    private func trackRequest(voice:Bool) {
         guard let request=engine.currentRequestID12 else {
             suspend("本轮未发送，请查看会话提示。",failed:true); return
         }
         engineSession=engine.sessionID; requestedInVoice=voice; questionID=request; mark(.requesting,"正在等待模型回答。")
+    }
+    public static func displayText(_ text:String) -> String {
+        text.replacingOccurrences(of:#"\*\*([^*\n]+)\*\*"#,with:"$1",options:.regularExpression)
     }
     private func engineChanged() {
         guard conversationID != nil else { return }
@@ -304,7 +366,7 @@ import Combine
         if requestedInVoice || readTextAloud {
             let id=lease; awaitingSpeech=true; mark(.requesting,"已收到回复，正在准备朗读。")
             do {
-                try io.speak(completed.answer,locale:localeID,started:{ [weak self] in
+                try io.speak(Self.displayText(completed.answer),locale:localeID,started:{ [weak self] in
                     guard let self, self.lease==id, self.awaitingSpeech, self.stillAllowed else { return }
                     self.mark(.speaking,"正在回答。")
                 },finished:{ [weak self] ok in

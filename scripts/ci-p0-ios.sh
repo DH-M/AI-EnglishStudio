@@ -161,12 +161,13 @@ case "$1" in
   focused)
     # Host+UI on the real production target with a fresh simulator, never a second full suite.
     check_resolved
+    defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
     python3 scripts/phase12_focused.py prepare
     read -r udid < "$out/simulator-id.txt"
     selection="$(python3 scripts/phase12_focused.py selectors)"
     only=()
     while IFS= read -r test; do only+=("-only-testing:$test"); done <<< "$selection"
-    [[ ${#only[@]} == 3 ]]
+    [[ ${#only[@]} == 26 ]]
     python3 scripts/p42_host_launch_guard.py "$out" xcodebuild -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
       -configuration Debug -destination "platform=iOS Simulator,id=$udid" -destination-timeout 90 -parallel-testing-enabled NO \
       -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \

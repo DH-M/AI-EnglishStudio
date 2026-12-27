@@ -50,7 +50,7 @@ extension EnvironmentValues {
     @ViewBuilder var body:some View {
         switch runtime.engine.notice {
         case .extracting,.saved,.noNewCards,.notSaved:
-            Text(verbatim:runtime.engine.notice.caption).font(.footnote).accessibilityIdentifier("courseAI.extraction")
+            Text(verbatim:runtime.engine.terminalCaption).font(.footnote).accessibilityIdentifier("courseAI.extraction")
         default: EmptyView()
         }
     }

@@ -49,6 +49,15 @@ import CourseAssistantKit
     @Published private(set) var resumeID:UUID?
     @Published var settings=false
     @Published var draft=""
+    // A presentation receipt, never the hint or answer itself. The same host can
+    // briefly lose admission while committing the help fact for this attempt.
+    @Published private(set) var hintShownHere=false
+    func presentedHint(_ event:UUID) {
+        guard let engine=center.runtime?.engine, let point=position, let page=visible,
+              point.phase == .unanswered, engine.requestHostHelp(eventID:event) == .shown,
+              page==visible, point==position else {return}
+        hintShownHere=true
+    }
     private var foregrounded=true
     private var generation=UUID()
     private var conversationOpen=false
@@ -99,6 +108,7 @@ import CourseAssistantKit
         let next=stack.last, pt=next.flatMap{endpoints[$0]?.point()}
         let allowed=next.flatMap {endpoints[$0]?.admit()} ?? false
         guard next != visible || pt != position || admitted != allowed else {return}
+        if next != visible || pt != position {hintShownHere=false}
         invalidateScope(renewConsent:false);visible=next;position=pt;admitted=allowed;resumeID=nil
         if !allowed { if conversationOpen {guidance="正在保存或切换练习，当前提问已暂停。"};return }
         guard conversationOpen,foregrounded,pt != nil, !recording else{return}
@@ -207,7 +217,7 @@ import CourseAssistantKit
         if conversationOpen {
             UIAccessibility.post(notification:.announcement,argument:"好的，对话已结束，收音已停止。")
         }
-        conversationOpen=false; lastBound=nil; form = .ball;guidance=nil;draft="";selectedLine=nil
+        hintShownHere=false; conversationOpen=false; lastBound=nil; form = .ball;guidance=nil;draft="";selectedLine=nil
         if let ep=endpoint,ep.host.awaitingUser {resumeID=ep.host.pageID}
     }
     func removeReference(){voice?.contextWillChange();center.runtime?.engine.removeReference();selectedLine=nil
@@ -229,7 +239,7 @@ import CourseAssistantKit
     func interrupt(){ voice?.interrupt() }
     func foreground(_ value:Bool) {
         foregrounded=value;voice?.setForeground(value)
-        if !value { invalidateScope() }
+        if !value { hintShownHere=false; invalidateScope() }
         else if conversationOpen {bind(explicit:false)}
     }
     func enterSettings(){voice?.pause(); invalidateScope();settings=true}

@@ -29,6 +29,7 @@ private struct StudioFallback12:PreferenceKey{
     @AppStorage("course.ai.dock.right.v12") private var right=true
     @AppStorage("course.ai.dock.y.v12") private var preferredY=0.64
     @State private var fallback=false
+    @State private var keyboardTop:CGFloat?
     @State private var drag:CGPoint?
     var active:Bool { dock.visible==page && dock.position != nil }
     @ViewBuilder private func surface(_ content:Content)->some View {
@@ -99,15 +100,20 @@ private struct StudioFallback12:PreferenceKey{
                                         .accessibilityIdentifier("courseAI.resume").position(x:safe.midX,y:max(safe.minY+24,safe.maxY-32))
                                 }
                             } else {
-                                let expanded=dock.form == .expanded
+                                // Intersect with the visible window once, even if SwiftUI
+                                // already reduced the proposed size for the keyboard.
+                                let bottom=min(safe.maxY,(keyboardTop ?? .greatestFiniteMagnitude)-geo.frame(in:.global).minY)
+                                let room=max(0,bottom-safe.minY-12)
+                                let expanded=dock.form == .expanded || keyboardTop != nil
                                 let width=min(max(1,safe.width-16),expanded ? 640:430)
-                                let height=max(1,min(safe.height-16,expanded ? safe.height*0.92:safe.height*0.46))
+                                let height=expanded ? room : min(room,max(320,room*0.46))
                                 StudioDockPanel12(dock:dock)
                                     .frame(width:width,height:height)
                                     .background(.regularMaterial,in:RoundedRectangle(cornerRadius:20))
                                     .overlay {RoundedRectangle(cornerRadius:20).stroke(.secondary.opacity(0.25)).allowsHitTesting(false)}
                                     .shadow(color:.black.opacity(0.15),radius:8,y:2)
-                                    .position(x:safe.midX,y:max(safe.minY+height/2,safe.maxY-8-height/2))
+                                    .frame(width:safe.width,height:room,alignment:.bottom)
+                                    .offset(x:safe.minX,y:safe.minY+6)
                             }
                         }
                         .frame(width:geo.size.width,height:geo.size.height,alignment:.topLeading)
@@ -122,6 +128,11 @@ private struct StudioFallback12:PreferenceKey{
                     }
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillChangeFrameNotification)) { note in
+                guard let frame=note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else {return}
+                keyboardTop=frame.minY
+            }
+            .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillHideNotification)) { _ in keyboardTop=nil }
             .onPreferenceChange(StudioFallback12.self){needed in if needed {fallback=true}}
             .onChange(of:active){_,_ in fallback=false;drag=nil}
     }
@@ -194,7 +205,7 @@ private struct StudioFallback12:PreferenceKey{
     @State private var visible=false
     private var caption:String? {
         switch engine.notice {
-        case .extracting,.saved,.noNewCards,.notSaved:return engine.notice.caption
+        case .extracting,.saved,.noNewCards,.notSaved:return engine.terminalCaption
         default:return nil
         }
     }

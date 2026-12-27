@@ -11,7 +11,11 @@ struct EnglishStudioSpikeApp: App {
         if let i = args.firstIndex(of:"--p3-course-test"), args.indices.contains(i+1),
            let id = UUID(uuidString: args[i+1]), args[i+1] == id.uuidString.lowercased() {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("P3-" + id.uuidString)
-            return .live(workspace: StudioWorkspace(support: { root }))
+            let app = AppContainer.live(workspace: StudioWorkspace(support: { root }))
+            if args.contains("--configured-dock14") {
+                app.assistant.configuredFixture14 = true
+            }
+            return app
         }
         #endif
         return .live()

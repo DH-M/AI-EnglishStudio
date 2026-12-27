@@ -28,6 +28,8 @@ def check(ok, why):
 def digest(b): return hashlib.sha256(b).hexdigest()
 
 def executable(b):
+    check(all(marker not in b for marker in (b"--configured-dock14", b"FixtureTransport14", b"configuredDock14")),
+          "simulator fixture in device executable")
     check(len(b) >= 32, "empty or truncated executable")
     magic, cpu, _, kind, count, size, _, _ = struct.unpack_from("<8I", b)
     check((magic,cpu,kind)==(0xfeedfacf,0x100000c,2) and 0<count<=2048 and 8*count<=size<=len(b)-32,"not thin arm64 MH_EXECUTE")

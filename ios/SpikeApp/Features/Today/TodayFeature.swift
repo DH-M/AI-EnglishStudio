@@ -225,7 +225,7 @@ struct TodayFeature: View {
             .foregroundStyle(primary ? Color.white : P41LandingColors.forest)
             .background(primary ? P41LandingColors.forest : P41LandingColors.mist,
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(Rectangle())
+            .contentShape(Rectangle()).assistantAvoid12()
     }
 
     private func eyebrow(_ value: String) -> some View {
@@ -255,6 +255,6 @@ struct TodayFeature: View {
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold))
             }
             .frame(minHeight: 48).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier(id)
+        }.buttonStyle(.plain).accessibilityIdentifier(id).assistantAvoid12()
     }
 }

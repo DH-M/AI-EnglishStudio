@@ -69,6 +69,11 @@ import CourseAssistantKit
             self.libraryReady=false; self.libraryUnavailable=true; self.runtime?.engine.extractionAvailabilityChanged()
         } }
     }
+    #if DEBUG && targetEnvironment(simulator)
+    /// Hosted XCTest only, no launch argument or product navigation can install a runtime.
+    /// Use an explicitly isolated temporary workspace and mock transport, never the device vault.
+    func installTestRuntime12(_ supplied:AI08CourseRuntime) { precondition(runtime==nil);runtime=supplied }
+    #endif
     func prepareRuntime() async throws -> AI08CourseRuntime {
         if let runtime { return runtime }
         if let runtimeLoad { return try await runtimeLoad.value }
@@ -139,6 +144,9 @@ struct StudioCoursePoint: Equatable {
     var presentation: UUID? = nil
     var title: String = "My Room"
     var knowledgeID: String? = nil
+    var contentRevision: Int? = nil
+    /// Only set by the host showing this exact word; never infer it from a target ID.
+    var displayedObject: String? = nil
     var mayReference: Bool {
         switch (mode, phase) {
         case (.listening,.answerShown),(.exploration,.exploration),(.knowledge,.knowledgeCard): return true
@@ -179,7 +187,7 @@ struct StudioCoursePoint: Equatable {
     var currentToken: HostContextToken? {
         guard let anchor, actual() == anchor, available() != .recordingBusy else { return nil }
         return .init(pageID:pageID, sessionID:anchor.session ?? fallbackSession,
-                     attemptID:anchor.attempt, revision:0, presentation:generation)
+                     attemptID:anchor.attempt, revision:anchor.contentRevision ?? 0, presentation:generation)
     }
     func prepareAssistant(source: AssistantEntrySourceV1, token: HostContextToken) -> AssistantPrepareResultV1 {
         guard availability == .ready else { return .unavailable(availability) }

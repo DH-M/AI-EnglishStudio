@@ -34,12 +34,94 @@ import StudioData
         _ = try chunk(Data("data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".utf8))
     }
 }
+#if DEBUG && targetEnvironment(simulator)
+/// Hosted test target only. No AVAudioSession, PCM buffers, permissions, credentials or network.
+@MainActor private final class DockFixtureIO12: CourseVoiceIO12 {
+    var input:(@MainActor (VoiceInput12)->Void)?
+    var spoke:(@MainActor (Bool)->Void)?
+    var quiet:(@MainActor ()->Void)?
+    var listens=0,grants=0
+    func authorize(locale:String,stillAllowed:@escaping @MainActor ()->Bool) async throws {
+        guard stillAllowed() else {throw VoiceProblem12.cancelled};grants+=1
+    }
+    func listen(locale:String,receive:@escaping @MainActor (VoiceInput12)->Void) throws {input=receive;listens+=1}
+    func finishInput(){}
+    func speak(_ text:String,locale:String,started:@escaping @MainActor ()->Void,finished:@escaping @MainActor (Bool)->Void) throws {spoke=finished;started()}
+    func stop(){input=nil;spoke=nil}
+}
+#endif
 final class CourseAIEndToEndTests: XCTestCase {
     @MainActor private func settle(_ e: AI08SessionEngine) async {
         let end = Date().addingTimeInterval(5)
         while (e.isReceiving || e.isEnding) && Date() < end { await Task.yield() }
         XCTAssertFalse(e.isReceiving); XCTAssertFalse(e.isEnding)
     }
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor func testDockCollapseAndRetargetPreserveSessionWithoutSendingOldContext() async throws {
+        let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:tmp,withIntermediateDirectories:false)
+        defer {try? FileManager.default.removeItem(at:tmp)}
+        let c=StudioCourseAssistant(workspace:StudioWorkspace(support:{tmp}))
+        try await c.prepareLibrary()
+        let cfg=try AI08ConfigStore(persistence:AI08ConfigFile(supportDirectory:tmp),vault:JourneyVault())
+        let wire=JourneyWire(),adapter=AI08DeepSeekProvider(store:cfg,transport:wire)
+        let rt=AI08CourseRuntime(store:cfg,provider:adapter,repository:c.library),e=rt.engine
+        try cfg.setEnabled(true)
+        let id=try cfg.save(alias:"scope-fixture",modelID:"local-test-model",newKey:"synthetic-dock-fixture")
+        let binding=try XCTUnwrap(cfg.configs.first?.binding)
+        try await adapter.testMinimalQuestion(binding:binding){_ in};try cfg.setDefault(id);wire.clear()
+        c.installTestRuntime12(rt)
+        let d=c.dock,h=StudioCourseHost()
+        var pt=StudioCoursePoint(scene:"my-room",mode:.exploration,phase:.exploration,title:"desk")
+        var pauses=0
+        let ep=StudioDockEndpoint12(host:h,point:{pt},admit:{true},requiresResume:false,pause:{pauses+=1},hint:nil,shownHint:nil,card:nil)
+        let io=DockFixtureIO12()
+        let voice=CourseVoice12(engine:e,selection:{rt.selection()},available:{rt.availability},io:io,scheduleQuiet:{_,fire in io.quiet=fire;return nil})
+        d.installTestVoice12(voice)
+        d.mount(ep);d.open(h.pageID,line:"On the desk.")
+        let deadline=Date().addingTimeInterval(5)
+        while d.pending && Date()<deadline {await Task.yield()}
+        XCTAssertNil(d.guidance);XCTAssertTrue(e.hasLivePresentation);XCTAssertEqual(pauses,1)
+        e.setSendingConsent(true)
+        voice.startVoice()
+        let listenDeadline=Date().addingTimeInterval(5)
+        while io.input==nil && Date()<listenDeadline {await Task.yield()}
+        let first=try XCTUnwrap(io.input);XCTAssertEqual(voice.phase,.listening)
+        d.collapse()
+        XCTAssertEqual(voice.phase,.listening);XCTAssertTrue(e.hasLivePresentation);XCTAssertEqual(io.grants,1)
+        first(.voiceActivity);first(.partial("Give me an example."));try XCTUnwrap(io.quiet)()
+        first(.final("Give me an example.",confident:true));await settle(e)
+        let speechDeadline=Date().addingTimeInterval(5)
+        while io.spoke==nil && Date()<speechDeadline {await Task.yield()}
+        try XCTUnwrap(io.spoke)(true)
+        let nextListen=Date().addingTimeInterval(5)
+        while io.listens<2 && Date()<nextListen {try await Task.sleep(for:.milliseconds(10))}
+        XCTAssertEqual(voice.phase,.listening);XCTAssertEqual(d.form,.ball);XCTAssertEqual(io.grants,1)
+        let capture=UUID()
+        c.capture.set(capture,true);XCTAssertTrue(d.recording);XCTAssertNil(io.input)
+        c.capture.set(capture,false)
+        let unlocked=Date().addingTimeInterval(5)
+        while io.input==nil && Date()<unlocked {await Task.yield()}
+        XCTAssertEqual(voice.phase,.listening);XCTAssertEqual(io.grants,1)
+
+        let session=try XCTUnwrap(e.sessionID)
+        XCTAssertEqual(wire.turns.count,1);XCTAssertTrue(wire.turns.first?.last?["content"]?.contains("On the desk.") == true)
+        d.collapse()
+        XCTAssertEqual(d.form,.ball);XCTAssertTrue(e.hasLivePresentation);XCTAssertEqual(e.sessionID,session)
+        // Real host remains operable, not hidden under a modal sheet or an awaiting-user blanket.
+        XCTAssertFalse(h.awaitingUser);d.expand();d.collapse();XCTAssertEqual(wire.turns.count,1)
+        pt = .init(scene:"my-room",mode:.listening,phase:.unanswered,attempt:UUID(),title:"unreleased target")
+        d.changed(ep)
+        let nextDeadline=Date().addingTimeInterval(5)
+        while d.pending && Date()<nextDeadline {await Task.yield()}
+        XCTAssertEqual(e.sessionID,session);XCTAssertNil(e.previewReference)
+        XCTAssertFalse(e.allowsFreeText);XCTAssertFalse(e.sendingConsent);XCTAssertTrue(e.visibleExchanges.isEmpty)
+        XCTAssertEqual(pauses,1);XCTAssertEqual(wire.turns.count,1)
+        e.setSendingConsent(true);d.voice?.sendText("What is the answer?")
+        XCTAssertEqual(wire.turns.count,1)
+        d.end();XCTAssertNil(e.sessionID);XCTAssertEqual(d.voice?.phase,.ended)
+    }
+    #endif
     @MainActor func testRealCourseConsentMockTransportAndPersistentKnowledgeJourney() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false)

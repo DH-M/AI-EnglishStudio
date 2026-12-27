@@ -22,6 +22,7 @@ private struct StudioFallback12:PreferenceKey{
     var active:Bool { dock.visible==page && dock.position != nil }
     func body(content:Content)->some View {
         content
+            .disabled(dock.resumeID==page)
             .safeAreaInset(edge:.trailing,spacing:0) {
                 // Only if both edges are entirely obstructed. The accessible side button
                 // owns its own space, never overlays an answer/recording target.
@@ -45,6 +46,8 @@ private struct StudioFallback12:PreferenceKey{
                                 if let origin, !fallback {
                                     orb
                                         .accessibilityAction {dock.open(page)}
+                                        .accessibilityAction(named:Text("移到左侧")){right=false}
+                                        .accessibilityAction(named:Text("移到右侧")){right=true}
                                         .gesture(DragGesture(minimumDistance:8,coordinateSpace:.named("studioDock12"))
                                             .onChanged { g in drag=CGPoint(x:g.location.x-26,y:g.location.y-26) }
                                             .onEnded { g in
@@ -53,6 +56,12 @@ private struct StudioFallback12:PreferenceKey{
                                                 drag=nil
                                             }.exclusively(before: TapGesture().onEnded {dock.open(page)}))
                                         .position(x:origin.x+26,y:origin.y+26)
+                                }
+                                if let rt=dock.center.runtime {
+                                    StudioEndReceipt12(engine:rt.engine)
+                                        .frame(maxWidth:max(1,safe.width-32))
+                                        .position(x:safe.midX,y:safe.minY+24)
+                                        .allowsHitTesting(false)
                                 }
                                 if dock.resumeID==page {
                                     Button("继续原题"){dock.resumeCourse()}.buttonStyle(.borderedProminent)
@@ -87,7 +96,7 @@ private struct StudioFallback12:PreferenceKey{
     }
     @ViewBuilder private var orb:some View {
         if let voice=dock.voice { StudioLiveOrb12(dock:dock,voice:voice,page:page) }
-        else { StudioOrb12(phase:.idle,state:dock.recording ? "课程录音中":"点一下提问",restricted:dock.recording,spokenEnd:{dock.end()},pause:{},expand:{dock.open(page)}) }
+        else { StudioOrb12(phase:dock.center.runtime?.availability == .offline ? .failed:.idle,state:dock.recording ? "课程录音中":(dock.center.runtime?.availability == .offline ? "当前离线":"点一下提问"),restricted:dock.recording,spokenEnd:{dock.end()},pause:{},expand:{dock.open(page)}) }
     }
 }
 
@@ -98,7 +107,6 @@ private struct StudioFallback12:PreferenceKey{
     var body:some View {
         StudioOrb12(phase:voice.phase,state:dock.recording ? "课程录音中" : (dock.courseAudio ? "听课程中":voice.statusText),
                     restricted:dock.recording || dock.courseAudio,spokenEnd:dock.end,pause:voice.pause,expand:{dock.open(page)})
-            .onChange(of:voice.phase){_,next in if next == .ended {dock.didEndVoice()} }
     }
 }
 @MainActor private struct StudioOrb12:View {
@@ -116,6 +124,19 @@ private struct StudioFallback12:PreferenceKey{
         case .idle,.ended:return "sparkle"
         }
     }
+    private var shortLabel:String {
+        if restricted {return state.contains("课程录音") ? "课内录音":"听课程中"}
+        switch phase {
+        case .listening:return "正在听"
+        case .requesting:return "思考中"
+        case .speaking:return "回答中"
+        case .authorizing:return "授权中"
+        case .confirming:return "请确认"
+        case .failed:return "不可用"
+        case .ended:return "已结束"
+        default:return "已暂停"
+        }
+    }
     private var animated:Bool { !reduce && !restricted && [.listening,.requesting,.speaking].contains(phase) }
     var body:some View {
         TimelineView(.animation(minimumInterval:1/12,paused:!animated)){ timeline in
@@ -124,11 +145,40 @@ private struct StudioFallback12:PreferenceKey{
                 Circle().fill(RadialGradient(colors:[Color(red:0.45,green:0.76,blue:0.54),Color(red:0.10,green:0.38,blue:0.24),Color(red:0.04,green:0.20,blue:0.15)],center:.topLeading,startRadius:0,endRadius:63))
                 Circle().strokeBorder(LinearGradient(colors:[.mint.opacity(0.8),.white.opacity(0.22),Color(red:0.85,green:0.76,blue:0.48)],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:2)
                 Circle().strokeBorder(Color.mint.opacity(0.15+0.24*glow),lineWidth:1).padding(4)
-                Image(systemName:icon).font(.system(size:22,weight:.medium)).foregroundStyle(Color(red:1,green:0.95,blue:0.80))
+                VStack(spacing:1){
+                    Image(systemName:icon).font(.system(size:phase == .idle || phase == .ended ? 24:18,weight:.medium))
+                    if restricted || phase != .idle { Text(verbatim:shortLabel).font(.system(size:9,weight:.bold)).lineLimit(1) }
+                }.foregroundStyle(Color(red:1,green:0.95,blue:0.80))
             }.frame(width:52,height:52).shadow(color:.black.opacity(0.22),radius:3,y:2)
         }
         .contentShape(Circle()).accessibilityElement(children:.ignore).accessibilityAddTraits(.isButton)
         .accessibilityLabel("向 AI 助手提问").accessibilityValue(state).accessibilityIdentifier("courseAI.open")
         .accessibilityAction(named:Text("展开")){expand()}.accessibilityAction(named:Text("暂停收音")){pause()}.accessibilityAction(named:Text("结束对话")){spokenEnd()}
+    }
+}
+
+/// The visible receipt is emitted by the real storage/engine result, never by the end button.
+@MainActor private struct StudioEndReceipt12:View {
+    @ObservedObject var engine:AI08SessionEngine
+    @State private var visible=false
+    private var caption:String? {
+        switch engine.notice {
+        case .extracting,.saved,.noNewCards,.notSaved:return engine.notice.caption
+        default:return nil
+        }
+    }
+    var body:some View {
+        VStack {
+            if visible,let caption {
+                Text(verbatim:caption).font(.footnote).padding(.vertical,4).padding(.horizontal,9)
+                    .background(.regularMaterial,in:Capsule()).accessibilityIdentifier("courseAI.extraction")
+            }
+        }.task(id:engine.notice){
+            visible=caption != nil
+            if caption != nil && engine.notice != .extracting {
+                do {try await Task.sleep(for:.seconds(5))} catch {return}
+                visible=false
+            }
+        }
     }
 }

@@ -21,7 +21,7 @@ def binary(platform=2, signature=False, crypt=0):
 
 class CourseIdentityTests(unittest.TestCase):
     def setUp(self):
-        self.info={"CFBundleIdentifier":I.BUNDLE, "CFBundleExecutable":I.PRODUCT,"CFBundleVersion":"11","CFBundleShortVersionString":"0.1",
+        self.info={"CFBundleIdentifier":I.BUNDLE, "CFBundleExecutable":I.PRODUCT,"CFBundleVersion":"12","CFBundleShortVersionString":"0.1",
         "CFBundleDisplayName":"AI English Studio","CFBundlePackageType":"APPL","DTSDKName":"iphoneos18.5","DTPlatformName":"iphoneos",
         "MinimumOSVersion":"17.0","StudioHostKind":"course-ai","StudioSourceRevision":SH,"UIDeviceFamily":[1],
         "CFBundleSupportedPlatforms":["iPhoneOS"],"NSMicrophoneUsageDescription":"explicit","NSSpeechRecognitionUsageDescription":"on device"}
@@ -40,7 +40,7 @@ class CourseIdentityTests(unittest.TestCase):
     def test_unified_identity_refuses_probes_wrong_bundle_or_old_build(self):
         self.assertEqual(self.verify()["bundleFiles"],7)
         for patchval in ({"CFBundleExecutable":"StudioCombinationLab"},{"StudioHostKind":"synthetic-combination"},{"CFBundleIdentifier":I.BUNDLE+".ai08probe"},
-            {"CFBundleVersion":"10"},{"StudioSourceRevision":"LOCAL-UNVERIFIED"},{"StudioSourceRevision":"4"*12},{"StudioSourceRevision":"a"*40},
+            {"CFBundleVersion":"10"},{"CFBundleVersion":"11"},{"StudioSourceRevision":"LOCAL-UNVERIFIED"},{"StudioSourceRevision":"4"*12},{"StudioSourceRevision":"a"*40},
             {"DTPlatformName":"iphonesimulator"},{"DTSDKName":"iphonesimulator18.5"},{"UIBackgroundModes":["audio"]}):
             with self.subTest(patch=patchval), self.assertRaises(ValueError):self.verify(plistpatch=patchval)
     def test_payload_allowlist_refuses_user_and_probe_bytes(self):
@@ -68,7 +68,7 @@ class CourseIdentityTests(unittest.TestCase):
             data=inner.getvalue(); identity=I.validate_ipa(io.BytesIO(data),SH,self.allow)
             ipa=I.CONFIG["ipa"]; path=Path(d)/"download.zip"; sha=I.digest(data)
             manifest={"sourceSha":SH,"sourceShort":SH[:12],"hostKind":I.HOST,"scheme":I.PRODUCT,"repository":"DH-M/AI-EnglishStudio",
-                      "ref":I.CONFIG["candidateRef"],"runId":"12","runAttempt":"1","bundleId":I.BUNDLE,"marketingVersion":"0.1","buildNumber":"11",
+                      "ref":I.CONFIG["candidateRef"],"runId":"12","runAttempt":"1","bundleId":I.BUNDLE,"marketingVersion":"0.1","buildNumber":"12",
                       "sha256":sha,"sizeBytes":len(data),"filename":ipa,"courseIdentity":identity,"executableSha256":identity["executableSha256"],
                       "signing":"unsigned","requiresLocalSigning":True,"verification":{"fullCourseIdentity":identity,"runId":8,"runAttempt":1,"sha":SH,"runner":"macos-15-intel"}}
             def write(m):

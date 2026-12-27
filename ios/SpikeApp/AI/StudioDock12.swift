@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Combine
 import CourseAssistantKit
 
@@ -33,11 +34,12 @@ import CourseAssistantKit
 /// The only presentation/session owner, shared by tabs, navigation and modal surfaces.
 /// Visible routes supply (and revoke) capabilities; they never create a second engine.
 @MainActor final class StudioDock12: ObservableObject {
-    enum Form { case ball, compact, expanded }
+    enum Form:Equatable { case ball, compact, expanded }
     unowned let center:StudioCourseAssistant
     init(center:StudioCourseAssistant){self.center=center}
     @Published private(set) var form:Form = .ball
     @Published private(set) var visible:UUID?
+    @Published private(set) var admitted=false
     @Published private(set) var position:StudioCoursePoint?
     @Published private(set) var guidance:String?
     @Published private(set) var pending=false
@@ -51,9 +53,29 @@ import CourseAssistantKit
     private var generation=UUID()
     private var conversationOpen=false
     private var selectedLine:String?
+    /// No automatic quote attachment on navigation. Carry an existing send grant only between
+    /// equally restricted scopes with the same disclosed fragment/model, never widen a grant.
+    private struct SendBoundary:Equatable {
+        let free:Bool
+        let line:String?
+        let binding:AI08ProviderBinding?
+    }
+    private var lastBound:SendBoundary?
     private var endpoints=[UUID:StudioDockEndpoint12]()
     private var stack=[UUID]()
     private var request:Task<Void,Never>?
+    private var voiceTerminal:AnyCancellable?
+    private func attachVoice(_ v:CourseVoice12) {
+        voice=v
+        voiceTerminal=v.$phase.dropFirst().filter{$0 == .ended}.sink { [weak self] _ in
+            // Own the terminal signal even between tab/sheet lifecycles or while collapsed.
+            self?.finishPresentation()
+        }
+        StudioCourseOutput12.observe(self)
+    }
+    #if DEBUG && targetEnvironment(simulator)
+    func installTestVoice12(_ v:CourseVoice12){precondition(voice==nil);attachVoice(v)}
+    #endif
     var endpoint:StudioDockEndpoint12? { visible.flatMap {endpoints[$0]} }
     var location:String {
         guard let position else{return "当前学习页"}
@@ -75,17 +97,19 @@ import CourseAssistantKit
     }
     private func choose(){
         let next=stack.last, pt=next.flatMap{endpoints[$0]?.point()}
-        guard next != visible || pt != position else {return}
-        invalidateScope();visible=next;position=pt;resumeID=nil
+        let allowed=next.flatMap {endpoints[$0]?.admit()} ?? false
+        guard next != visible || pt != position || admitted != allowed else {return}
+        invalidateScope(renewConsent:false);visible=next;position=pt;admitted=allowed;resumeID=nil
+        if !allowed { if conversationOpen {guidance="正在保存或切换练习，当前提问已暂停。"};return }
         guard conversationOpen,foregrounded,pt != nil, !recording else{return}
         bind(explicit:false)
     }
-    private func invalidateScope(){
+    private func invalidateScope(renewConsent:Bool = true){
         generation=UUID();request?.cancel();request=nil;pending=false
         voice?.contextWillChange()
         // Old consent is authority for the previous displayed range, not a newly selected quote.
         if center.runtime?.engine.isPresented == true {
-            center.runtime?.engine.setSendingConsent(false)
+            if renewConsent {center.runtime?.engine.setSendingConsent(false)}
             center.runtime?.pageChanged()
         }
         endpoint?.host.invalidate()
@@ -104,11 +128,11 @@ import CourseAssistantKit
     }
     /// No instantiation/credential lookup merely by mounting or moving a ball.
     private func bind(explicit:Bool) {
-        guard let id=visible, let ep=endpoint,let pt=position,foregrounded,!recording,
+        guard let id=visible, let ep=endpoint,let pt=position,foregrounded,!recording,!settings,
               ep.point()==pt,ep.admit() else{return}
         generation=UUID();let ticket=generation
         center.claim(ep.host)
-        guard let token=ep.host.begin(at:pt,actual:ep.point,available:{[weak center] in
+        guard let token=ep.host.begin(at:pt,actual:{ep.admit() ? ep.point():nil},available:{[weak center] in
             guard let center else{return .disabled}
             return center.capture.isBusy ? .recordingBusy : center.runtime?.availability ?? .disabled
         },requiresResume:ep.requiresResume,pause:ep.pause,shownHint:ep.shownHint,pauseOnBegin:explicit)
@@ -116,11 +140,12 @@ import CourseAssistantKit
         pending=true;guidance=nil
         let stillHere={ [weak self] in
             guard let self else{return false}
-            return self.foregrounded && !self.recording && self.visible==id && self.generation==ticket && ep.host.currentToken==token
+            return self.foregrounded && !self.recording && !self.settings && self.visible==id && self.generation==ticket && ep.admit() && ep.host.currentToken==token
         }
         request=Task { @MainActor [weak self] in
             guard let self else{return}
             defer {if generation==ticket {pending=false}}
+            guard stillHere(),!Task.isCancelled else{return}
             do {
                 let rt=try await center.prepareRuntime()
                 guard stillHere(),!Task.isCancelled else{return}
@@ -132,6 +157,8 @@ import CourseAssistantKit
                 }
                 try? await center.prepareLibrary()
                 guard stillHere(),!Task.isCancelled else{return}
+                let boundary=SendBoundary(free:pt.mayReference,line:selectedLine,binding:rt.selection())
+                if let lastBound,lastBound != boundary {rt.engine.setSendingConsent(false)}
                 let ref=CourseReferenceV1(token:token,courseID:pt.course,courseVersion:pt.version,sceneID:pt.scene,
                     mode:pt.mode,phase:pt.phase,knowledgeID:pt.mayReference ? pt.knowledgeID:nil,
                     displayTitle:pt.title,visibleText:pt.mayReference ? selectedLine:nil,helpPolicy:pt.mayReference ? .visibleOnly:.generalOnly)
@@ -139,10 +166,18 @@ import CourseAssistantKit
                 let ok:Bool
                 if let card=ep.card?(), selectedLine != nil {
                     ok=rt.openCard(card,host:ep.host,token:token,displayedReference:ref,currentToken:valid)
+                } else if let card=ep.card?() {
+                    let lib=center.library
+                    let epoch=lib.publicationRevision
+                    let current={ (try? lib.cardForPreview(id:card.id,expectedRevision:card.revision))==card }
+                    guard current() else {guidance="这张知识卡已改变。";return}
+                    ok=rt.openCourse(host:ep.host,entry:.floating,token:token,reference:ref,currentToken:{
+                        lib.publicationRevision==epoch ? valid():nil
+                    },referenceIsCurrent:current)
                 } else {ok=rt.openCourse(host:ep.host,entry:selectedLine==nil ? .floating:.selection,token:token,reference:ref,currentToken:valid)}
                 guard ok else {guidance="位置、知识卡或配置已改变，请回到当前内容重试。";return}
-                ep.host.permitCourseInteraction();resumeID=nil
-                if voice==nil {voice=CourseVoice12(runtime:rt);StudioCourseOutput12.observe(self)}
+                lastBound=boundary;ep.host.permitCourseInteraction();resumeID=nil
+                if voice==nil {attachVoice(CourseVoice12(runtime:rt))}
                 voice?.setForeground(foregrounded);voice?.setRecordingBusy(recording);voice?.setCourseAudio(StudioCourseOutput12.busy)
                 voice?.contextDidChange()
             } catch { if stillHere() {guidance="暂时打不开本机 AI 配置；课程记录未改变。"} }
@@ -157,6 +192,7 @@ import CourseAssistantKit
     }
     func closeGuidance(){
         generation=UUID();request?.cancel();pending=false;guidance=nil;form = .ball
+        if voice?.conversationID == nil && center.runtime?.engine.sessionID == nil && center.runtime?.engine.hasLivePresentation != true {conversationOpen=false}
         if let ep=endpoint,ep.host.awaitingUser {resumeID=ep.host.pageID}
     }
     func resumeCourse(){guard let ep=endpoint,let t=ep.host.currentToken else{return}
@@ -166,9 +202,12 @@ import CourseAssistantKit
         if let voice {voice.end()} else {center.runtime?.engine.end()}
         finishPresentation()
     }
-    func didEndVoice(){finishPresentation()}
     private func finishPresentation(){
-        conversationOpen=false; form = .ball;guidance=nil;draft="";selectedLine=nil
+        generation=UUID();request?.cancel();pending=false
+        if conversationOpen {
+            UIAccessibility.post(notification:.announcement,argument:"好的，对话已结束，收音已停止。")
+        }
+        conversationOpen=false; lastBound=nil; form = .ball;guidance=nil;draft="";selectedLine=nil
         if let ep=endpoint,ep.host.awaitingUser {resumeID=ep.host.pageID}
     }
     func removeReference(){voice?.contextWillChange();center.runtime?.engine.removeReference();selectedLine=nil
@@ -179,7 +218,12 @@ import CourseAssistantKit
     func pauseCourseForQuestion(){endpoint?.pause();StudioCourseOutput12.stopAll()}
     func recordingChanged(_ busy:Bool) {
         recording=busy;voice?.setRecordingBusy(busy)
-        if busy {generation=UUID();request?.cancel();pending=false;center.revokeCurrentPage()}
+        if busy {
+            // Keep the audio blocker through the fresh lease negotiation. Dropping it
+            // before rebind must not mistakenly resume on the old page or lose voice intent.
+            voice?.contextWillChange()
+            generation=UUID();request?.cancel();pending=false;center.revokeCurrentPage()
+        }
         else if conversationOpen && foregrounded {bind(explicit:false)}
     }
     func interrupt(){ voice?.interrupt() }

@@ -13,6 +13,7 @@ P42H-Home-Fresh P42H-Home-Resume P42H-Home-Large P42H-Listening-Menu P42H-Word
 P42H-ExploreCard P42H-SummaryHome
 P42H-DeskCard-Translations P42H-EmbeddedCard-Large P42H-Recap-Translation
 CourseAI-BuildIdentityLarge CourseAI-OfflineGuidance
+Course12-JadeOrb Course12-Compact Course12-Expanded
 """.split())
 
 
@@ -36,9 +37,9 @@ class SnapshotGate07HTests(unittest.TestCase):
                 if s: suite, case = s[1], None
                 t = re.search(r"\bfunc\s+(test\w+)\(", line)
                 if t: case = t[1]
-                for name in re.findall(r'\bsnap\(\s*\w+\s*,\s*"(P42H-[A-Za-z-]+)"\s*\)',line):
+                for name in re.findall(r'\bsnap\(\s*\w+\s*,\s*"((?:P42H|Course12)-[A-Za-z-]+)"\s*\)',line):
                     if name not in EXPECTED: continue
                     self.assertNotIn(name,found, "duplicate evidence label")
                     found[name] = f"{suite}/{case}"
-        self.assertEqual(set(found),{x for x in EXPECTED if x.startswith("P42H-")})
+        self.assertEqual(set(found),{x for x in EXPECTED if x.startswith(("P42H-","Course12-"))})
         self.assertTrue(set(found.values()) <= required, found)

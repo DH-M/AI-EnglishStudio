@@ -39,6 +39,7 @@ extension EnvironmentValues {
                 .modifier(StudioDockRenderer12(dock:center.dock,page:host.pageID))
                 .onAppear {center.dock.mount(endpoint)}
                 .onChange(of:point()) {_,_ in center.dock.changed(endpoint)}
+                .onChange(of:admit()) {_,_ in center.dock.changed(endpoint)}
                 .onDisappear {center.dock.leave(host.pageID)}
         } else {content}
     }

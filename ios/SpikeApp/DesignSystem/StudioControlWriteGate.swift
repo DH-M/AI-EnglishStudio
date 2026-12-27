@@ -74,7 +74,7 @@ extension View {
         self.label = label()
     }
     var body: some View {
-        Button(action: { admission.perform(action) }) { label }
+        Button(action: { admission.perform(action) }) { label }.assistantAvoid12()
     }
 }
 extension StudioGatedButton where Label == Text {
@@ -92,7 +92,7 @@ extension StudioGatedButton where Label == Text {
         self.title = title
         value = isOn
     }
-    var body: some View { Toggle(title, isOn: admission.binding(value)) }
+    var body: some View { Toggle(title, isOn: admission.binding(value)).assistantAvoid12() }
 }
 
 @MainActor struct StudioGatedDisclosure<Content: View>: View {

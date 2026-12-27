@@ -33,6 +33,34 @@ final class CourseAIJourneyUITests: XCTestCase {
         let shot = XCTAttachment(data:a.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png")
         shot.name=name; shot.lifetime = .keepAlways; add(shot)
     }
+    /// No microphone permissions, credentials or HTTP requests. The real course
+    /// stays hit-testable beyond the nonmodal panel; a navigation change must not
+    /// duplicate the global orb or silently attach a previous page's reference.
+    @MainActor func testJadeDockThreeFormsKeepCourseNavigationReachable() {
+        let a=launch()
+        let ball=item("courseAI.open",a)
+        XCTAssertTrue(ball.waitForExistence(timeout:12));XCTAssertTrue(ball.isHittable)
+        XCTAssertEqual(a.descendants(matching:.any).matching(identifier:"courseAI.open").count,1)
+        XCTAssertGreaterThanOrEqual(ball.frame.width,44)
+        snap(a,"Course12-JadeOrb")
+        tap("courseAI.open",a)
+        XCTAssertTrue(item("courseAI.unavailable",a).waitForExistence(timeout:8))
+        snap(a,"Course12-Compact")
+        let resize=item("courseAI.resize",a)
+        XCTAssertEqual(resize.label,"放大");resize.tap()
+        XCTAssertEqual(resize.label,"缩小")
+        snap(a,"Course12-Expanded")
+        tap("courseAI.collapse",a)
+        XCTAssertTrue(ball.waitForExistence(timeout:5));XCTAssertTrue(ball.isHittable)
+        // Tab selection is an ordinary real course gesture; not a test shortcut.
+        a.tabBars.buttons["探索"].tap()
+        XCTAssertTrue(item("p41.explore.title",a).waitForExistence(timeout:6))
+        XCTAssertEqual(a.descendants(matching:.any).matching(identifier:"courseAI.open").count,1)
+        tap("courseAI.open",a)
+        XCTAssertTrue(item("courseAI.unavailable",a).waitForExistence(timeout:8))
+        tap("courseAI.end",a)
+        XCTAssertTrue(ball.waitForExistence(timeout:5));XCTAssertEqual(a.alerts.count,0)
+    }
     /// Read from a different compiled bundle (the UI test bundle), not from the app's own label.
     @MainActor func testRealSettingsIdentifyTheExactCourseBuildAtAccessibilitySize() throws {
         let a=launch(large:true)

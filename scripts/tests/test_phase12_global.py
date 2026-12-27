@@ -1,0 +1,61 @@
+"""R4 inventory guard and cross-file source checks. These do not simulate speech or touch."""
+import hashlib
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+def read(path):
+    return (ROOT/path).read_text(encoding="utf-8-sig")
+
+class GlobalAssistant12(unittest.TestCase):
+    def test_keep_exact_frozen_r4_native_and_host_membership(self):
+        floor=json.loads(read("config/phase12-r4-floor.json"))
+        self.assertEqual(floor["sha"], "0d22fed367ab0760f221e319311ba055253ad1ce")
+        actual=json.loads(read("config/course-ai-ios-targets.json"))
+        self.assertEqual(set(floor["nativeTargets"]),set(actual))
+        for target,required in floor["nativeTargets"].items():
+            self.assertEqual(len(set(actual[target])),len(actual[target]))
+            self.assertTrue(set(required)<=set(actual[target]),target)
+        self.assertEqual(sum(map(len,floor["nativeTargets"].values())),239)
+        self.assertEqual(floor["host"],json.loads(read("config/p2-required-host-tests.json")))
+        self.assertEqual(len(floor["host"]),59)
+        names=[n for group in actual.values() for n in group]
+        self.assertEqual(set(names),set(json.loads(read("config/p1-required-xctests.json"))))
+        self.assertEqual(len(set(names)),len(names))
+        # Exact historical contents are derived from the released R4 Git blobs, not counts alone.
+        blob=json.dumps(floor,sort_keys=True,ensure_ascii=True,separators=(",",":")).encode()
+        self.assertEqual(hashlib.sha256(blob).hexdigest(),"d6d69c09bcc02cd5cbd4c0bc31f93186911336d9503f8358934870c3ecc5f595")
+
+    def test_12_audio_ownership_precedes_course_and_releases_afterwards(self):
+        src=read("ios/SpikeApp/Features/Learning/CourseVoice.swift").split("private func activateSession()",1)[1]
+        self.assertLess(src.index("StudioCourseOutput12.begin"),src.index("session.setCategory"))
+        src=read("ios/SpikeApp/AudioProbe.swift").split("private func playSource",1)[1]
+        self.assertLess(src.index("StudioCourseOutput12.begin"),src.index("session.setCategory"))
+        self.assertIn("defer { StudioCourseOutput12.end(outputOwner) }",src)
+        surface=read("ios/SpikeApp/AI/StudioDock12.swift")
+        for boundary in ("setRecordingBusy(busy)","setCourseAudio(busy)","contextWillChange()","contextDidChange()",
+                         "card=ep.card?()","rt.openCard(","pt.mayReference ? selectedLine:nil"):
+            self.assertIn(boundary,surface)
+        collapse=surface.split("func collapse(){",1)[1].split("func closeGuidance()",1)[0]
+        for forbidden in ("voice?.pause","engine.end()","engine.collapse()","voice?.finishTurn()"):
+            self.assertNotIn(forbidden,collapse)
+
+    def test_12_app_wires_one_real_voice_to_existing_runtime(self):
+        host=read("ios/SpikeApp/AI/StudioDock12.swift")
+        self.assertEqual(host.count("CourseVoice12(runtime:rt)"),1)
+        self.assertIn("if voice==nil",host)
+        surface=read("ios/SpikeApp/AI/StudioAssistantSurface.swift")
+        self.assertNotIn("AI08FloatingPortal(",surface)
+        self.assertNotIn(".sheet(",surface)
+        self.assertNotIn(".frame(height:72)",surface)
+        self.assertIn("center.dock.mount(endpoint)",surface)
+        self.assertIn("center.dock.leave(host.pageID)",surface)
+        self.assertNotIn("openStandalone()",host)
+        panel=read("ios/SpikeApp/AI/StudioDockPanel12.swift")
+        for key in ("voice.startVoice()", "voice.switchToText()", "engine.previewContext12","engine.previewReference",
+                    "dock.removeReference()","engine.setContextConsent12(allow)","voice.sendText(message)","voice.finishTurn()"):
+            self.assertIn(key,panel)
+        privacy=read("ios/project.yml")
+        self.assertIn("前台 AI 连续语音",privacy);self.assertIn("仅将识别文字",privacy)
+        self.assertNotIn("UIBackgroundModes",privacy)

@@ -106,7 +106,7 @@ import AVFoundation
                             .courseAssistantSurface(point:{
                                 guard mounted,phase == .active,opened?.id==card.id else{return nil}
                                 return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,
-                                    presentation:presentation,title:card.word,knowledgeID:card.knowledgeID)
+                                    presentation:presentation,title:card.word,knowledgeID:card.knowledgeID,displayedObject:card.word)
                             },admit:{!saving && !launching && !wantsHome},pause:{voice.stop()})
                             .navigationTitle(card.word).toolbar {
                             ToolbarItem(placement:.cancellationAction){home}

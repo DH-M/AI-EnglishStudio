@@ -136,7 +136,7 @@ struct StudioBuildIdentity: View {
     }
     private func knowledgePoint(_ card:AI08KnowledgeCard)->StudioCoursePoint {
         .init(course:"personal-knowledge",version:"1",scene:"selected-card",mode:.knowledge,
-              phase:.knowledgeCard,presentation:page,title:card.content.title,knowledgeID:card.id.uuidString)
+              phase:.knowledgeCard,presentation:page,title:card.content.title,knowledgeID:card.id.uuidString,contentRevision:card.revision)
     }
     private func reset(){audio.stop();pendingCard=nil;pendingSource=nil;selection=nil;page=UUID()}
     private func canOpen(_ s:KnowledgeSourceV1)->Bool {
@@ -203,7 +203,7 @@ struct StudioBuildIdentity: View {
                 return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,title:"课程原文")
             }
             guard let card=c.cards.first(where:{$0.knowledgeID==id}) else{return nil}
-            return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,title:card.word,knowledgeID:id)
+            return .init(course:c.courseID,version:String(c.version),scene:"my-room",mode:.exploration,phase:.exploration,title:card.word,knowledgeID:id,displayedObject:card.word)
         },pause:{voice.stop()})
         .navigationTitle("课程原文").task {course=try? P42FormalCourse.load()}
         .onDisappear {voice.stop()}.onChange(of:phase){_,value in if value != .active {voice.stop()} }

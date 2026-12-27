@@ -55,14 +55,21 @@ import CourseAssistantKit
                 if let text=engine.previewReference {
                     Text(verbatim:"引用："+text).accessibilityIdentifier("courseAI.quote")
                     Button("移除引用"){dock.removeReference()}
-                } else {Text("未附带课程原文").font(.caption)}
+                } else {
+                    Text("未附带课程原文").font(.caption)
+                    if let word=dock.position?.displayedObject,let id=dock.visible {
+                        Button("你指的是“"+word+"”？作为当前引用"){dock.open(id,line:word)}
+                            .accessibilityIdentifier("courseAI.resolveObject")
+                    }
+                }
                 if !engine.hasLivePresentation {
                     Button("使用当前页重新核对"){if let id=dock.visible{dock.open(id)}}
                 } else {
                     if !engine.sendingConsent || more {
+                        if let context=engine.previewContext12 {Text(verbatim:"同意后，此引用将附带："+context).font(.footnote)}
                         Text("前台语音仅在设备端识别；连续模式会逐轮发送识别文字、允许的引用及必要上下文到所选服务，可能收费。不上传原音。").font(.footnote)
                         Toggle("允许按此范围发送",isOn:Binding(get:{engine.sendingConsent},set:{allow in
-                            if !allow {voice.pause()};engine.setSendingConsent(allow)
+                            if !allow {voice.pause()};engine.setSendingConsent(allow);engine.setContextConsent12(allow)
                         })).accessibilityIdentifier("courseAI.consent")
                     }
                     DisclosureGroup("发送范围与可选提炼",isExpanded:$more){
@@ -102,7 +109,10 @@ import CourseAssistantKit
                                 Button("继续说"){voice.resumeVoice()}.disabled(!engine.sendingConsent || dock.courseAudio)
                                 Button("取消本轮"){voice.cancelTurn()}
                             }
-                            Button("改用文字"){dock.draft=voice.transcript;voice.switchToText();dock.expand();focus.wrappedValue=true}
+                            Button("改用文字"){
+                                if [.failed,.confirming,.listening].contains(voice.phase) {dock.draft=voice.transcript}
+                                voice.switchToText();dock.expand();focus.wrappedValue=true
+                            }
                         } else {
                             Button("开启前台连续语音"){focus.wrappedValue=false;voice.startVoice()}
                                 .disabled(!engine.sendingConsent || dock.courseAudio).accessibilityIdentifier("courseAI.voice.start")
@@ -142,7 +152,6 @@ import CourseAssistantKit
                 }
             } else {Button("选择已验证的默认配置"){dock.enterSettings()}}
         }.accessibilityIdentifier("ai11.chat.panel")
-        .onChange(of:voice.phase){_,next in if next == .ended {dock.didEndVoice()} }
         .onChange(of:dock.position){_,_ in event=nil;localNotice=""}
     }
 }

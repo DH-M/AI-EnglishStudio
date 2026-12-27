@@ -53,6 +53,9 @@ struct AudioProbeView: View {
                     Button("开始录音") { audio.recordTapped() }
                         .disabled(!audio.canStart || speech.isBusy || copyRequest != nil)
                 }
+                if courseAI != nil && [.requesting,.preparing,.recording,.saving].contains(audio.mode) {
+                    Text("本地课程录音优先，AI 收音已暂停。").font(.footnote).accessibilityIdentifier("courseAI.recordingBusy")
+                }
             }
             Section("已保存录音") {
                 if audio.clips.isEmpty {

@@ -44,7 +44,7 @@ class P42CandidateContractTests(unittest.TestCase):
                 self.assertIn(required,job["if"])
         self.assertEqual(CONFIG["bundle"],"com.dhm.aienglishstudio.spike")
         self.assertEqual(CONFIG["ipa"],"AI-English-Studio-Course-AI-unsigned.ipa")
-        self.assertEqual((CONFIG["version"],CONFIG["build"]),("0.1","11"))
+        self.assertEqual((CONFIG["version"],CONFIG["build"]),("0.1","12"))
         self.assertIn("CURRENT_PROJECT_VERSION: '"+CONFIG["build"]+"'",(ROOT/"ios/project.yml").read_text(encoding="utf-8"))
 
     def test_steps_match_proof_and_only_mode_c_packages(self):

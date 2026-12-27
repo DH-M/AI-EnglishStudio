@@ -43,9 +43,18 @@ def p42_mode(env, event):
         return None
     mode = inputs.get("build_mode")
     run = inputs.get("verification_run_id", "")
-    if mode not in CONFIG["buildModes"] or not isinstance(run, str):
+    if mode not in CONFIG["buildModes"] + CONFIG["supplementalModes"] or not isinstance(run, str):
         return None
-    if (mode == "candidate" and not re.fullmatch("[1-9][0-9]{0,19}", run)) or (mode != "candidate" and run != ""):
+    if mode in CONFIG["supplementalModes"] and not (
+            repository_visibility(repo) == "public" and repo.get("fork") is False and runner == "macos-15-intel"
+            and env.get("GITHUB_ACTOR_ID") == env.get("GITHUB_REPOSITORY_OWNER_ID") == "62165304"):
+        return None
+    if mode == "candidate":
+        if not re.fullmatch("[1-9][0-9]{0,19}", run): return None
+    elif mode == "experience":
+        # Owner's explicit post-review choice. A plain Full run ID is NOT a focused approval.
+        if not re.fullmatch("reviewed-focused:[1-9][0-9]{0,19}", run): return None
+    elif run != "":
         return None
     job, os_name = env.get("GITHUB_JOB"), env.get("RUNNER_OS")
     if (job, os_name) not in {("preflight", "Linux"), (mode, "macOS")}:

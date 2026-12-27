@@ -53,6 +53,7 @@
     "full",
     "candidate"
   ],
+  "supplementalModes": ["focused", "experience"],
   "buildOwner": "DH-M",
   "repositoryId": 1501670139,
   "macRunners": {

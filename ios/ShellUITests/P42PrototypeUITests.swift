@@ -238,9 +238,11 @@ final class P42PrototypeUITests: XCTestCase {
         let orb = app.buttons["courseAI.open"]
         XCTAssertTrue(orb.exists && orb.isHittable)
         XCTAssertFalse(orb.frame.intersects(rewards.frame), "The assistant must leave the real switch reachable.")
+        attach(app.screenshot(), name: "Focused-Reward-On")
         rewards.tap()
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: rewards)
         XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 8), .completed)
+        attach(app.screenshot(), name: "Focused-Reward-Off")
         // Preserve the real toolbar tap which already dismissed the R2 sheet.
         tap(app, "p42.closeSheet")
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: rewards)
@@ -257,6 +259,7 @@ final class P42PrototypeUITests: XCTestCase {
         labelContains(app, "p42.result.S04a", "找到了书")
         labelContains(app, "p42.summary", "/ 1 项")
         XCTAssertFalse(element(app, "p42.growth").exists)
+        attach(app.screenshot(), name: "Focused-Reward-AfterRelaunch")
     }
 
     // The fault is specific to a valid per-test fixture and the first S04a completion

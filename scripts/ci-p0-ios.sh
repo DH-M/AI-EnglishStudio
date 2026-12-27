@@ -62,8 +62,8 @@ check_data_tests() {
 }
 
 case "${1:-}" in
-  preflight|data|resolve|quick|simulator|device) ;;
-  *) printf >&2 'Usage: bash scripts/ci-p0-ios.sh {preflight|data|resolve|quick|simulator|device}\n'; exit 64 ;;
+  preflight|data|resolve|quick|simulator|focused|device) ;;
+  *) printf >&2 'Usage: bash scripts/ci-p0-ios.sh {preflight|data|resolve|quick|simulator|focused|device}\n'; exit 64 ;;
 esac
 
 : "${RUNNER_TEMP:?Set RUNNER_TEMP to a fresh scratch directory for the CI evidence.}"
@@ -84,7 +84,7 @@ package_args=()
 package_checkouts="$derived/SourcePackages/checkouts"
 device_checkouts="$device_derived/SourcePackages/checkouts"
 if [[ -n "${P42_BUILD_MODE:-}" ]]; then
-  case "$P42_BUILD_MODE" in quick|full|candidate) ;; *) exit 64;; esac
+  case "$P42_BUILD_MODE" in quick|full|candidate|focused|experience) ;; *) exit 64;; esac
   package_args=(-clonedSourcePackagesDirPath "$RUNNER_TEMP/p42-source-packages")
   package_checkouts="$RUNNER_TEMP/p42-source-packages/checkouts"
   device_checkouts="$package_checkouts"
@@ -122,7 +122,7 @@ case "$1" in
       [[ "$(xcrun --sdk "$sdk" --show-sdk-version)" == 18.5 ]] || { echo "$sdk 18.5 required" >&2; exit 1; }
     done
     grep -qx 'Build version 16F6' "$out/toolchain.log"
-    if [[ "${P42_BUILD_MODE:-}" == "candidate" || "${P42_BUILD_MODE:-}" == "quick" ]]; then exit 0; fi
+    if [[ "${P42_BUILD_MODE:-}" == "experience" || "${P42_BUILD_MODE:-}" == "candidate" || "${P42_BUILD_MODE:-}" == "quick" ]]; then exit 0; fi
     selected="iPhone 16"
     if [[ "${P41_PREFER_IPHONE12:-0}" == "1" ]]; then
       if xcrun simctl list devices available --json | PREFERRED_IOS_SIM="iPhone 12" choose_device > "$out/simulator-id.txt" 2>/dev/null; then
@@ -157,6 +157,23 @@ case "$1" in
       -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
       build-for-testing 2>&1 | sanitize | tee "$out/quick-build.log"
     python3 scripts/p1-checkout.py "$package_checkouts" "$out/grdb-xcode-checkout.json"
+    ;;
+  focused)
+    # Host+UI on the real production target with a fresh simulator, never a second full suite.
+    check_resolved
+    python3 scripts/phase12_focused.py prepare
+    read -r udid < "$out/simulator-id.txt"
+    selection="$(python3 scripts/phase12_focused.py selectors)"
+    only=()
+    while IFS= read -r test; do only+=("-only-testing:$test"); done <<< "$selection"
+    [[ ${#only[@]} == 3 ]]
+    python3 scripts/p42_host_launch_guard.py "$out" xcodebuild -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
+      -configuration Debug -destination "platform=iOS Simulator,id=$udid" -destination-timeout 90 -parallel-testing-enabled NO \
+      -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \
+      -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO "${only[@]}" test 2>&1 | sanitize | tee "$out/simulator.log"
+    xcrun xcresulttool get test-results summary --path "$out/AppTests.xcresult" > "$out/focused-summary.json"
+    xcrun xcresulttool get test-results tests --path "$out/AppTests.xcresult" > "$out/focused-tree.json"
+    python3 scripts/phase12_focused.py inspect
     ;;
   simulator)
     read -r udid < "$out/simulator-id.txt"

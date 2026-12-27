@@ -143,17 +143,26 @@ def verify_macho(path: Path) -> str:
     return signing_state(run("codesign", "--display", "--verbose=4", str(path), checked=False))
 
 
-def main() -> None:
+def main(argv=()) -> None:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
-    if sys.platform != "darwin" or not authorized_event(os.environ, event, package=True):
-        raise PackageError("no authorized public/private release-candidate event")
+    experience = list(argv) == ["--experience"]
+    if argv and not experience:
+        raise PackageError("unknown packaging mode")
+    from p1_ci_context import p42_mode
+    if sys.platform != "darwin" or (experience and not (p42_mode(os.environ,event)=="experience" and
+            os.environ.get("GITHUB_JOB")=="experience")) or (not experience and not authorized_event(os.environ, event, package=True)):
+        raise PackageError("no authorized exact packaging event")
     # Verify directly from official run/job/artifact metadata again at packaging;
     # the Linux preflight result is not a local-file authorization bypass.
     from p42_build import verify_from_environment, VerificationError
     try:
-        verification = verify_from_environment()
+        if experience:
+            from phase12_focused import verify_experience
+            verification = verify_experience()  # re-fetch and validate the official proof immediately before packaging
+        else:
+            verification = verify_from_environment()
     except (VerificationError, OSError, ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile) as exc:
-        raise PackageError("trusted Mode B verification unavailable; rerun full verification") from exc
+        raise PackageError("trusted same-SHA verification unavailable; refused") from exc
     sha = os.environ["GITHUB_SHA"]
     run_id, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
     if (
@@ -191,13 +200,14 @@ def main() -> None:
         run("/usr/bin/ditto", "--norsrc", str(app), str(payload / APP))
         validated = stage / "verified"
         validated.mkdir()
-        archive = validated / IPA
+        filename = "AI-English-Studio-Course-AI-Experience-unsigned.ipa" if experience else IPA
+        archive = validated / filename
         run("/usr/bin/ditto", "-c", "-k", "--norsrc", "--keepParent", str(payload), str(archive))
         check_archive(archive, entries)
         run(sys.executable, "scripts/p1-assets.py", "verify-ipa", str(archive))
         with archive.open("rb") as f:
             checksum = digest(f)
-        (validated / f"{IPA}.sha256").write_text(f"{checksum}  {IPA}\n", encoding="ascii")
+        (validated / f"{filename}.sha256").write_text(f"{checksum}  {filename}\n", encoding="ascii")
         from course_ai_identity import validate_ipa
         from p1_assets import rules
         identity=validate_ipa(archive,sha,rules(Path(__file__).resolve().parents[1]))
@@ -205,14 +215,20 @@ def main() -> None:
             raise PackageError("signed, mixed-source or non-course output; refused")
         # Separate builds may have different Mach-O UUIDs. Bind the actual C binary
         # to its device output; all source, package, resource and toolchain identities must match B.
-        full=verification["fullCourseIdentity"]
-        if {k:v for k,v in full.items() if k!="executableSha256"}!={k:v for k,v in identity.items() if k!="executableSha256"}:
-            raise PackageError("official Full and Candidate package identity mismatch")
+        if experience:
+            from p42_build import check_course_identity
+            check_course_identity(identity,sha,len(rules(Path(__file__).resolve().parents[1])))
+            if states!={"unsigned"} or sdk!="18.5":
+                raise PackageError("expected unsigned experience package and pinned device SDK")
+        else:
+            full=verification["fullCourseIdentity"]
+            if {k:v for k,v in full.items() if k!="executableSha256"}!={k:v for k,v in identity.items() if k!="executableSha256"}:
+                raise PackageError("official Full and Candidate package identity mismatch")
         manifest = {
             "hostKind":identity["hostKind"], "scheme":identity["scheme"], "sourceShort":identity["sourceShort"],
             "courseIdentity":identity, "executableSha256":identity["executableSha256"],
             "schemaVersion": 1, "sourceSha": sha, "repository": REPO, "ref": REF,
-            "runId": run_id, "runAttempt": attempt, "filename": IPA, "sha256": checksum,
+            "runId": run_id, "runAttempt": attempt, "filename": filename, "sha256": checksum,
             "sizeBytes": archive.stat().st_size, "bundleId": BUNDLE, "platform": "iphoneos",
             "architectures": ["arm64"], "minimumOSVersion": minimum,
             "signing": "linker-ad-hoc" if "linker-ad-hoc" in states else "unsigned",
@@ -220,17 +236,23 @@ def main() -> None:
             "marketingVersion": info["CFBundleShortVersionString"], "buildNumber": info["CFBundleVersion"],
             "sdkVersion": sdk, "packageFiles": len(entries), "verification": verification,
         }
+        if experience:
+            from phase12_focused import unverified_inventory
+            manifest.update({"artifactKind":"focused-experience-only","formalCandidate":False,"fullVerified":False,
+                             "notVerified":verification["notVerified"],"notVerifiedInventory":unverified_inventory(),"includedReleaseChecks":["iphoneos device identity",
+                             "ARM64 executable, no Apple signature/profile","resource bytes and inventory","IPA CRC and SHA256"]})
         (validated / "package.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         (validated / "BUILD-AND-INSTALL.txt").write_text(
-            f"AI English Studio unsigned iPhoneOS candidate\nSource SHA: {sha}\n"
-            f"Candidate Run: {run_id} (attempt {attempt})\n"
-            f"Full Verification Run: {verification['runId']} (attempt {verification['runAttempt']})\n"
+            (("EXPERIENCE ONLY, NOT A FULL-VERIFIED CANDIDATE. Not verified: "
+              + "; ".join(verification["notVerified"]) + "\n") if experience else "AI English Studio unsigned iPhoneOS candidate\n")
+            + f"Source SHA: {sha}\nPackaging Run: {run_id} (attempt {attempt})\n"
+            + ("Focused" if experience else "Full") + f" Verification Run: {verification['runId']} (attempt {verification['runAttempt']})\n"
             f"Bundle: {BUNDLE}; {manifest['marketingVersion']} ({manifest['buildNumber']}); ARM64\n"
             f"SHA-256: {checksum}\n"
             "Verify the checksum before local signing. Use the same existing local signing identity for an upgrade.\n"
             "Do not uninstall or erase existing learning data. No signing or physical-device test occurred in CI.\n",
             encoding="utf-8")
-        out = root / CONFIG["ipaDirectory"]
+        out = root / ("course-ai-experience-ipa" if experience else CONFIG["ipaDirectory"])
         if out.exists():
             raise PackageError("refusing to replace previously published IPA artifacts")
         validated.rename(out)
@@ -239,7 +261,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
-        main()
+        main(sys.argv[1:])
     except (PackageError, KeyError, OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
         message = str(exc) if isinstance(exc, PackageError) else "invalid build product or runner evidence"
         print(f"Unsigned IPA packaging failed: {message}", file=sys.stderr)

@@ -19,7 +19,7 @@ ln -s "$gen" "$RUNNER_TEMP/p1-bin/xcodegen"
 test ! -e ios/EnglishStudioSpike.xcodeproj
 generations=(1 2)
 case "${P42_BUILD_MODE:-}" in
-  quick|candidate) generations=(1) ;;
+  quick|candidate|focused|experience) generations=(1) ;;
   full|"") ;;
   *) exit 64 ;;
 esac

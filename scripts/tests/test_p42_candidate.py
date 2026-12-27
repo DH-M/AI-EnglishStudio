@@ -28,7 +28,7 @@ class P42CandidateContractTests(unittest.TestCase):
         wf=json.loads((ROOT/WORKFLOW).read_bytes())
         self.assertEqual(set(wf["on"]),{"workflow_dispatch"})
         inputs=wf["on"]["workflow_dispatch"]["inputs"]
-        self.assertEqual(inputs["build_mode"]["options"],CONFIG["buildModes"])
+        self.assertEqual(inputs["build_mode"]["options"],CONFIG["buildModes"]+CONFIG["supplementalModes"])
         self.assertEqual(inputs["build_mode"]["default"],"quick")
         self.assertFalse(inputs["verification_run_id"]["required"])
         self.assertEqual(wf["permissions"],{"contents":"read","actions":"read"})

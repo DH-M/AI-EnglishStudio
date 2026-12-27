@@ -83,8 +83,12 @@ def monitor(proc, out, clock=time.monotonic, sleep=time.sleep, probe=pending):
 
 
 def main():
-    from p42_simulator_recovery import verified_host
-    verified_host()
+    if os.environ.get("GITHUB_JOB") == "focused":
+        from phase12_focused import focused_context
+        focused_context()
+    else:
+        from p42_simulator_recovery import verified_host
+        verified_host()
     out = Path(sys.argv[1])
     args = sys.argv[2:]
     if not (args and args[0] == "xcodebuild" and args[-1] == "test"

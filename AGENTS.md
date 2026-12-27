@@ -55,3 +55,6 @@ Only on `codex/integration-course-ai`, the owner authorized real course integrat
 
 ## Phase 12 — foreground shared assistant, 2026-12-27
 Build on the exact real-course R4 baseline 0d22fed367ab0760f221e319311ba055253ad1ce, not a standalone synthetic host. Phase 12 permits foreground, explicitly enabled on-device speech recognition, text-only requests to the selected verified model and local TTS. Do not route audio to DeepSeek, fall back to cloud recognition, collect voiceprints, record learning scores or implement 07F/P4.3, background wake words or natural barge-in. Presentation collapse is not termination. Protect the original Bundle ID, existing databases, recordings and every R4 native gate. See [Phase 12 integration](docs/dev/PHASE12-ASSISTANT.md).
+
+## 12 阶段持续验证（2026-12-27 起）
+本地完整检查 → 经所有者精确 SHA 确认的一次原生专项 → 由所有者选择同 SHA 体验 IPA 或阶段收尾 Full。普通修复不默认触发 Full；先看官方在途运行及同提交已有有效证据，不取消、不重复触发。只用公开仓库标准 macos-15-intel。专项与体验不是正式 Full / Candidate；正式候选仍须完整同 SHA Full。Windows、静态复审、模拟器专项、Full、IPA、真机验收分别报告。见 [第12阶段专项操作手册](docs/dev/PHASE12-FOCUSED.md)。

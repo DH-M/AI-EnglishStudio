@@ -59,3 +59,38 @@ class GlobalAssistant12(unittest.TestCase):
         privacy=read("ios/project.yml")
         self.assertIn("前台 AI 连续语音",privacy);self.assertIn("仅将识别文字",privacy)
         self.assertNotIn("UIBackgroundModes",privacy)
+
+    def test_r3_host_panel_owns_identifiers_without_relabeling_controls(self):
+        # Static contract only: the actual AX query, nonmodal navigation and real taps run on iOS.
+        panel=read("ios/SpikeApp/AI/StudioDockPanel12.swift")
+        self.assertEqual(panel.count('accessibilityIdentifier("courseAI.panel")'),1)
+        self.assertIn('.accessibilityAddTraits(.isHeader).accessibilityIdentifier("courseAI.panel")',panel)
+        self.assertRegex(panel, r'\.accessibilityElement\(children:\.contain\)\s*\.accessibilityIdentifier\("ai11\.chat\.panel"\)')
+        journey=read("ios/ShellUITests/CourseAIJourneyUITests.swift")
+        for identifier in ("courseAI.collapse", "courseAI.resize", "courseAI.end"):
+            self.assertIn(identifier,panel); self.assertIn(identifier,journey)
+        before,after=journey.split("outsideExplore.tap()",1)
+        self.assertIn('a.buttons["courseAI.resize"]',before)
+        self.assertIn('.frame(width:44,height:44).contentShape(Rectangle())',panel)
+        for dimension in ('width','height'):
+            self.assertIn(f'XCTAssertGreaterThanOrEqual(button.frame.{dimension},44,id)',before)
+        self.assertIn("outsideToday.tap()",after)
+        self.assertIn('XCTAssertFalse(ball.exists)',after)
+        self.assertIn('resize.tap()',after)
+
+    def test_r3_reward_switch_is_protected_and_requires_actual_state_change(self):
+        # Does not simulate UISwitch: enforce the native regression path, including after relaunch.
+        panel=read("ios/SpikeApp/Features/Room/P42LabPanels.swift")
+        section=panel.split("var prototypeSettings: some View",1)[1].split("private func goalChoice",1)[0]
+        self.assertIn('Toggle("显示练习奖励", isOn: $preferences.showsRewards)',section)
+        self.assertIn(".labelsHidden().toggleStyle(.switch).fixedSize()",section)
+        self.assertRegex(section, r'\.accessibilityIdentifier\("p42\.rewardVisibility"\)\s*\}\s*\.assistantAvoid12\(\)')
+        journey=read("ios/ShellUITests/P42PrototypeUITests.swift")
+        section=journey.split('let rewards = app.switches["p42.rewardVisibility"]',1)[1].split("private func launchWithSaveFailure",1)[0]
+        self.assertEqual(section.count("rewards.tap()"),1)
+        points=[section.index(x) for x in ('rewards.value as? String, "1"', "orb.frame.intersects(rewards.frame)",
+                "rewards.tap()", 'format: "value == %@", "0"', 'tap(app, "p42.closeSheet")',
+                "exists == false", 'XCTAssertFalse(element(app, "p42.growth").exists)',
+                "app.terminate()", "app.launch()")]
+        self.assertEqual(points,sorted(points))
+        self.assertEqual(section.count('XCTAssertFalse(element(app, "p42.growth").exists)'),2)

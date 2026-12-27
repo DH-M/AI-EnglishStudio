@@ -103,8 +103,21 @@ extension P42LabView {
                 goalChoice(.one, title: "1 项")
                 goalChoice(.two, title: "2 项")
             }.accessibilityElement(children: .contain).accessibilityIdentifier("p42.goal")
-            Toggle("显示练习奖励", isOn: $preferences.showsRewards)
-                .accessibilityIdentifier("p42.rewardVisibility")
+                .assistantAvoid12()
+            // Keep one native, labeled Switch. Its accessibility frame is the actual
+            // control, not the wide row whose empty center need not change the switch.
+            HStack(spacing: 8) {
+                Text("显示练习奖励")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { preferences.showsRewards.toggle() }
+                    .accessibilityHidden(true)
+                Toggle("显示练习奖励", isOn: $preferences.showsRewards)
+                    .labelsHidden().toggleStyle(.switch).fixedSize()
+                    .frame(minWidth: 52, minHeight: 44)
+                    .accessibilityLabel("显示练习奖励")
+                    .accessibilityIdentifier("p42.rewardVisibility")
+            }.assistantAvoid12()
             Text("关闭目标不会隐藏奖励；隐藏奖励也不会停止记录练习或关闭目标。")
                 .font(.footnote).foregroundStyle(P41LandingColors.quiet)
         }

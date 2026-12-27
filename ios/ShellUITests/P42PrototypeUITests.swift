@@ -230,8 +230,21 @@ final class P42PrototypeUITests: XCTestCase {
         label(app, "p42.goal.1", "1 项")
         tap(app, "p42.goal.1")
         XCTAssertTrue(element(app, "p42.goal.1").isSelected, "The one-item goal must report selection to accessibility.")
-        tap(app, "p42.rewardVisibility")
+        // Activate the native switch once. Observe the committed control state
+        // before dismissing, rather than guessing from the summary after a tap.
+        let rewards = app.switches["p42.rewardVisibility"]
+        XCTAssertTrue(rewards.waitForExistence(timeout: 5) && rewards.isEnabled && rewards.isHittable)
+        XCTAssertEqual(rewards.value as? String, "1")
+        let orb = app.buttons["courseAI.open"]
+        XCTAssertTrue(orb.exists && orb.isHittable)
+        XCTAssertFalse(orb.frame.intersects(rewards.frame), "The assistant must leave the real switch reachable.")
+        rewards.tap()
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: rewards)
+        XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 8), .completed)
+        // Preserve the real toolbar tap which already dismissed the R2 sheet.
         tap(app, "p42.closeSheet")
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: rewards)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 8), .completed)
         XCTAssertFalse(element(app, "p42.growth").exists)
         labelContains(app, "p42.summary", "/ 1 项")
 

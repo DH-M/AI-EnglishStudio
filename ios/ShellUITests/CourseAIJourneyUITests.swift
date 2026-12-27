@@ -46,7 +46,15 @@ final class CourseAIJourneyUITests: XCTestCase {
         tap("courseAI.open",a)
         XCTAssertTrue(item("courseAI.unavailable",a).waitForExistence(timeout:8))
         snap(a,"Course12-Compact")
-        let resize=item("courseAI.resize",a)
+        let resize=a.buttons["courseAI.resize"]
+        for (id, label) in [("courseAI.collapse","收起"),("courseAI.resize","放大"),("courseAI.end","结束对话")] {
+            let button=a.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout:5) && button.isHittable,id)
+            XCTAssertEqual(button.label,label)
+            XCTAssertGreaterThanOrEqual(button.frame.width,44,id)
+            XCTAssertGreaterThanOrEqual(button.frame.height,44,id)
+            XCTAssertEqual(a.buttons.matching(identifier:id).count,1,id)
+        }
         XCTAssertEqual(resize.label,"放大")
         // Do not close, resize or dismiss the compact panel before these real taps.
         // The learner can use an OUTSIDE course control while the assistant is still visible.

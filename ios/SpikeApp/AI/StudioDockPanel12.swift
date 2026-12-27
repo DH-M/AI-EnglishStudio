@@ -7,7 +7,10 @@ import CourseAssistantKit
     var body:some View {
         VStack(alignment:.leading,spacing:2){
             HStack(spacing:2){
+                // The panel marker belongs to the title, not an ancestor of its actions.
                 Label("AI 助手",systemImage:"sparkle").font(.headline)
+                    .accessibilityElement(children:.ignore).accessibilityLabel("AI 助手")
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("courseAI.panel")
                 Spacer(minLength:0)
                 control("收起","minus","courseAI.collapse"){focused=false;dock.collapse()}
                 control(dock.form == .expanded ? "缩小":"放大",dock.form == .expanded ? "arrow.down.right.and.arrow.up.left":"arrow.up.left.and.arrow.down.right","courseAI.resize"){
@@ -32,10 +35,15 @@ import CourseAssistantKit
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,12).padding(.vertical,6)
             }.scrollDismissesKeyboard(.interactively)
         }
-        .privacySensitive().accessibilityIdentifier("courseAI.panel")
+        .privacySensitive()
     }
     private func control(_ name:String,_ icon:String,_ id:String,_ action:@escaping ()->Void)->some View {
-        Button(action:action){Image(systemName:icon).frame(width:44,height:44)}
+        Button(action:action){
+            ZStack {
+                Color.clear
+                Image(systemName:icon).accessibilityHidden(true)
+            }.frame(width:44,height:44).contentShape(Rectangle())
+        }
             .buttonStyle(.plain).accessibilityLabel(Text(verbatim:name)).accessibilityIdentifier(id)
     }
 }
@@ -151,7 +159,7 @@ import CourseAssistantKit
                     }
                 }
             } else {Button("选择已验证的默认配置"){dock.enterSettings()}}
-        }.accessibilityIdentifier("ai11.chat.panel")
+        }.accessibilityElement(children:.contain).accessibilityIdentifier("ai11.chat.panel")
         .onChange(of:dock.position){_,_ in event=nil;localNotice=""}
     }
 }

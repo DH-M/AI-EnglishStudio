@@ -100,9 +100,10 @@ private struct StudioFallback12:PreferenceKey{
                                         .accessibilityIdentifier("courseAI.resume").position(x:safe.midX,y:max(safe.minY+24,safe.maxY-32))
                                 }
                             } else {
-                                // Intersect with the visible window once, even if SwiftUI
-                                // already reduced the proposed size for the keyboard.
-                                let bottom=min(safe.maxY,(keyboardTop ?? .greatestFiniteMagnitude)-geo.frame(in:.global).minY)
+                                // Today proposes an already shortened overlay AND reports
+                                // keyboard overlap in safeAreaInsets.bottom. In editing mode
+                                // the keyboard edge replaces that inset in local coordinates.
+                                let bottom=keyboardTop.map { $0-geo.frame(in:.global).minY } ?? safe.maxY
                                 let room=max(0,bottom-safe.minY-12)
                                 let expanded=dock.form == .expanded || keyboardTop != nil
                                 let width=min(max(1,safe.width-16),expanded ? 640:430)

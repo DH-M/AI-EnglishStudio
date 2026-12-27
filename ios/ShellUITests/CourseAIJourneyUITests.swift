@@ -154,10 +154,21 @@ final class CourseAIJourneyUITests: XCTestCase {
         field.tap()
         XCTAssertTrue(kb.waitForExistence(timeout:5))
         a.typeText(text)
+        // First-run QuickPath coaching can cover the simulator keys after typing.
+        let coach=a.buttons["Continue"]
+        if coach.exists && coach.isHittable && coach.frame.midY > kb.frame.minY { coach.tap() }
+        let history=item("courseAI.messages",a).frame
+        let header=item("courseAI.end",a).frame
+        XCTAssertGreaterThanOrEqual(history.height,100)
+        XCTAssertGreaterThanOrEqual(history.minY,header.maxY-1)
+        XCTAssertTrue(a.frame.contains(header))
+        XCTAssertLessThanOrEqual(history.maxY,field.frame.minY)
+        XCTAssertLessThanOrEqual(kb.frame.minY-field.frame.maxY,60)
         for id in ["courseAI.input","courseAI.send","courseAI.done"] {
             let control=item(id,a)
             XCTAssertTrue(control.isHittable && control.isEnabled,id)
             XCTAssertTrue(a.frame.contains(control.frame),id)
+            XCTAssertGreaterThanOrEqual(control.frame.minY,history.maxY-1,id)
             XCTAssertLessThanOrEqual(control.frame.maxY,kb.frame.minY,id)
         }
     }

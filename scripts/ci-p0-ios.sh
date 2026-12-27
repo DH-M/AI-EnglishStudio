@@ -165,7 +165,11 @@ case "$1" in
     if [[ -n "${P42_BUILD_MODE:-}" ]]; then check_resolved; else resolve_packages; fi
     # Limit the runner to one simulator and a non-parallel test lane.
     run_native_suite() {
-      xcodebuild -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
+      local -a launch=(xcodebuild)
+      if [[ "${P42_BUILD_MODE:-}" == "full" ]]; then
+        launch=(python3 scripts/p42_host_launch_guard.py "$out" xcodebuild)
+      fi
+      "${launch[@]}" -project "$proj" -scheme "$scheme" STUDIO_SOURCE_REVISION="$source_revision" \
         -configuration Debug -destination "platform=iOS Simulator,id=$udid" \
         -destination-timeout 90 -parallel-testing-enabled NO \
         -derivedDataPath "$derived" ${package_args[@]+"${package_args[@]}"} -resultBundlePath "$out/AppTests.xcresult" \

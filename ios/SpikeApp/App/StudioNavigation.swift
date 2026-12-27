@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import Combine
 
 /// Historical feature identities remain stable. Only working learner features are shown in the tabs.
 enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
@@ -51,15 +52,34 @@ struct StudioShell: View {
         }
         .tint(P41LandingColors.forest)
         .environment(\.studioCourseAssistant, container.assistant)
-        .onP42OutputChange { container.assistant.dock.interrupt() }
-        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
-            if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue == AVAudioSession.InterruptionType.began.rawValue {container.assistant.dock.interrupt()}
+        // Do not touch AVAudioSession on the cold landing page. Keep the same TabView
+        // identity as the voice service appears (or while its panel is collapsed).
+        .background {
+            StudioVoiceRouteWatch12(dock:container.assistant.dock)
+                .allowsHitTesting(false).accessibilityHidden(true)
         }
         .onChange(of:scenePhase) { _,phase in container.assistant.sceneChanged(phase) }
     }
 
     private func landing(_ page: P41LandingPage) -> some View {
         P42TabNavigator(container:container,page:page)
+    }
+}
+
+/// Only the assistant needs this global subscription, and only after a person has
+/// opened it with a ready provider. Course players keep their own route observers.
+@MainActor private struct StudioVoiceRouteWatch12:View {
+    @ObservedObject var dock:StudioDock12
+    var body:some View {
+        if dock.voice != nil {
+            Color.clear.frame(width:0,height:0)
+                .onP42OutputChange { dock.interrupt() }
+                .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)
+                    .receive(on:DispatchQueue.main)) { n in
+                    if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue
+                        == AVAudioSession.InterruptionType.began.rawValue { dock.interrupt() }
+                }
+        }
     }
 }
 

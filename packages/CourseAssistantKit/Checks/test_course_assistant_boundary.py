@@ -91,7 +91,8 @@ class CourseKitBoundary(unittest.TestCase):
         io=read('DeviceCourseVoiceIO12'); app=read('CourseVoice12')
         for t in ('supportsOnDeviceRecognition','r.isAvailable','request.requiresOnDeviceRecognition=true',
                   'SFSpeechAudioBufferRecognitionRequest()', 'AVAudioApplication.requestRecordPermission()',
-                  'SFSpeechRecognizer.requestAuthorization','request.append(buffer)','AVSpeechSynthesizerDelegate'):
+                  'SFSpeechRecognizer.requestAuthorization','request.append(buffer)','AVSpeechSynthesizerDelegate','!$0.voiceTraits.contains(.isPersonalVoice)',
+                  '!$0.voiceTraits.contains(.isNoveltyVoice)'):
             self.assertIn(t,io)
         for t in ('URLSession','credential(for:', 'FileManager','AVAudioRecorder','write(to:','SpeechAnalyzer'):
             self.assertNotIn(t,io)

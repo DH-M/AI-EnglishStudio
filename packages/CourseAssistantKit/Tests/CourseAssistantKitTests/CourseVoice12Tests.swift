@@ -125,7 +125,7 @@ import XCTest
         f.submit("这句话里的退下怎么翻译",using:r);await f.until {f.wire.calls.count==1}
         XCTAssertTrue(f.wire.calls[0].messages.last!.content.contains("退下怎么翻译"))
         f.wire.complete(0,"An explanation");await f.until {f.io.speech.count==1}
-        f.io.dones[0](true);let r2=try XCTUnwrap(f.io.reads.last)
+        f.io.dones[0](true);await f.until {f.io.reads.count==2};let r2=try XCTUnwrap(f.io.reads.last)
         f.submit("好，明白了，你先退下。",using:r2);f.voice.end()
         XCTAssertEqual(f.voice.phase,.ended);XCTAssertNil(f.voice.conversationID);XCTAssertNil(f.engine.sessionID)
         r2(.voiceActivity);r2(.final("late",confident:true));XCTAssertEqual(f.io.reads.count,2);XCTAssertEqual(f.wire.calls.count,1)
@@ -144,7 +144,11 @@ import XCTest
         f.voice.setRecordingBusy(false);await f.until {f.io.reads.count==2}
         XCTAssertTrue(f.wire.calls.isEmpty);XCTAssertTrue(f.voice.transcript.isEmpty)
         f.voice.setCourseAudio(true);f.voice.pause();f.voice.setCourseAudio(false)
-        await Task.yield();XCTAssertEqual(f.io.reads.count,2);f.voice.end()
+        await Task.yield();XCTAssertEqual(f.io.reads.count,2)
+        _=try await f.start();f.voice.setCourseAudio(true);f.voice.interrupt()
+        f.voice.setCourseAudio(false);await Task.yield()
+        XCTAssertEqual(f.io.reads.count,3,"ending a course blocker cannot restore consent after an interruption")
+        f.voice.end()
     }
     func testNoGrantNoDevicePermissionAndLatePermissionCannotStartAfterBackground() async throws {
         let f=VoiceFixture12(consent:false);f.voice.startVoice()

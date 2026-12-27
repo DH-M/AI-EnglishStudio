@@ -147,6 +147,16 @@ import Combine
             self.beginTurn()
         }
     }
+    private func armAfterPlayback() {
+        let id=lease
+        mark(.paused,"朗读已结束，即将继续收音。")
+        watchdog=Task { @MainActor [weak self] in
+            // Conservative hardware-tail drain, not echo cancellation or barge-in.
+            do { try await Task.sleep(nanoseconds:250_000_000) } catch { return }
+            guard let self, self.lease==id, self.wantsVoice, self.stillAllowed else { return }
+            self.beginTurn()
+        }
+    }
     public func setForeground(_ active:Bool) {
         guard foreground != active else { return }; foreground=active
         if !active && (conversationID != nil || phase == .authorizing) {
@@ -154,7 +164,9 @@ import Combine
         }
     }
     public func interrupt() {
-        guard conversationID != nil, phase != .ended, !blocked else { return }
+        // Losing a real device or receiving a call also revokes a pending auto-resume
+        // while a course/recording blocker happens to be active.
+        guard conversationID != nil, phase != .ended else { return }
         suspend(VoiceProblem12.lost.caption); authorized=false
     }
     public func contextWillChange() {
@@ -299,7 +311,7 @@ import Combine
                     guard let self, self.lease==id, self.awaitingSpeech else { return }
                     self.awaitingSpeech=false; self.watchdog?.cancel()
                     guard ok && self.stillAllowed else { self.suspend(VoiceProblem12.output.caption,failed:true); return }
-                    if self.wantsVoice && self.mode == .voice { self.beginTurn() }
+                    if self.wantsVoice && self.mode == .voice { self.armAfterPlayback() }
                     else { self.mark(.paused,"文字模式，收音已暂停。") }
                 })
                 watchdog=Task { @MainActor [weak self] in

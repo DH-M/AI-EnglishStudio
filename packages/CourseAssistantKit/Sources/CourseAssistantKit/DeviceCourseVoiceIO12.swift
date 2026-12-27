@@ -117,6 +117,7 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
     }
     func listen(locale:String, receive:@escaping @MainActor (VoiceInput12)->Void) throws {
         stop()
+        guard !synth.isSpeaking && !synth.isPaused else { throw VoiceProblem12.output }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw VoiceProblem12.speechPermission }
         guard AVAudioApplication.shared.recordPermission == .granted else { throw VoiceProblem12.microphone }
         let r=try localRecognizer(locale)
@@ -152,7 +153,8 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
         stop()
         let language=text.unicodeScalars.contains { (0x3400...0x9fff).contains(Int($0.value)) } ? "zh" : "en"
         let choices=AVSpeechSynthesisVoice.speechVoices().filter {
-            $0.identifier.hasPrefix("com.apple.") && $0.language.lowercased().hasPrefix(language+"-")
+            $0.identifier.hasPrefix("com.apple.") && !$0.voiceTraits.contains(.isPersonalVoice) &&
+                !$0.voiceTraits.contains(.isNoveltyVoice) && $0.language.lowercased().hasPrefix(language+"-")
         }
         guard let voice=choices.first(where:{ $0.language.caseInsensitiveCompare(locale) == .orderedSame }) ?? choices.first else { throw VoiceProblem12.output }
         do {

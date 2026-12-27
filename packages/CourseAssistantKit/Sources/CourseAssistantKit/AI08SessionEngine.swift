@@ -53,6 +53,10 @@ public final class AI08SessionEngine: AI08SessionObservable {
     public private(set) var isForeground = true
     public private(set) var includesReference = false
     public private(set) var reference: CourseReferenceV1?
+    // The voice coordinator follows one exact request/host lease; it never infers
+    // completion from text or sends over a second transport.
+    var currentRequestID12: UUID? { activeRequest }
+    var leaseToken12: HostContextToken? { token }
     public var isReceiving: Bool { activeRequest != nil }
     public var isEnding: Bool { extractionID != nil }
     public var canRequestExtraction: Bool { sink?.canPersistExtraction == true }

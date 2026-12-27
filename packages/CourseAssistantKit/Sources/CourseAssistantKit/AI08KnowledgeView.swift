@@ -10,6 +10,7 @@ import SwiftUI
     let open: (KnowledgeSourceV1) -> Bool
     let ask: (AI08KnowledgeCard) -> Void
     let resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)?
+    let detailSurface: ((AI08KnowledgeCard?, AnyView) -> AnyView)?
     let onDetailDismiss: () -> Void
     @State private var cards: [AI08KnowledgeCard] = []
     @State private var query = ""
@@ -22,10 +23,11 @@ import SwiftUI
                 aiEnabled: Bool = false, canOpen: @escaping (KnowledgeSourceV1) -> Bool = { _ in false },
                 open: @escaping (KnowledgeSourceV1) -> Bool = { _ in false },
                 ask: @escaping (AI08KnowledgeCard) -> Void = { _ in }, onDetailDismiss: @escaping () -> Void = {},
-                resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)? = nil) {
+                resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)? = nil,
+                detailSurface: ((AI08KnowledgeCard?, AnyView) -> AnyView)? = nil) {
         _repository = ObservedObject(wrappedValue: repository); self.offlineAudio = audio; self.aiEnabled = aiEnabled
         self.canOpen = canOpen; self.open = open; self.ask = ask; self.onDetailDismiss = onDetailDismiss
-        self.resolveCourseSource = resolveCourseSource
+        self.resolveCourseSource = resolveCourseSource; self.detailSurface = detailSurface
     }
     public var body: some View {
         VStack(alignment: .leading) {
@@ -73,7 +75,7 @@ import SwiftUI
         .onChange(of: repository.publicationRevision) { _ in reload() }
         .sheet(item: $selection, onDismiss: { reload(); onDetailDismiss() }) { card in
             AI08KnowledgeDetail(card: card, repository: repository, audio: offlineAudio, aiEnabled: aiEnabled,
-                                canOpen: canOpen, open: open, ask: ask, resolveCourseSource: resolveCourseSource, finished: { selection = nil; reload() })
+                                canOpen: canOpen, open: open, ask: ask, resolveCourseSource: resolveCourseSource, detailSurface: detailSurface, finished: { selection = nil; reload() })
         }
     }
     private func reload() {
@@ -91,6 +93,7 @@ import SwiftUI
     let open: (KnowledgeSourceV1) -> Bool
     let ask: (AI08KnowledgeCard) -> Void
     let resolveCourseSource: ((AI08KnowledgeCard) -> KnowledgeSourceV1?)?
+    let detailSurface: ((AI08KnowledgeCard?, AnyView) -> AnyView)?
     let finished: () -> Void
     @State private var editing = false
     @State private var confirmDelete = false
@@ -101,7 +104,11 @@ import SwiftUI
     @State private var example = ""
     @State private var caveat = ""
     @State private var message = ""
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let detailSurface { detailSurface(editing || confirmDelete ? nil : card, AnyView(form)) }
+        else { form }
+    }
+    private var form: some View {
         NavigationStack {
             Form {
                 if editing {

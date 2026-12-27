@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Sources" / "CourseAssistantKit"
 TEST = ROOT / "Tests" / "CourseAssistantKitTests"
-NAMES = set('AI08ConfigPanel AI08ConfigPresentation AI08ConfigStore AI08Credentials AI08DeepSeekProvider AI08DeepSeekSSE AI08DeepSeekTransport AI08Extraction AI08KnowledgeRepository AI08KnowledgeView AI08OverlayGeometry AI08OverlayPanel AI08Provider AI08SessionEngine CourseContractV1 AI08CourseRuntime'.split())
+NAMES = set('AI08ConfigPanel AI08ConfigPresentation AI08ConfigStore AI08Credentials AI08DeepSeekProvider AI08DeepSeekSSE AI08DeepSeekTransport AI08Extraction AI08KnowledgeRepository AI08KnowledgeView AI08OverlayGeometry AI08OverlayPanel AI08Provider AI08SessionEngine CourseContractV1 AI08CourseRuntime CourseVoice12 CourseVoice12Contract DeviceCourseVoiceIO12'.split())
 
 def read(name): return (SRC / (name + '.swift')).read_text(encoding='utf-8-sig')
 def git_sha(text):

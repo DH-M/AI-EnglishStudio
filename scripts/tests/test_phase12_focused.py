@@ -50,6 +50,90 @@ def fake_api():
 
 
 class FocusedModes(unittest.TestCase):
+
+    def test_boot_progress_uses_new_plugins_and_phase_not_repeated_elapsed(self):
+        def stage(t, phase=2, plugin=None):
+            return (f"[2026-12-27 09:{t} +0000] Status={phase}, isTerminal=NO, Elapsed=03:39.\n"
+                    + (f"\t\tReason:Running plugin com.apple.{plugin} ({plugin}.migrator)\n" if plugin else ""))
+        a = stage("11:10", plugin="LaunchServices")
+        b = stage("14:50", plugin="Preferences")
+        self.assertIsNone(f.migration_progress(a + stage("14:55", plugin="LaunchServices")))
+        stamp = f.dt.datetime(2026, 12, 27, 9, 14, 50, tzinfo=f.dt.timezone.utc).timestamp()
+        self.assertEqual(f.migration_progress(a + b + stage("15:00", plugin="LaunchServices")), stamp)
+        self.assertEqual(f.migration_progress(a + b + stage("15:05", 4)), stamp + 15)
+        self.assertIsNone(f.migration_progress(a + b + stage("15:05", 1)))
+        self.assertIsNone(f.migration_progress(a + b + stage("15:05", 4) + stage("15:10", 3)))
+        self.assertIsNone(f.migration_progress(a + b.rstrip("\n")))
+
+    def boot_monitor(self, events, initial_log="", expected=None):
+        """Simulated clock + real log file; never run xcrun nor represent native proof."""
+        import subprocess
+        clock = [0.0]
+        uid = UID
+        base = f.dt.datetime(2026,12,27,9,11,0,tzinfo=f.dt.timezone.utc).timestamp()
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d); proc = Mock()
+            proc.__enter__ = Mock(return_value=proc); proc.__exit__ = Mock(return_value=False)
+            proc.poll.return_value = None
+            def launch(cmd, stdout, stderr):
+                self.assertEqual(cmd, ["xcrun","simctl","bootstatus",uid,"-b"])
+                (folder/"focused-bootstatus.log").write_text(initial_log)
+                return proc
+            def wait(timeout=None):
+                if timeout is None: return -9
+                clock[0] += timeout
+                value = events.pop(0)
+                if isinstance(value, str):
+                    with (folder/"focused-bootstatus.log").open("a") as p: p.write(value)
+                    raise subprocess.TimeoutExpired("simctl",timeout)
+                proc.poll.return_value=value
+                return value
+            proc.wait.side_effect = wait
+            with patch.object(f.os, "openpty", side_effect=os.pipe, create=True), \
+                 patch.object(f, "wait_boot_output", side_effect=lambda pr,rd,wr,t: pr.wait(timeout=t)), \
+                 patch.object(f.subprocess, "Popen", side_effect=launch) as popen, \
+                 patch.object(f.time, "monotonic", side_effect=lambda: clock[0]), \
+                 patch.object(f.time, "time", side_effect=lambda: base + clock[0]):
+                if expected:
+                    with self.assertRaisesRegex(VerificationError, expected): f.wait_for_focused_boot(uid,folder)
+                else: f.wait_for_focused_boot(uid,folder)
+                popen.assert_called_once()
+            self.assertFalse(events)
+            return clock[0], proc.kill.call_count
+
+
+    def test_boot_output_drains_partial_stream_and_eof_requires_child_result(self):
+        # Use a socket stream as a portable select-able byte source. This tests the
+        # actual drainer, not Apple's simctl or macOS PTY creation.
+        import io, socket
+        a,b=socket.socketpair()
+        with a,b,a.makefile("rb",buffering=0) as read:
+            b.sendall(b"Waiting on Data Migration\n"); b.shutdown(socket.SHUT_WR)
+            proc=Mock(); proc.wait.return_value=9
+            log=io.BytesIO()
+            self.assertEqual(f.wait_boot_output(proc,read,log,2),9)
+            self.assertEqual(log.getvalue(),b"Waiting on Data Migration\n")
+            proc.wait.assert_called_once()
+
+    def test_boot_success_and_process_failure_never_launch_a_second_boot(self):
+        self.assertEqual(self.boot_monitor([0]), (240,0))
+        self.assertEqual(self.boot_monitor([7],expected="exited 7"), (240,0))
+        self.assertEqual(self.boot_monitor([""],expected="no recent"), (240,1))
+
+    def test_boot_grace_requires_recent_progress_and_never_replaces_exit_zero(self):
+        log = ("[2026-12-27 09:11:15 +0000] Status=2, isTerminal=NO, Elapsed=00:15.\n"
+               "Reason:Running plugin com.apple.First\n"
+               "[2026-12-27 09:14:45 +0000] Status=2, isTerminal=NO, Elapsed=03:45.\n"
+               "Reason:Running plugin com.apple.Second\n")
+        self.assertEqual(self.boot_monitor([log,0]), (315,0))
+        stale = log.replace("09:14:45","09:12:00")
+        self.assertEqual(self.boot_monitor([stale],expected="no recent"), (240,1))
+        self.assertEqual(self.boot_monitor([log,""],expected="no recent"), (315,1))
+        # Genuine progress up to the absolute cap never counts as boot success.
+        step3="[2026-12-27 09:16:12 +0000] Status=3, isTerminal=NO, Elapsed=05:12.\n"
+        step4="[2026-12-27 09:17:40 +0000] Status=4, isTerminal=NO, Elapsed=06:40.\n"
+        self.assertEqual(self.boot_monitor([log,step3,step4,""],expected="hard limit"), (420,1))
+
     def test_fixed_selection_summary_and_target_urls(self):
         t,s=reports();self.assertEqual(f.verify_cases(t,s,UID),sorted(f.CASES));f.check_inventory()
         for change in ("wrong target","wrong URL","missing","duplicate","failed","skipped","unexpected"):

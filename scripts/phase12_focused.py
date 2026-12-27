@@ -1,5 +1,7 @@
 """Exact, manual Phase 12 regression scope. Never a Full record or release authorization."""
 import datetime as dt
+import errno
+import select
 import io
 import json
 import os
@@ -9,6 +11,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 import zlib
@@ -258,6 +261,95 @@ def no_duplicate(api,mode,sha,run):
     require(not prior,"active or successful same-SHA/mode already exists; inspect and reuse, do not redispatch")
 
 
+# Only the focused simulator bootstrap gets a conditional migration grace period.
+# The surrounding 38-minute native step and 55-minute job stay unchanged.
+BOOT_NORMAL, BOOT_STALE, BOOT_HARD = 240, 90, 420
+
+
+def migration_progress(log):
+    """Return the latest *new* Apple migration/plugin or later phase, never a heartbeat."""
+    stamp = phase = progress = None
+    highest_phase = -1
+    plugins = set()
+    for line in log.splitlines(keepends=True):
+        if not line.endswith("\n"): continue  # Do not count an incompletely written plugin ID.
+        m = re.match(r"^\[([\d-]+ [\d:]+ [+-]\d{4})\] Status=(\d+), isTerminal=(YES|NO),", line)
+        if m:
+            stamp = dt.datetime.strptime(m[1], "%Y-%m-%d %H:%M:%S %z").timestamp()
+            phase = int(m[2])
+            if m[3] != "NO" or phase < highest_phase: return None
+            if phase in (3, 4) and len(plugins) >= 2 and phase > highest_phase:
+                progress = stamp
+            highest_phase = phase
+        elif phase == 2:
+            plugin = re.fullmatch(r"\s*Reason:Running plugin (com\.apple\.[\w.-]+)(?: \([^\r\n]*\))?\s*", line)
+            if plugin and plugin[1] not in plugins:
+                plugins.add(plugin[1])
+                if len(plugins) >= 2:
+                    progress = stamp
+    return progress if phase in (2, 3, 4) else None
+
+
+def wait_boot_output(proc, reader, log, timeout):
+    # Drain a TTY continuously so libc's block buffering cannot hide new migration
+    # stages at the deadline. A closed TTY is not a successful boot: wait for simctl.
+    until = time.monotonic() + timeout
+    while True:
+        left = until - time.monotonic()
+        if left <= 0:
+            return proc.wait(timeout=0)
+        if select.select([reader], [], [], min(left, 1))[0]:
+            try:
+                data = reader.read(16384)
+            except OSError as exc:
+                if exc.errno != errno.EIO: raise
+                data = b""  # macOS/BSD may signal TTY hangup this way instead of EOF.
+            if not data:
+                return proc.wait(timeout=max(0, until - time.monotonic()))
+            log.write(data)
+            require(log.tell() <= 2 * 1024 * 1024, "unexpected simulator boot log size")
+        elif proc.poll() is not None:
+            return proc.returncode
+
+
+def wait_for_focused_boot(udid, out):
+    """One bootstatus process. Fail closed without recent progress or at the absolute limit."""
+    path = out / "focused-bootstatus.log"
+    cmd = ["xcrun", "simctl", "bootstatus", udid, "-b"]
+    start = time.monotonic()
+    # Only this macOS-only path needs POSIX PTYs; Windows can still import/run all guards.
+    master, slave = os.openpty()
+    with os.fdopen(master, "rb", buffering=0) as reader, os.fdopen(slave, "wb", buffering=0) as tty, \
+            path.open("wb", buffering=0) as log, subprocess.Popen(cmd, stdout=tty, stderr=subprocess.STDOUT) as proc:
+        tty.close()  # Keep only the child writer: true EOF/hangup becomes observable.
+        try:
+            limit = BOOT_NORMAL
+            while True:
+                try:
+                    rc = wait_boot_output(proc, reader, log, max(0, start + limit - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    elapsed = time.monotonic() - start
+                    if elapsed >= BOOT_HARD:
+                        raise VerificationError("simulator boot hard limit reached; see focused-bootstatus.log")
+                    # simctl's source timestamp, not the time delayed/buffered output was delivered.
+                    require(path.stat().st_size <= 2 * 1024 * 1024, "unexpected simulator boot log size")
+                    last = migration_progress(path.read_text(encoding="utf-8", errors="replace"))
+                    age = time.time() - last if last is not None else None
+                    require(age is not None and 0 <= age < BOOT_STALE,
+                            "no recent distinct simulator migration progress; see focused-bootstatus.log")
+                    limit = min(BOOT_HARD, elapsed + BOOT_STALE - age)
+                    print(f"Focused boot: migration progressed; still waiting on the same device "
+                          f"(elapsed {elapsed:.0f}s, deadline {limit:.0f}s).", flush=True)
+                    continue
+                require(rc == 0, f"simctl bootstatus exited {rc}; see focused-bootstatus.log")
+                print("Focused simulator ready: simctl bootstatus exited 0.", flush=True)
+                return
+        finally:
+            if proc.poll() is None:
+                proc.kill()  # Stop the monitor, not the simulator; preserve the original failure evidence.
+                proc.wait()
+
+
 def main(action):
     if action=="verify-experience":
         verify_experience();return
@@ -273,7 +365,7 @@ def main(action):
         rows=inventory["devices"].get("com.apple.CoreSimulator.SimRuntime.iOS-18-5",[])
         require(len([x for x in rows if x.get("udid")==udid and x.get("isAvailable") is True and
                      x.get("name") in ("iPhone 12","P41 iPhone 12")])==1,"selected simulator no longer available")
-        subprocess.run(["xcrun","simctl","bootstatus",udid,"-b"],check=True,timeout=240)
+        wait_for_focused_boot(udid, out)
     elif action=="selectors": print("\n".join(CASES))
     elif action=="inspect": inspect()
     elif action=="diagnostics": diagnostics()

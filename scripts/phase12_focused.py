@@ -153,7 +153,7 @@ def diagnostics():
     if not bundle.is_dir(): return
     for suffix,args in [("summary",["summary"]),("tree",["tests"])]+[
             ("actions-"+c.split("/")[-1],["activities","--test-id","test://com.apple.xcode/EnglishStudioSpike/"+c])
-            for c in (JADE,SWITCH)]:
+            for c in SHOTS]:
         try:
             result=subprocess.run(["xcrun","xcresulttool","get","test-results",*args,"--path",str(bundle)],
                                   stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=25)

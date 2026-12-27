@@ -108,7 +108,7 @@ private struct StudioFallback12:PreferenceKey{
                                 let expanded=dock.form == .expanded || keyboardTop != nil
                                 let width=min(max(1,safe.width-16),expanded ? 640:430)
                                 let height=expanded ? room : min(room,max(320,room*0.46))
-                                StudioDockPanel12(dock:dock)
+                                StudioDockPanel12(dock:dock,keyboardTop:keyboardTop)
                                     .frame(width:width,height:height)
                                     .background(.regularMaterial,in:RoundedRectangle(cornerRadius:20))
                                     .overlay {RoundedRectangle(cornerRadius:20).stroke(.secondary.opacity(0.25)).allowsHitTesting(false)}

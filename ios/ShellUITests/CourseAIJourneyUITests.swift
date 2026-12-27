@@ -163,13 +163,22 @@ final class CourseAIJourneyUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(history.minY,header.maxY-1)
         XCTAssertTrue(a.frame.contains(header))
         XCTAssertLessThanOrEqual(history.maxY,field.frame.minY)
-        XCTAssertLessThanOrEqual(kb.frame.minY-field.frame.maxY,60)
+        // AX starts at the key plane. The notification includes the prediction
+        // strip visible in the two 52114470506 failure recordings.
+        guard let value=item("courseAI.voice.status",a).value as? String, let top=Double(value) else {
+            return XCTFail("Missing system keyboard frame")
+        }
+        let visibleEdge=CGFloat(top)
+        XCTAssertLessThanOrEqual(visibleEdge,kb.frame.minY+1)
+        XCTAssertLessThanOrEqual(kb.frame.minY-visibleEdge,60)
+        XCTAssertLessThanOrEqual(visibleEdge-field.frame.maxY,60)
         for id in ["courseAI.input","courseAI.send","courseAI.done"] {
             let control=item(id,a)
             XCTAssertTrue(control.isHittable && control.isEnabled,id)
             XCTAssertTrue(a.frame.contains(control.frame),id)
             XCTAssertGreaterThanOrEqual(control.frame.minY,history.maxY-1,id)
             XCTAssertLessThanOrEqual(control.frame.maxY,kb.frame.minY,id)
+            XCTAssertLessThanOrEqual(control.frame.maxY,visibleEdge,id)
         }
     }
     @MainActor func testConfiguredKeyboardAndLongReply() {

@@ -3,6 +3,7 @@ import CourseAssistantKit
 
 @MainActor struct StudioDockPanel12:View {
     @ObservedObject var dock:StudioDock12
+    let keyboardTop:CGFloat?
     @FocusState private var focused:Bool
     var body:some View {
         VStack(alignment:.leading,spacing:2){
@@ -21,7 +22,7 @@ import CourseAssistantKit
             Divider()
             if !dock.pending, !dock.recording, dock.guidance == nil,
             let rt=dock.center.runtime,let voice=dock.voice {
-                StudioConversation12(dock:dock,engine:rt.engine,voice:voice,focus:$focused)
+                StudioConversation12(dock:dock,keyboardTop:keyboardTop,engine:rt.engine,voice:voice,focus:$focused)
             } else {
                 ScrollView {
                     VStack(alignment:.leading,spacing:8){
@@ -54,6 +55,7 @@ import CourseAssistantKit
 
 @MainActor private struct StudioConversation12:View {
     @ObservedObject var dock:StudioDock12
+    let keyboardTop:CGFloat?
     @ObservedObject var engine:AI08SessionEngine
     @ObservedObject var voice:CourseVoice12
     let focus:FocusState<Bool>.Binding
@@ -159,6 +161,10 @@ import CourseAssistantKit
         Color.clear.frame(height:2).id("latest")
     }
 
+    private var voiceStatus:some View {
+        Text(verbatim:voice.statusText).font(.footnote).accessibilityIdentifier("courseAI.voice.status")
+    }
+
     @ViewBuilder private var controls:some View {
         Divider()
         if engine.isReceiving {Button("停止生成"){voice.cancelTurn();engine.stop()}}
@@ -166,7 +172,19 @@ import CourseAssistantKit
             Button("请确认发送范围"){dock.expand();more=true}.font(.caption)
         }
         if engine.allowsFreeText {
-            Text(verbatim:voice.statusText).font(.footnote).accessibilityIdentifier("courseAI.voice.status")
+            #if DEBUG && targetEnvironment(simulator)
+            if dock.center.configuredFixture14, let keyboardTop {
+                // The XCTest keyboard element excludes the suggestion strip on iOS 18.5.
+                // Expose the unmodified OS notification coordinate, never a computed gap.
+                Text(verbatim:voice.statusText).font(.footnote)
+                    .accessibilityIdentifier("courseAI.voice.status")
+                    .accessibilityValue(Text(verbatim:String(Double(keyboardTop))))
+            } else {
+                voiceStatus
+            }
+            #else
+            voiceStatus
+            #endif
             if voice.mode == .voice && !voice.transcript.isEmpty {Text(verbatim:voice.transcript).font(.callout).lineLimit(2)}
             if voice.mode == .voice {
                 HStack {

@@ -78,6 +78,30 @@ class GlobalAssistant12(unittest.TestCase):
         self.assertIn('XCTAssertFalse(ball.exists)',after)
         self.assertIn('resize.tap()',after)
 
+    def test_dense_sheet_owns_one_real_reserved_orb_without_preference_feedback(self):
+        shell=read("ios/SpikeApp/Features/Room/P42LabView.swift")
+        render=read("ios/SpikeApp/AI/StudioDockRenderer12.swift")
+        self.assertIn('.environment(\\.studioReservedOrbRail12, item == .settings)',shell)
+        lane=render.split("if reservedRail {",1)[1].split("func body(content:",1)[0]
+        self.assertIn("HStack(spacing:0)",lane)
+        self.assertIn("content.disabled(dock.resumeID==page).frame(maxWidth:.infinity)",lane)
+        self.assertIn("if active && dock.form == .ball",lane)
+        self.assertIn(".onTapGesture { dock.open(page) }",lane)
+        self.assertIn(".accessibilityAction { dock.open(page) }",lane)
+        self.assertNotIn('.accessibilityIdentifier("courseAI.open")',lane)
+        self.assertNotIn('Button {',lane)
+        self.assertIn(".frame(width:60)",lane)
+        self.assertNotIn("fallback",lane)
+        self.assertIn("if !reservedRail, let origin, !fallback",render)
+        self.assertIn("dock.form == .ball && !reservedRail",render)
+        ui=read("ios/ShellUITests/P42PrototypeUITests.swift")
+        section=ui.split('let orb = app.buttons["courseAI.open"]',1)[1].split("rewards.tap()",1)[0]
+        self.assertIn(".count, 1)",section)
+        self.assertIn("orb.tap()",section)
+        self.assertIn("collapse.tap()",section)
+        self.assertIn("orb.waitForExistence(timeout: 8) && orb.isHittable",section)
+        self.assertEqual(section.count("orb.frame.intersects(rewards.frame)"),2)
+
     def test_r3_reward_switch_is_protected_and_requires_actual_state_change(self):
         # Does not simulate UISwitch: enforce the native regression path, including after relaunch.
         panel=read("ios/SpikeApp/Features/Room/P42LabPanels.swift")

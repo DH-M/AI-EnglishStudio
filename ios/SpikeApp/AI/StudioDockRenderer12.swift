@@ -8,6 +8,16 @@ private struct StudioObstacle12:PreferenceKey {
 extension View {
     func assistantAvoid12() -> some View { anchorPreference(key:StudioObstacle12.self,value:.bounds){[$0]} }
 }
+/// Dense controls in the medium-height prototype preferences sheet can occupy both
+/// candidate edges. Reserve real layout space there rather than waiting for measured
+/// obstacles to disappear and a new preference/layout pass to bring the sole orb back.
+private struct StudioReservedOrbRail12:EnvironmentKey { static let defaultValue=false }
+extension EnvironmentValues {
+    var studioReservedOrbRail12: Bool {
+        get { self[StudioReservedOrbRail12.self] }
+        set { self[StudioReservedOrbRail12.self]=newValue }
+    }
+}
 private struct StudioFallback12:PreferenceKey{
     static var defaultValue=false
     static func reduce(value:inout Bool,nextValue:()->Bool){value = value || nextValue()}
@@ -15,18 +25,39 @@ private struct StudioFallback12:PreferenceKey{
 @MainActor struct StudioDockRenderer12:ViewModifier {
     @ObservedObject var dock:StudioDock12
     let page:UUID
+    @Environment(\.studioReservedOrbRail12) private var reservedRail
     @AppStorage("course.ai.dock.right.v12") private var right=true
     @AppStorage("course.ai.dock.y.v12") private var preferredY=0.64
     @State private var fallback=false
     @State private var drag:CGPoint?
     var active:Bool { dock.visible==page && dock.position != nil }
+    @ViewBuilder private func surface(_ content:Content)->some View {
+        if reservedRail {
+            // A sibling of the scroll view, not a hit-testing overlay or a new host.
+            // The content keeps its identity when the existing dock changes form;
+            // its toolbar, vertical scrolling and original switch remain native.
+            HStack(spacing:0) {
+                content.disabled(dock.resumeID==page).frame(maxWidth:.infinity)
+                if active && dock.form == .ball {
+                    // Reuse the orb itself: one AX button owns its label, dynamic
+                    // state and named voice actions. Do not nest it inside a Button.
+                    orb
+                        .onTapGesture { dock.open(page) }
+                        .accessibilityAction { dock.open(page) }
+                        .frame(width:60)
+                        .fixedSize(horizontal:true,vertical:false)
+                }
+            }
+        } else {
+            content.disabled(dock.resumeID==page)
+        }
+    }
     func body(content:Content)->some View {
-        content
-            .disabled(dock.resumeID==page)
+        surface(content)
             .safeAreaInset(edge:.trailing,spacing:0) {
                 // Only if both edges are entirely obstructed. The accessible side button
                 // owns its own space, never overlays an answer/recording target.
-                if active && fallback && dock.form == .ball {
+                if active && fallback && dock.form == .ball && !reservedRail {
                     orb.accessibilityAction {dock.open(page)}.onTapGesture {dock.open(page)}
                         .frame(width:52)
                 }
@@ -43,7 +74,7 @@ private struct StudioFallback12:PreferenceKey{
                         ZStack(alignment:.topLeading) {
                             // No full-screen material, hit area or dismiss gesture.
                             if dock.form == .ball {
-                                if let origin, !fallback {
+                                if !reservedRail, let origin, !fallback {
                                     orb
                                         .accessibilityAction {dock.open(page)}
                                         .accessibilityAction(named:Text("移到左侧")){right=false}
@@ -81,7 +112,7 @@ private struct StudioFallback12:PreferenceKey{
                         }
                         .frame(width:geo.size.width,height:geo.size.height,alignment:.topLeading)
                         .coordinateSpace(name:"studioDock12")
-                        .preference(key:StudioFallback12.self,value:origin==nil && safe.height>80 && safe.width>80)
+                        .preference(key:StudioFallback12.self,value:!reservedRail && origin==nil && safe.height>80 && safe.width>80)
                         .sheet(isPresented:$dock.settings,onDismiss:{dock.settingsDismissed()}) {
                             NavigationStack {StudioCourseSettings(center:dock.center).toolbar {
                                 ToolbarItem(placement:.confirmationAction){Button("返回课程"){dock.settings=false}}

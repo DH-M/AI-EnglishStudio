@@ -236,8 +236,28 @@ final class P42PrototypeUITests: XCTestCase {
         XCTAssertTrue(rewards.waitForExistence(timeout: 5) && rewards.isEnabled && rewards.isHittable)
         XCTAssertEqual(rewards.value as? String, "1")
         let orb = app.buttons["courseAI.open"]
+        if !(orb.exists && orb.isHittable) {
+            attach(app.screenshot(), name: "Failure-Reward-Orb")
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "Failure-Reward-Orb-Accessibility"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+        }
         XCTAssertTrue(orb.exists && orb.isHittable)
         XCTAssertFalse(orb.frame.intersects(rewards.frame), "The assistant must leave the real switch reachable.")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "courseAI.open").count, 1)
+        XCTAssertGreaterThanOrEqual(orb.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(orb.frame.height, 44)
+        // Operate the actual drawer from within the still-present preferences sheet.
+        // A vanished, inert or duplicate fallback is not a successful avoidance.
+        orb.tap()
+        let collapse = app.buttons["courseAI.collapse"]
+        XCTAssertTrue(collapse.waitForExistence(timeout: 8) && collapse.isHittable)
+        collapse.tap()
+        XCTAssertTrue(orb.waitForExistence(timeout: 8) && orb.isHittable)
+        XCTAssertFalse(orb.frame.intersects(rewards.frame))
+        XCTAssertTrue(rewards.isHittable)
+        XCTAssertEqual(rewards.value as? String, "1")
         attach(app.screenshot(), name: "Focused-Reward-On")
         rewards.tap()
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: rewards)

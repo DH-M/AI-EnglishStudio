@@ -185,7 +185,10 @@ struct P42LabView: View {
             }
         }) {
             if let item = sheet {
-                NavigationStack { sheetContents(item).protectedCourseAssistant("听音工具",pause:{quiet()}) }
+                NavigationStack {
+                    sheetContents(item).protectedCourseAssistant("听音工具",pause:{quiet()})
+                        .environment(\.studioReservedOrbRail12, item == .settings)
+                }
                     .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
                     .tint(P41Ink.green)
             }

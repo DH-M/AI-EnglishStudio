@@ -83,7 +83,46 @@ class CourseKitBoundary(unittest.TestCase):
     def test_inventory_binds_each_qualified_test(self):
         actual=symbols(); expected=json.loads((ROOT/'Checks'/'native-cases.json').read_text(encoding='utf-8'))
         self.assertEqual(actual,expected);self.assertEqual(len(actual),len(set(actual)))
-        self.assertEqual(len(actual),77)
+        baseline=[n for n in actual if not n.startswith('CourseVoice12Tests.')]
+        self.assertEqual(len(baseline),77)
+        self.assertEqual(hashlib.sha256(('\n'.join(baseline)+'\n').encode()).hexdigest(),'729027207a840c126c9e045d19f53ea445497082c097b25ed0b28edadc3bdcba')
+        self.assertEqual(len(actual),89)
+    def test_voice12_audio_stays_on_device_and_model_uses_original_guarded_send(self):
+        io=read('DeviceCourseVoiceIO12'); app=read('CourseVoice12')
+        for t in ('supportsOnDeviceRecognition','r.isAvailable','request.requiresOnDeviceRecognition=true',
+                  'SFSpeechAudioBufferRecognitionRequest()', 'AVAudioApplication.requestRecordPermission()',
+                  'SFSpeechRecognizer.requestAuthorization','request.append(buffer)','AVSpeechSynthesizerDelegate'):
+            self.assertIn(t,io)
+        for t in ('URLSession','credential(for:', 'FileManager','AVAudioRecorder','write(to:','SpeechAnalyzer'):
+            self.assertNotIn(t,io)
+        self.assertEqual(app.count('engine.send('),1)
+        submit=app.split('private func submit(',1)[1].split('private func engineChanged',1)[0]
+        for t in ('stillAllowed','engine.previewReference == nil','engine.allowsFreeText','engine.send(.freeText(q),using:b)'):
+            self.assertIn(t,submit)
+        self.assertNotIn('provider.stream(',app);self.assertNotIn('engine.collapse()',app)
+    def test_voice12_late_callbacks_and_course_blockers_remain_fail_closed(self):
+        app=read('CourseVoice12')
+        for t in ('self.lease==id','self.segment==part','self.quietGeneration==tick',
+                  'completed.id==q','self.awaitingSpeech','requesting','case .voiceActivity:',
+                  'recording || courseAudio','!blocked','suspend(VoiceProblem12.lost.caption)',
+                  'engine.leaseToken12 == scope','engine.includesReference == included'):
+            self.assertIn(t,app)
+        self.assertIn('case .end: end()',app)
+        self.assertEqual(app.count('engine.end()'),1)
+        self.assertNotIn('CourseVoice12',read('AI08DeepSeekTransport'))
+    def test_voice12_opens_no_permission_at_initialization_or_in_background(self):
+        a=read('CourseVoice12'); io=read('DeviceCourseVoiceIO12')
+        setup=a.split('init(engine: AI08SessionEngine',1)[1].split('private func mark(',1)[0]
+        for t in ('io.listen(', 'io.authorize(', 'engine.send(', 'io.speak('):
+            self.assertNotIn(t,setup)
+        self.assertNotIn('requestRecordPermission',io.split('override init()',1)[1].split('deinit',1)[0])
+        self.assertIn('guard stillAllowed() else { throw VoiceProblem12.cancelled }',io)
+        self.assertIn('guard self.lease==id, self.segment==part',a.replace('let self, ',''))
+    def test_voice12_known_contract_has_no_audio_persistence_or_network_dependency(self):
+        p=read('CourseVoice12Contract')
+        self.assertIn('confirmEnd',p);self.assertIn('confident: Bool',p)
+        for t in ('URLSession','import AVFAudio','import Speech','FileManager','Codable'):
+            self.assertNotIn(t,p)
     def test_secret_diagnostics_never_log_raw_requests(self):
         s='\n'.join(read(n) for n in NAMES); self.assertIsNone(re.search(r'\b(?:print|debugPrint|NSLog|os_log)\s*\(',s))
         self.assertNotIn('UIPasteboard',s); self.assertNotIn('AVAudioRecorder',s)

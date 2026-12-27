@@ -83,7 +83,6 @@ struct StudioBuildIdentity: View {
 @MainActor struct StudioCourseLibrary:View {
     @ObservedObject var center:StudioCourseAssistant
     @StateObject private var audio=StudioKnowledgeAudio()
-    @StateObject private var host=StudioCourseHost()
     @Environment(\.scenePhase) private var phase
     @Environment(\.p42Navigate) private var push
     @State private var mounted=false
@@ -94,7 +93,6 @@ struct StudioBuildIdentity: View {
     @State private var pendingCard:AI08KnowledgeCard?
     @State private var pendingSource:KnowledgeSourceV1?
     @State private var selection:AI08KnowledgeCard?
-    @State private var chat=false
     @State private var message:String?
     var body:some View {
         VStack {
@@ -102,14 +100,28 @@ struct StudioBuildIdentity: View {
                 AI08KnowledgeView(repository:center.library,audio:audio,aiEnabled:center.runtime?.availability == .ready,
                     canOpen:canOpen,open:{ s in guard canOpen(s) else{return false};pendingSource=s;return true },
                     ask:{pendingCard=$0},onDetailDismiss:detailDismissed,
-                    resolveCourseSource:{StudioCourseSourceResolver.resolve($0,course:audio.course)})
+                    resolveCourseSource:{StudioCourseSourceResolver.resolve($0,course:audio.course)},
+                    detailSurface:{card,content in
+                        AnyView(content.courseAssistantSurface(point:{card.map(knowledgePoint)},pause:{audio.stop()},card:{card}))
+                    })
             } else if failed || center.libraryUnavailable {
                 Text("知识库暂时不可用，课程和旧记录没有被清除。")
                 Button("重试读取"){failed=false;retry+=1}
             } else {ProgressView("打开本地知识库…")}
+            if let card=selection {
+                VStack(alignment:.leading) {
+                    Text(verbatim:card.content.title).bold()
+                    Text(verbatim:card.content.explanation)
+                    StudioAskLine(visibleText:card.content.explanation,identifier:"knowledge.current")
+                    Button("收起卡片引用预览"){selection=nil}
+                }.padding(8)
+            }
             if let message {Text(message).font(.footnote)}
             if let runtime=center.runtime {StudioExtractionNotice(runtime:runtime)}
-        }.navigationTitle("我的知识库")
+        }.courseAssistantSurface(point:{
+            guard mounted,phase == .active else{return nil}
+            return selection.map(knowledgePoint) ?? StudioCoursePoint(course:"personal-knowledge",version:"1",scene:"library",mode:.knowledge,phase:.knowledgeCard,presentation:page,title:"我的知识库")
+        },pause:{audio.stop()},card:{selection}).navigationTitle("我的知识库")
         .task(id:retry) {
             // Optional config failure must never hide an existing offline library.
             do {try await center.prepareLibrary()} catch {failed=true}
@@ -121,17 +133,12 @@ struct StudioBuildIdentity: View {
         .onDisappear {mounted=false;center.capture.forget(audioOwner);reset()}
         .onChange(of:phase){_,p in if p != .active {reset()} }
         .onP42OutputChange {audio.stop()}
-        .sheet(isPresented:$chat,onDismiss:{
-            if selection != nil {center.runtime?.engine.collapse()}; selection=nil
-        }) {
-            if let r=center.runtime,let binding=r.panelBinding ?? r.selection(){
-                StudioAssistantChat(runtime:r,selected:binding,storageReady:center.libraryReady,hint:nil,close:{chat=false})
-            }
-        }
     }
-    private func reset(){
-        audio.stop();pendingCard=nil;pendingSource=nil;selection=nil;page=UUID();chat=false;center.release(host)
+    private func knowledgePoint(_ card:AI08KnowledgeCard)->StudioCoursePoint {
+        .init(course:"personal-knowledge",version:"1",scene:"selected-card",mode:.knowledge,
+              phase:.knowledgeCard,presentation:page,title:card.content.title,knowledgeID:card.id.uuidString)
     }
+    private func reset(){audio.stop();pendingCard=nil;pendingSource=nil;selection=nil;page=UUID()}
     private func canOpen(_ s:KnowledgeSourceV1)->Bool {
         if s.courseID=="p41-room" {
             return s.courseVersion=="1" && ["welcome","observe","explore","finished"].contains(where:{s.sceneID=="p41-room."+$0})
@@ -150,17 +157,21 @@ struct StudioBuildIdentity: View {
             else if let id=source.knowledgeID {push(.knowledgeSource(id))} else {push(.roomModes)}
             return
         }
-        guard let card=pendingCard,let r=center.runtime else{return}
+        guard let card=pendingCard,(try? center.library.cardForPreview(id:card.id,expectedRevision:card.revision))==card else{return}
         selection=card
-        let point=StudioCoursePoint(course:"personal-knowledge",version:"1",scene:"selected-card",mode:.knowledge,
-                              phase:.knowledgeCard,presentation:page,title:card.content.title,knowledgeID:card.id.uuidString)
-        center.claim(host)
-        guard let token=host.begin(at:point,actual:{mounted && selection==card && page==point.presentation ? point:nil},
-            available:{center.capture.isBusy ? .recordingBusy:r.availability},requiresResume:false,pause:{audio.stop()},shownHint:nil) else{return}
-        let ref=CourseReferenceV1(token:token,courseID:point.course,courseVersion:point.version,sceneID:point.scene,mode:point.mode,
-            phase:point.phase,knowledgeID:card.id.uuidString,displayTitle:card.content.title,visibleText:card.content.explanation,helpPolicy:.visibleOnly)
-        chat=r.openCard(card,host:host,token:token,displayedReference:ref,currentToken:{[weak host] in host?.currentToken})
-        if !chat {selection=nil;message="卡片或配置已改变，没有发送。请重新打开。"}
+        // Safely bind to the newly visible inline preview, never to the dismissed detail.
+        let expected=knowledgePoint(card)
+        Task { @MainActor in
+            for _ in 0..<10 {
+                if center.dock.position==expected,let id=center.dock.visible,
+                   mounted && selection==card && phase == .active {
+                    center.dock.open(id,line:card.content.explanation);return
+                }
+                try? await Task.sleep(for:.milliseconds(30))
+            }
+            // The explicit "问这句" remains available; no request or fallback on a stale page.
+        }
+
     }
 }
 

@@ -52,15 +52,15 @@ struct TodayFeature: View {
                 if !isToday {
                     NavigationLink(value:StudioRoute.roomExploreSix) {
                         actionLabel("自由探索 · 点物品查词",icon:"hand.tap",primary:false)
-                    }.buttonStyle(.plain).accessibilityIdentifier("p42h.explore.direct")
+                    }.buttonStyle(.plain).accessibilityIdentifier("p42h.explore.direct").assistantAvoid12()
                     NavigationLink(value: StudioRoute.roomFree) {
                         actionLabel("原书房导览 · 自由看看", icon: "hand.tap", primary: false)
                     }.buttonStyle(.plain)
-                        .accessibilityIdentifier("p41.explore.free")
+                        .accessibilityIdentifier("p41.explore.free").assistantAvoid12()
                     Divider().padding(.vertical, 1)
                     NavigationLink(value: StudioRoute.listeningLab) {
                         actionLabel("听音工作室 · 原型体验", icon: "headphones", primary: false)
-                    }.buttonStyle(.plain).accessibilityIdentifier("p42.entry")
+                    }.buttonStyle(.plain).accessibilityIdentifier("p42.entry").assistantAvoid12()
                     legacyDestinations
                 } else {
                     legacyDestinations
@@ -95,7 +95,7 @@ struct TodayFeature: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
                 }
-                .navigationTitle("学习说明").navigationBarTitleDisplayMode(.inline)
+                .courseAssistantLanding("学习说明").navigationTitle("学习说明").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { explaining = false } } }
             }.presentationDetents([.medium, .large])
         }
@@ -208,7 +208,7 @@ struct TodayFeature: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(isToday ? "p41.today.guided" : "p41.explore.guided")
+        .accessibilityIdentifier(isToday ? "p41.today.guided" : "p41.explore.guided").assistantAvoid12()
     }
 
     private func formalEntry(primary: Bool) -> some View {

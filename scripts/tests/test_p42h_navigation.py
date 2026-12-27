@@ -49,13 +49,20 @@ class NativeNavigationContract(unittest.TestCase):
         self.assertIn("StudioRoute.listeningLab", today)
         self.assertIn("StudioRoute.roomGuided", today)
         nav = contents(ROOT / "App/StudioNavigation.swift")
-        self.assertIn("inlineAssistant: true", nav)
+        # 12 replaces the R4 fixed white strip, not its accessibility guarantees.
         surface = contents(ROOT / "AI/StudioAssistantSurface.swift")
-        self.assertIn("enabled:canOpen && !inlineAssistant", surface)
-        self.assertIn("!recordingBusy && !host.awaitingUser && sheet == nil && !pending", surface)
-        inline = surface.split("else if eligible && inlineAssistant {", 1)[1].split("} else if eligible", 1)[0]
-        for token in ("open(.toolbar,nil,center)", ".disabled(!canOpen)", 'accessibilityIdentifier("courseAI.open")'):
-            self.assertIn(token, inline)
+        render = contents(ROOT / "AI/StudioDockRenderer12.swift")
+        dock = contents(ROOT / "AI/StudioDock12.swift")
+        self.assertIn('.courseAssistantLanding(page == .today ? "今天" : "探索")', nav)
+        self.assertIn("StudioDockRenderer12(dock:center.dock,page:host.pageID)", surface)
+        self.assertIn("dock.visible==page", render)
+        self.assertIn('accessibilityIdentifier("courseAI.open")', render)
+        self.assertIn(".frame(width:52,height:52)", render)
+        self.assertIn("AI08OverlayGeometry.origin", render)
+        self.assertIn("if active && fallback && dock.form == .ball", render)
+        self.assertIn("ep.admit()", dock)
+        self.assertIn("if recording", dock)
+        self.assertNotIn(".frame(height:72)",surface)
         for source, entry, destination in (
             ("P41RoomUITests.swift", "p41.today.guided", "p41.room.step"),
             ("P42PrototypeUITests.swift", "p42.entry", "p42.lesson"),

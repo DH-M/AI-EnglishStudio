@@ -77,7 +77,7 @@ import SwiftUI
                             }.frame(minHeight:44)
                         } else { StudioGatedButton("回原位，亲自试试") { model.stop("guideClosed"); close() }.frame(minHeight:44) }
                     }.padding()
-                }.navigationTitle("先看一遍").toolbar {
+                }.protectedCourseAssistant("分步示范",pause:{model.stop("assistant")}).navigationTitle("先看一遍").toolbar {
                     ToolbarItem(placement:.cancellationAction) { Button("首页") { close(); requestHome() }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.guide.home") }
                     ToolbarItem(placement:.confirmationAction) { Button("返回原题") { model.stop("guideClosed"); close() } }
                 }
@@ -104,7 +104,7 @@ import SwiftUI
             NavigationStack {
                 ScrollView { P42CardDetail(course:course,card:card,model:model,taskID:node.id).padding() }
                     .background(P41Ink.paper).foregroundStyle(P41Ink.ink).tint(P41Ink.green)
-                    .navigationTitle(card.word).toolbar {
+                    .protectedCourseAssistant("当前练习词卡",pause:{model.stop("assistant")}).navigationTitle(card.word).toolbar {
                         ToolbarItem(placement:.cancellationAction) { Button("首页") { selected=nil; requestHome() }.frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.caption.home") }
                         ToolbarItem(placement:.confirmationAction) { Button("关闭") { selected=nil }.accessibilityIdentifier("p42r3.caption.close") }
                     }

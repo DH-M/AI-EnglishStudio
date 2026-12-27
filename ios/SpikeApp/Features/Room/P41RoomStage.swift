@@ -154,6 +154,6 @@ struct P41RoomStage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("My Room 房间场景")
-        .accessibilityIdentifier("p41.room.art")
+        .accessibilityIdentifier("p41.room.art").assistantAvoid12()
     }
 }

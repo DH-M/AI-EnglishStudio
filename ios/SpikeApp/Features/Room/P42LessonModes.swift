@@ -78,7 +78,7 @@ import StudioDomain
         .sheet(isPresented:$review) {
             NavigationStack {
                 ScrollView { P42ReviewActions(course:course,model:model,close:{review=false;expanded=false}).padding() }
-                    .navigationTitle("再练一练").toolbar {
+                    .protectedCourseAssistant("再练一练",pause:{model.stop("assistant")}).navigationTitle("再练一练").toolbar {
                         ToolbarItem(placement:.topBarLeading) {
                             Button("首页") {invalidateRandom();review=false;requestHome()}
                                 .frame(minWidth:44,minHeight:44).accessibilityIdentifier("p42h.review.home")

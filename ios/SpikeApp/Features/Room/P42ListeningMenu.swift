@@ -5,7 +5,7 @@ import AVFoundation
 struct P42RoomHomeButton:View {
     var beforeHome:()->Void = {}
     @Environment(\.p42GoHome) private var home
-    var body:some View {Button { beforeHome();home() } label:{ Label("首页",systemImage:"house").frame(minWidth:44,minHeight:44) }.accessibilityIdentifier("p42h.home")}
+    var body:some View {Button { beforeHome();home() } label:{ Label("首页",systemImage:"house").frame(minWidth:44,minHeight:44) }.accessibilityIdentifier("p42h.home").assistantAvoid12()}
 }
 
 @MainActor struct P42ListeningMenu:View {

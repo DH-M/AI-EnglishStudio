@@ -359,6 +359,7 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
     enum Mode: Equatable { case idle, loading, requesting, preparing, recording, saving, playing }
     weak var captureUse: StudioCaptureUse?
     private let captureOwner = UUID()
+    private let outputOwner = UUID()
     @Published private(set) var mode: Mode = .idle {
         didSet { captureUse?.set(captureOwner, [.requesting,.preparing,.recording,.saving].contains(mode)) }
     }
@@ -536,6 +537,7 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
     }
 
     private func playSource(isCopy: Bool, makePlayer: () throws -> AVAudioPlayer) -> Bool {
+        StudioCourseOutput12.begin(outputOwner){[weak self] in self?.stopPlayback()}
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
@@ -567,6 +569,7 @@ private final class AudioProbeController: NSObject, ObservableObject, AVAudioRec
     }
 
     private func deactivateSession() {
+        defer { StudioCourseOutput12.end(outputOwner) }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 

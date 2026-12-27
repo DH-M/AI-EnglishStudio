@@ -85,7 +85,7 @@ struct P42RoomScene: View {
             .clipped()
             .accessibilityElement(children: .contain).accessibilityIdentifier("p42.room")
         }
-        .aspectRatio(390 / framing.height, contentMode: .fit)
+        .aspectRatio(390 / framing.height, contentMode: .fit).assistantAvoid12()
     }
 
     @ViewBuilder private func target(_ o: RoomObject, map: P42Map, moved: CGSize) -> some View {

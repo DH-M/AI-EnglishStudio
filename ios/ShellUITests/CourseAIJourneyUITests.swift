@@ -43,7 +43,7 @@ final class CourseAIJourneyUITests: XCTestCase {
         XCTAssertTrue(reveal(stamp,in:a))
         let revision=try XCTUnwrap(Bundle(for:Self.self).object(forInfoDictionaryKey:"StudioSourceRevision") as? String)
         XCTAssertNotNil(revision.range(of:"^[0-9a-f]{40}$",options:.regularExpression))
-        XCTAssertEqual(stamp.value as? String,"com.dhm.aienglishstudio.spike|0.1|11|course-ai|" + String(revision.prefix(12)))
+        XCTAssertEqual(stamp.value as? String,"com.dhm.aienglishstudio.spike|0.1|12|course-ai|" + String(revision.prefix(12)))
         snap(a,"CourseAI-BuildIdentityLarge")
         tap("courseAI.settings",a)
         // Confirm the real provider configuration rendered, without enabling or issuing a request.

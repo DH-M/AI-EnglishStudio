@@ -1,0 +1,134 @@
+import SwiftUI
+import CourseAssistantKit
+
+private struct StudioObstacle12:PreferenceKey {
+    static var defaultValue:[Anchor<CGRect>] {[]}
+    static func reduce(value:inout [Anchor<CGRect>],nextValue:()->[Anchor<CGRect>]){value += nextValue()}
+}
+extension View {
+    func assistantAvoid12() -> some View { anchorPreference(key:StudioObstacle12.self,value:.bounds){[$0]} }
+}
+private struct StudioFallback12:PreferenceKey{
+    static var defaultValue=false
+    static func reduce(value:inout Bool,nextValue:()->Bool){value = value || nextValue()}
+}
+@MainActor struct StudioDockRenderer12:ViewModifier {
+    @ObservedObject var dock:StudioDock12
+    let page:UUID
+    @AppStorage("course.ai.dock.right.v12") private var right=true
+    @AppStorage("course.ai.dock.y.v12") private var preferredY=0.64
+    @State private var fallback=false
+    @State private var drag:CGPoint?
+    var active:Bool { dock.visible==page && dock.position != nil }
+    func body(content:Content)->some View {
+        content
+            .safeAreaInset(edge:.trailing,spacing:0) {
+                // Only if both edges are entirely obstructed. The accessible side button
+                // owns its own space, never overlays an answer/recording target.
+                if active && fallback && dock.form == .ball {
+                    orb.accessibilityAction {dock.open(page)}.onTapGesture {dock.open(page)}
+                        .frame(width:52)
+                }
+            }
+            .overlayPreferenceValue(StudioObstacle12.self) { anchors in
+                if active {
+                    GeometryReader { geo in
+                        let safe=CGRect(x:geo.safeAreaInsets.leading,y:geo.safeAreaInsets.top,
+                            width:max(0,geo.size.width-geo.safeAreaInsets.leading-geo.safeAreaInsets.trailing),
+                            height:max(0,geo.size.height-geo.safeAreaInsets.top-geo.safeAreaInsets.bottom))
+                        let obstacles=anchors.map {geo[$0]}
+                        let target=drag ?? CGPoint(x:right ? safe.maxX:safe.minX,y:safe.minY+safe.height*CGFloat(preferredY))
+                        let origin=AI08OverlayGeometry.origin(in:safe,avoiding:obstacles,near:target)
+                        ZStack(alignment:.topLeading) {
+                            // No full-screen material, hit area or dismiss gesture.
+                            if dock.form == .ball {
+                                if let origin, !fallback {
+                                    orb
+                                        .accessibilityAction {dock.open(page)}
+                                        .gesture(DragGesture(minimumDistance:8,coordinateSpace:.named("studioDock12"))
+                                            .onChanged { g in drag=CGPoint(x:g.location.x-26,y:g.location.y-26) }
+                                            .onEnded { g in
+                                                right=g.location.x >= safe.midX
+                                                preferredY=Double(min(1,max(0,(g.location.y-26-safe.minY)/max(1,safe.height))))
+                                                drag=nil
+                                            }.exclusively(before: TapGesture().onEnded {dock.open(page)}))
+                                        .position(x:origin.x+26,y:origin.y+26)
+                                }
+                                if dock.resumeID==page {
+                                    Button("继续原题"){dock.resumeCourse()}.buttonStyle(.borderedProminent)
+                                        .accessibilityIdentifier("courseAI.resume").position(x:safe.midX,y:max(safe.minY+24,safe.maxY-32))
+                                }
+                            } else {
+                                let expanded=dock.form == .expanded
+                                let width=min(max(1,safe.width-16),expanded ? 640:430)
+                                let height=max(1,min(safe.height-16,expanded ? safe.height*0.92:safe.height*0.46))
+                                StudioDockPanel12(dock:dock)
+                                    .frame(width:width,height:height)
+                                    .background(.regularMaterial,in:RoundedRectangle(cornerRadius:20))
+                                    .overlay {RoundedRectangle(cornerRadius:20).stroke(.secondary.opacity(0.25)).allowsHitTesting(false)}
+                                    .shadow(color:.black.opacity(0.15),radius:8,y:2)
+                                    .position(x:safe.midX,y:max(safe.minY+height/2,safe.maxY-8-height/2))
+                            }
+                        }
+                        .frame(width:geo.size.width,height:geo.size.height,alignment:.topLeading)
+                        .coordinateSpace(name:"studioDock12")
+                        .preference(key:StudioFallback12.self,value:origin==nil && safe.height>80 && safe.width>80)
+                        .sheet(isPresented:$dock.settings,onDismiss:{dock.settingsDismissed()}) {
+                            NavigationStack {StudioCourseSettings(center:dock.center).toolbar {
+                                ToolbarItem(placement:.confirmationAction){Button("返回课程"){dock.settings=false}}
+                            }}
+                        }
+                        .onChange(of:geo.size){_,_ in fallback=false;drag=nil}
+                    }
+                }
+            }
+            .onPreferenceChange(StudioFallback12.self){needed in if needed {fallback=true}}
+            .onChange(of:active){_,_ in fallback=false;drag=nil}
+    }
+    @ViewBuilder private var orb:some View {
+        if let voice=dock.voice { StudioLiveOrb12(dock:dock,voice:voice,page:page) }
+        else { StudioOrb12(phase:.idle,state:dock.recording ? "课程录音中":"点一下提问",restricted:dock.recording,spokenEnd:{dock.end()},pause:{},expand:{dock.open(page)}) }
+    }
+}
+
+@MainActor private struct StudioLiveOrb12:View {
+    @ObservedObject var dock:StudioDock12
+    @ObservedObject var voice:CourseVoice12
+    let page:UUID
+    var body:some View {
+        StudioOrb12(phase:voice.phase,state:dock.recording ? "课程录音中" : (dock.courseAudio ? "听课程中":voice.statusText),
+                    restricted:dock.recording || dock.courseAudio,spokenEnd:dock.end,pause:voice.pause,expand:{dock.open(page)})
+            .onChange(of:voice.phase){_,next in if next == .ended {dock.didEndVoice()} }
+    }
+}
+@MainActor private struct StudioOrb12:View {
+    let phase:CourseVoicePhase12,state:String,restricted:Bool
+    let spokenEnd:()->Void,pause:()->Void,expand:()->Void
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var icon:String {
+        if restricted{return "pause.fill"}
+        switch phase {
+        case .listening:return "waveform"
+        case .requesting,.authorizing:return "ellipsis"
+        case .speaking:return "dot.radiowaves.left.and.right"
+        case .paused,.confirming:return "pause.fill"
+        case .failed:return "exclamationmark.triangle"
+        case .idle,.ended:return "sparkle"
+        }
+    }
+    private var animated:Bool { !reduce && !restricted && [.listening,.requesting,.speaking].contains(phase) }
+    var body:some View {
+        TimelineView(.animation(minimumInterval:1/12,paused:!animated)){ timeline in
+            let glow=animated ? (0.5+0.5*sin(timeline.date.timeIntervalSinceReferenceDate*2.0)):0.38
+            ZStack {
+                Circle().fill(RadialGradient(colors:[Color(red:0.45,green:0.76,blue:0.54),Color(red:0.10,green:0.38,blue:0.24),Color(red:0.04,green:0.20,blue:0.15)],center:.topLeading,startRadius:0,endRadius:63))
+                Circle().strokeBorder(LinearGradient(colors:[.mint.opacity(0.8),.white.opacity(0.22),Color(red:0.85,green:0.76,blue:0.48)],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:2)
+                Circle().strokeBorder(Color.mint.opacity(0.15+0.24*glow),lineWidth:1).padding(4)
+                Image(systemName:icon).font(.system(size:22,weight:.medium)).foregroundStyle(Color(red:1,green:0.95,blue:0.80))
+            }.frame(width:52,height:52).shadow(color:.black.opacity(0.22),radius:3,y:2)
+        }
+        .contentShape(Circle()).accessibilityElement(children:.ignore).accessibilityAddTraits(.isButton)
+        .accessibilityLabel("向 AI 助手提问").accessibilityValue(state).accessibilityIdentifier("courseAI.open")
+        .accessibilityAction(named:Text("展开")){expand()}.accessibilityAction(named:Text("暂停收音")){pause()}.accessibilityAction(named:Text("结束对话")){spokenEnd()}
+    }
+}

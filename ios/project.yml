@@ -59,13 +59,13 @@ targets:
     settings:
       base:
         CODE_SIGN_STYLE: Automatic
-        CURRENT_PROJECT_VERSION: '11'
+        CURRENT_PROJECT_VERSION: '12'
         INFOPLIST_FILE: ResourcesSupport/CourseBuildInfo.plist
         STUDIO_SOURCE_REVISION: 'LOCAL-UNVERIFIED'
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: AI English Studio
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: 仅在你点击录音时使用麦克风。录音保存在这台设备上。
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: 仅在你主动试用识别时，对已保存的录音进行设备端英文识别。
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 你主动录音时保存到本机。开启前台 AI 连续语音时临时收音，不保存这段音频。
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: 用设备端识别本机练习录音或你开启的前台 AI 语音。经你同意，仅将识别文字与允许的引用发送给所选模型。
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         LD_RUNPATH_SEARCH_PATHS: '$(inherited) @executable_path/Frameworks'

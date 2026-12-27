@@ -9,13 +9,14 @@ import CourseAssistantKit
     @Published private(set) var isBusy = false
     private var busyObservers:[UUID:()->Void] = [:]
     var becameBusy: (() -> Void)?
+    var changed: ((Bool) -> Void)?
     func onBusy(_ id:UUID,_ stop:@escaping ()->Void){busyObservers[id]=stop}
     func forget(_ id:UUID){busyObservers[id]=nil}
     func set(_ owner: UUID, _ busy: Bool) {
         let old = isBusy
         if busy { owners.insert(owner) } else { owners.remove(owner) }
         let next = !owners.isEmpty
-        if old != next { isBusy = next }
+        if old != next { isBusy = next; changed?(next) }
         if !old && isBusy { becameBusy?(); for stop in Array(busyObservers.values) {stop()} }
     }
 }
@@ -47,6 +48,7 @@ import CourseAssistantKit
 @MainActor final class StudioCourseAssistant: ObservableObject {
     private let workspace: StudioWorkspace
     let capture = StudioCaptureUse()
+    lazy var dock = StudioDock12(center:self)
     private let slot = StudioKnowledgeSlot()
     lazy var library = AI08KnowledgeRepository(backing:slot)
     @Published private(set) var runtime: AI08CourseRuntime?
@@ -58,7 +60,10 @@ import CourseAssistantKit
     private weak var activePage: StudioCourseHost?
     init(workspace: StudioWorkspace) {
         self.workspace = workspace
-        capture.becameBusy = { [weak self] in self?.revokeCurrentPage() }
+        capture.changed = { [weak self] busy in
+            guard let self else { return }
+            self.dock.recordingChanged(busy)
+        }
         slot.unavailable = { [weak self] in Task { @MainActor in
             guard let self,self.slot.database==nil else{return}
             self.libraryReady=false; self.libraryUnavailable=true; self.runtime?.engine.extractionAvailabilityChanged()
@@ -108,8 +113,8 @@ import CourseAssistantKit
         runtime?.pageChanged(); activePage = nil
     }
     func sceneChanged(_ phase: ScenePhase) {
-        if phase == .active { runtime?.foreground() }
-        else { revokeCurrentPage(); runtime?.background() }
+        if phase == .active { runtime?.foreground(); dock.foreground(true) }
+        else { dock.foreground(false); revokeCurrentPage(); runtime?.background() }
     }
 }
 private struct StudioCourseAssistantKey: EnvironmentKey {
@@ -160,14 +165,14 @@ struct StudioCoursePoint: Equatable {
 
     func begin(at point: StudioCoursePoint, actual: @escaping () -> StudioCoursePoint?,
                available: @escaping () -> AssistantAvailability, requiresResume: Bool,
-               pause: @escaping () -> Void, shownHint: (() -> Bool)?) -> HostContextToken? {
+               pause: @escaping () -> Void, shownHint: (() -> Bool)?, pauseOnBegin:Bool = true) -> HostContextToken? {
         guard actual() == point, available() != .recordingBusy else { return nil }
         self.actual = actual; self.available = available; self.pause = pause
         self.showHint = shownHint; self.requiresResume = requiresResume
         if anchor != point { generation &+= 1; receipt = nil; pendingHelp = nil; confirmedHelp = nil }
         anchor = point
         // Cancel transport/automatic continuation before even a metadata/database await.
-        pause(); awaitingUser = requiresResume
+        if pauseOnBegin { pause() }; awaitingUser = requiresResume && pauseOnBegin
         return currentToken
     }
     var availability: AssistantAvailability { available() }
@@ -209,6 +214,8 @@ struct StudioCoursePoint: Equatable {
         awaitingUser = false
         return true // never play, open the microphone, award, or advance
     }
+    /// A live continuous session is not a global lock on course input.
+    func permitCourseInteraction() { awaitingUser = false }
     func invalidate() {
         generation &+= 1; anchor = nil; receipt = nil; pendingHelp = nil; confirmedHelp = nil
         actual = { nil }; available = { .disabled }; pause = {}; showHint = nil

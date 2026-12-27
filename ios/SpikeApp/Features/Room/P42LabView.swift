@@ -157,6 +157,11 @@ struct P42LabView: View {
                 .accessibilityIdentifier("p42.more").accessibilityFocused($focus, equals: "p42.more")
             }
         }
+        .courseAssistantSurface(point:{
+            guard sheet==nil,!confirmingSkip,phase == .active else{return nil}
+            return StudioCoursePoint(course:"p420-listening",version:"1",scene:"room",mode:.listening,
+                phase:.unanswered,title:"听音工作室")
+        },pause:{quiet()})
         .onChange(of: preferences) { _, value in Self.preferenceStore.save(value) }
         .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } }), onDismiss: {
             sound.silence(session); part = 0
@@ -180,7 +185,7 @@ struct P42LabView: View {
             }
         }) {
             if let item = sheet {
-                NavigationStack { sheetContents(item) }
+                NavigationStack { sheetContents(item).protectedCourseAssistant("听音工具",pause:{quiet()}) }
                     .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
                     .tint(P41Ink.green)
             }

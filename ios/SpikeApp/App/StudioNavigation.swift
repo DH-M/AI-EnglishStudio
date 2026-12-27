@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 /// Historical feature identities remain stable. Only working learner features are shown in the tabs.
 enum StudioFeature: String, CaseIterable, Identifiable, Hashable {
@@ -50,6 +51,10 @@ struct StudioShell: View {
         }
         .tint(P41LandingColors.forest)
         .environment(\.studioCourseAssistant, container.assistant)
+        .onP42OutputChange { container.assistant.dock.interrupt() }
+        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
+            if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue == AVAudioSession.InterruptionType.began.rawValue {container.assistant.dock.interrupt()}
+        }
         .onChange(of:scenePhase) { _,phase in container.assistant.sceneChanged(phase) }
     }
 
@@ -80,7 +85,7 @@ extension StudioRoute {
     var body:some View {
         NavigationStack(path:$path) {
             TodayFeature(page:page)
-                .courseAssistantLanding(page == .today ? "今天" : "探索", inlineAssistant: true)
+                .courseAssistantLanding(page == .today ? "今天" : "探索")
                 .navigationDestination(for:StudioRoute.self){StudioShell(container:container).destination($0)}
         }
         .environment(\.p42GoHome,{path=StudioRoute.pathToRoomHome(path)})
@@ -102,7 +107,7 @@ extension StudioRoute {
         case .listeningMenu:
             P42ListeningMenu(workspace:container.workspace).courseAssistantLanding("My Room").toolbar(.hidden,for:.tabBar)
         case .listeningRecords, .listeningQueue:
-            P42ListeningHistory(workspace:container.workspace,queueOnly:route == .listeningQueue).toolbar(.hidden,for:.tabBar)
+            P42ListeningHistory(workspace:container.workspace,queueOnly:route == .listeningQueue).protectedCourseAssistant("学习记录").toolbar(.hidden,for:.tabBar)
         case .listeningPreferences:
             P42ListeningPreferences().toolbar(.hidden,for:.tabBar)
         case .roomPractice(let entry):
@@ -120,7 +125,7 @@ extension StudioRoute {
         case .roomFree:
             RoomExperienceView(mode: .free).toolbar(.hidden, for: .tabBar)
         case .feature(.today): TodayFeature(page: .today)
-        case .feature(.learning): LearningFeature(workspace: container.workspace)
+        case .feature(.learning): LearningFeature(workspace: container.workspace).protectedCourseAssistant("离线课程")
         case .feature(.speechCapture): SpeechCaptureFeature()
         case .feature(.aiTutor): StudioCourseSettings(center: container.assistant)
         case .feature(.library): StudioCourseLibrary(center: container.assistant)

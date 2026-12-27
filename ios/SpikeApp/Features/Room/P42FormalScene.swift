@@ -114,7 +114,7 @@ struct P42FormalScene: View {
                 }
             }.coordinateSpace(name:"p42f.room").clipped()
         }.aspectRatio(390.0/402.0,contentMode:.fit)
-            .accessibilityElement(children:.contain).accessibilityIdentifier("p42f.room")
+            .accessibilityElement(children:.contain).accessibilityIdentifier("p42f.room").assistantAvoid12()
     }
     private func positionLabel(_ id:String) -> String {
         if !exploring, node?.action == "pickup", selected == id { return "暂时拿起，可放回原位" }

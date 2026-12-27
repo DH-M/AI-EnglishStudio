@@ -200,6 +200,10 @@ private struct LessonCard: View {
                     .disabled(attempt.locked || saving)
             }
         }
+        .courseAssistantSurface(point:{
+            guard !recordingSheet else{return nil}
+            return StudioCoursePoint(course:"starter-en",version:"1",scene:"study",mode:.listening,phase:.unanswered,title:"离线课程")
+        },pause:{voice.stop()})
         .sheet(isPresented: $recordingSheet) {
             NavigationStack {
                 AudioProbeView(onPublished: { [attempt] in attempt.didPublishRecording() })

@@ -17,6 +17,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
     var currentBundledTime: TimeInterval? { audio?.currentTime }
     private let synth = AVSpeechSynthesizer()
     private var utterance: AVSpeechUtterance?
+    private let outputOwner = UUID()
     private var ownsSession = false
     private var started: ((CourseVoiceSource, Float) -> Void)?
     private var finished: (() -> Void)?
@@ -64,10 +65,12 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
         if ownsSession {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             ownsSession = false
+            StudioCourseOutput12.end(outputOwner)
         }
     }
     private func activateSession() -> Bool {
         if ownsSession { return true }
+        StudioCourseOutput12.begin(outputOwner){[weak self] in self?.stop()}
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio)
@@ -75,6 +78,7 @@ final class CourseVoice: NSObject, ObservableObject, AVAudioPlayerDelegate, AVSp
             ownsSession = true
             return true
         } catch {
+            StudioCourseOutput12.end(outputOwner)
             message = "Audio output is unavailable. You can still read and study."
             return false
         }

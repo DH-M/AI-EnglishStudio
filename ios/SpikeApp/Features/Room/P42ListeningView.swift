@@ -104,7 +104,7 @@ struct P42ListeningView: View {
                                 if p == .cards { P42FormalCards(course:c,model:model) }
                                 if p == .listen,let t = model.node { P42FormalListeningPanel(course:c,node:t,model:model).onAppear { model.reportPresented("chunk",applies:true) } }
                             }.padding().studioControlWriteGate(busy: model.busy, locked: { model.busy })
-                        }.courseAssistantSurface(point:{panel == p && p != .help ? assistantPoint:nil},admit:{model.ready},requiresResume:true,
+                        }.courseAssistantSurface(point:{panel == p ? assistantPoint:nil},admit:{model.ready},requiresResume:true,
                             pause:{model.stop("assistant")},hint:{assistantPoint?.phase == .unanswered ? model.node?.rangeHelp:nil},shownHint:hintShown)
                         .accessibilityIdentifier(p == .cards ? "p42f.cards.scroll" : "p42f.reference.scroll")
                             .background(P41Ink.paper).navigationTitle(p == .help ? "学习帮助" : (p == .cards ? "词与实物" : "分段听"))
@@ -215,7 +215,7 @@ struct P42ListeningView: View {
             } label: {
                 Label(playTitle,systemImage:model.playing == "playing" ? "stop.fill" : "speaker.wave.2.fill")
                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(.white).background(P41Ink.green,in:RoundedRectangle(cornerRadius:12))
-            }.buttonStyle(.plain).accessibilityIdentifier("p42f.play").accessibilityValue(playStatus)
+            }.buttonStyle(.plain).accessibilityIdentifier("p42f.play").accessibilityValue(playStatus).assistantAvoid12()
             if model.playingEntry == "prompt", model.playing == "playing" || model.playing == "paused" {
                 button(model.playing == "paused" ? "从暂停处继续" : "暂停","p42f.pause") { model.pauseOrResume() }
             }
@@ -351,7 +351,7 @@ struct P42ListeningView: View {
         StudioGatedButton(action:action) { Text(text).font(.subheadline.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
                 .frame(maxWidth:.infinity,minHeight:44).padding(.horizontal,8)
                 .background(P41LandingColors.mist,in:RoundedRectangle(cornerRadius:12)) }
-            .buttonStyle(.plain).accessibilityIdentifier(id)
+            .buttonStyle(.plain).accessibilityIdentifier(id).assistantAvoid12()
     }
     @ViewBuilder private func summary(_ c:P42FormalCourse,_ s:P42FormalState) -> some View {
         Text("这次在 My Room").font(.title2.bold()).accessibilityIdentifier("p42f.summary")

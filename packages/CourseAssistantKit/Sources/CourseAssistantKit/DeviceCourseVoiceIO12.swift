@@ -88,14 +88,16 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
     }
     deinit { for item in observers { NotificationCenter.default.removeObserver(item) } }
 
-    private func localRecognizer(_ locale:String) throws -> SFSpeechRecognizer {
+    private func localRecognizer(_ locale:String, requireAvailable:Bool = true) throws -> SFSpeechRecognizer {
         guard let r=SFSpeechRecognizer(locale:Locale(identifier:locale)), r.supportsOnDeviceRecognition else { throw VoiceProblem12.locale }
-        guard r.isAvailable else { throw VoiceProblem12.unavailable }
+        guard !requireAvailable || r.isAvailable else { throw VoiceProblem12.unavailable }
         return r
     }
     func authorize(locale:String, stillAllowed:@escaping @MainActor ()->Bool) async throws {
         guard stillAllowed() else { throw VoiceProblem12.cancelled }
-        _ = try localRecognizer(locale)
+        // Authorization may still be undetermined here. Check local-only capability first,
+        // but do not use a pre-permission transient availability result to block the prompt.
+        _ = try localRecognizer(locale,requireAvailable:false)
         let speech:SFSpeechRecognizerAuthorizationStatus
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
             speech=await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning:$0) } }
@@ -105,6 +107,7 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
         let mic=await AVAudioApplication.requestRecordPermission()
         guard stillAllowed() else { throw VoiceProblem12.cancelled }
         guard mic else { throw VoiceProblem12.microphone }
+        _ = try localRecognizer(locale)
     }
     private func claim(_ capture:Bool) throws {
         if capture {
@@ -164,21 +167,20 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
         finishInput(); task?.cancel(); task=nil; recognizer=nil; engine=nil
     }
     nonisolated func speechSynthesizer(_ synthesizer:AVSpeechSynthesizer,didStart utterance:AVSpeechUtterance) {
-        let key=ObjectIdentifier(utterance)
-        Task { @MainActor [weak self] in
-            guard let self, let current=speechItem, ObjectIdentifier(current)==key else { return }
+        Task { @MainActor [weak self, utterance] in
+            guard let self, let current=speechItem, current === utterance else { return }
             startSpeech?()
         }
     }
     nonisolated func speechSynthesizer(_ synthesizer:AVSpeechSynthesizer,didFinish utterance:AVSpeechUtterance) {
-        callback(ObjectIdentifier(utterance),ok:true)
+        callback(utterance,ok:true)
     }
     nonisolated func speechSynthesizer(_ synthesizer:AVSpeechSynthesizer,didCancel utterance:AVSpeechUtterance) {
-        callback(ObjectIdentifier(utterance),ok:false)
+        callback(utterance,ok:false)
     }
-    nonisolated private func callback(_ key:ObjectIdentifier,ok:Bool) {
-        Task { @MainActor [weak self] in
-            guard let self, let current=speechItem, ObjectIdentifier(current)==key else { return }
+    nonisolated private func callback(_ finishedItem:AVSpeechUtterance,ok:Bool) {
+        Task { @MainActor [weak self, finishedItem] in
+            guard let self, let current=speechItem, current === finishedItem else { return }
             let done=finishSpeech; speechItem=nil; startSpeech=nil; finishSpeech=nil
             releaseSession(); done?(ok)
         }

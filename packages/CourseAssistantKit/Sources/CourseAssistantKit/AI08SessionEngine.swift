@@ -65,6 +65,34 @@ public final class AI08SessionEngine: AI08SessionObservable {
         guard hasLivePresentation, includesReference, let ref = reference, isOpenReference(ref) else { return nil }
         return ref.panelVisibleText
     }
+    // Optional scope v12. Preview is produced from closed local enums, never from a
+    // user-authored card title, object ID, hidden label, file path or learner record.
+    private var grantedContext12: CourseReferenceV1?
+    public var previewContext12: String? {
+        guard previewReference != nil, let r=reference else { return nil }
+        if r.mode == .knowledge && r.phase == .knowledgeCard { return "知识卡 · 已展示内容" }
+        guard r.courseID == "my-room-listening" else { return nil }
+        switch (r.mode,r.phase) {
+        case (.exploration,.exploration): return "My Room · 自由探索"
+        case (.listening,.answerShown),(.listening,.demonstrationShown): return "My Room · 已展示内容"
+        default: return nil
+        }
+    }
+    public var contextConsent12: Bool {
+        sendingConsent && grantedContext12 != nil && grantedContext12 == reference && previewContext12 != nil
+    }
+    public func setContextConsent12(_ allowed:Bool) {
+        if !allowed {
+            guard let old=grantedContext12 else { return }
+            changed(); grantedContext12=nil
+            // A completed answer may echo its scene label. Keep local display, not
+            // retransmission/extraction of this scope or its dependent follow-ups.
+            locallyRetainedOnly.formUnion(exchanges.filter { $0.token == old.token }.map(\.id))
+            if isReceiving { cancelStream(status:.stopped) }
+        } else if sendingConsent && previewContext12 != nil && !checkExpiry() {
+            changed(); grantedContext12=reference
+        }
+    }
     public var allowsFreeText: Bool {
         guard hasLivePresentation else { return false }
         switch CourseOutboundPolicyV1.plan(question: .freeText("…"), reference: reference,
@@ -240,7 +268,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
         }
     }
     public func removeReference() {
-        guard hasLivePresentation else { return }; changed(); includesReference = false
+        guard hasLivePresentation else { return }; setContextConsent12(false); changed(); includesReference = false
         if let reference {
             let key = RemovedReference(reference)
             // A prior presentation of the same item may have another token. Exclude its
@@ -284,7 +312,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     /// Consent lives here, not in the transient sheet. Revocation is applied before checking expiry.
     public func setSendingConsent(_ allowed: Bool) {
         if !allowed {
-            changed(); sendingConsent = false; setExtractionConsent(false)
+            setContextConsent12(false); changed(); sendingConsent = false; setExtractionConsent(false)
             if isReceiving { cancelStream(status: .stopped) }
         } else if hasLivePresentation, !checkExpiry() { changed(); sendingConsent = true }
     }
@@ -298,6 +326,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     }
     private func releasePanel() {
         let oldHost = host, oldReceipt = receipt
+        setContextConsent12(false)
         isPresented = false; receipt = nil; host = nil; currentToken = nil; referenceIsCurrent = nil
         reference = nil; includesReference = false; authorizedHelp = nil
         if sessionID == nil && !isEnding { sendingConsent = false; extractionConsent = false }
@@ -371,7 +400,9 @@ public final class AI08SessionEngine: AI08SessionObservable {
             messages.append(.init(role: .user, content: Self.content(pair.question, pair.reference)))
             messages.append(.init(role: .assistant, content: pair.answer))
         }
-        messages.append(.init(role: .user, content: Self.content(outbound.question, outbound.visibleText)))
+        let contextLabel = outbound.mayIncludeHistory && outbound.visibleText != nil && contextConsent12 ? previewContext12 : nil
+        let prompt = contextLabel.map { outbound.question + "\n\n已同意发送的场景：" + $0 } ?? outbound.question
+        messages.append(.init(role: .user, content: Self.content(prompt, outbound.visibleText)))
         // Preserve the new question unmodified; retire the oldest complete pair until the established
         // adapter limits are met. No authority to silently truncate the learner's current input.
         while messages.count > 1 && !Self.fitsAdapter(messages) { messages.removeFirst(2) }
@@ -384,7 +415,11 @@ public final class AI08SessionEngine: AI08SessionObservable {
             guard !Task.isCancelled, self?.accepts(request, session: session, scope: scope, selected: selected) == true else { return }
             do {
                 guard referenceCheck?() != false else { self?.cancelStream(status: .stalePage); return }
-                try await provider.stream(binding: selected, messages: messages) { [weak self] chunk in
+                try await provider.stream(binding: selected, messages: messages, whileAuthorized: { [weak self] in
+                    guard let self, self.accepts(request,session:session,scope:scope,selected:selected),
+                          referenceCheck?() != false else { return false }
+                    return contextLabel == nil || (self.contextConsent12 && self.previewContext12 == contextLabel)
+                }) { [weak self] chunk in
                     guard let self, self.accepts(request, session: session, scope: scope, selected: selected) else { return }
                     guard self.buffer.utf8.count + chunk.utf8.count <= 16_384 else {
                         self.cancelStream(status: .limit); return

@@ -31,7 +31,7 @@ import Combine
     private var observed: AnyCancellable?
     private var lease = UUID(), segment = UUID()
     private var questionID: UUID?, requestedInVoice = false
-    private var selected: AI08ProviderBinding?, scope: HostContextToken?, citation: CourseReferenceV1?, included = false
+    private var selected: AI08ProviderBinding?, scope: HostContextToken?, citation: CourseReferenceV1?, included = false, contextGranted = false
     private var authorized = false, wantsVoice = false, foreground = true, courseAudio = false, recording = false, moving = false
     private var quiet: Task<Void, Never>?, watchdog: Task<Void, Never>?, permission: Task<Void, Never>?
     private var stable = "", interim = "", segmentHadActivity = false, finalRequested = false, segments = 0
@@ -73,13 +73,13 @@ import Combine
     private func pin() -> Bool {
         guard !blocked, engine.hasLivePresentation, engine.sendingConsent, available() == .ready,
               !engine.isEnding, let b=selection(), engine.binding == nil || engine.binding == b else { return false }
-        selected=b; scope=engine.leaseToken12; citation=engine.reference; included=engine.includesReference
+        selected=b; scope=engine.leaseToken12; citation=engine.reference; included=engine.includesReference; contextGranted=engine.contextConsent12
         return true
     }
     private var stillAllowed: Bool {
         !blocked && engine.hasLivePresentation && engine.sendingConsent && !engine.isEnding &&
         available() == .ready && selected != nil && selection() == selected && engine.leaseToken12 == scope &&
-        engine.reference == citation && engine.includesReference == included &&
+        engine.reference == citation && engine.includesReference == included && engine.contextConsent12 == contextGranted &&
         (engine.binding == nil || engine.binding == selected)
     }
     private func suspend(_ caption:String, failed:Bool = false, preserveIntent:Bool = false) {
@@ -121,7 +121,7 @@ import Combine
     public func end() {
         guard phase != .ended || engine.isPresented else { return }
         invalidate(clearDraft:true); authorized=false; wantsVoice=false; conversationID=nil; selected=nil
-        engineSession=nil; engine.end(); mode = .text; mark(.ended,"好的，已结束对话，收音已停止。")
+        scope=nil; citation=nil; included=false; contextGranted=false; engineSession=nil; engine.end(); mode = .text; mark(.ended,"好的，已结束对话，收音已停止。")
     }
     public func setCourseAudio(_ busy:Bool) {
         guard courseAudio != busy else { return }; courseAudio=busy; audioChanged()
@@ -273,9 +273,11 @@ import Combine
     }
     private func engineChanged() {
         guard conversationID != nil else { return }
-        if engine.isEnding || engine.notice == .configChanged || (engineSession != nil && engine.sessionID != engineSession) {
+        let revoked = engine.notice == .configChanged && (!engine.hasLivePresentation || !engine.sendingConsent || selection() != selected)
+        if engine.isEnding || revoked || (engineSession != nil && engine.sessionID != engineSession) {
             invalidate(clearDraft:true); wantsVoice=false; authorized=false; conversationID=nil
-            engineSession=nil; mode = .text; mark(.ended,"旧会话已结束，收音已停止。"); return
+            selected=nil; scope=nil; citation=nil; included=false; contextGranted=false; engineSession=nil
+            mode = .text; mark(.ended,"旧会话已结束，收音已停止。"); return
         }
         if (wantsVoice || questionID != nil || awaitingSpeech) && !stillAllowed {
             // A scope switch is managed explicitly by contextWillChange/contextDidChange.

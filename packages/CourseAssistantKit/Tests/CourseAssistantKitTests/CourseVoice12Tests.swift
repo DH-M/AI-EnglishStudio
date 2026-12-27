@@ -188,6 +188,38 @@ import XCTest
         f.voice.contextDidChange();f.voice.sendText("what is the answer?")
         XCTAssertEqual(f.wire.calls.count,1);XCTAssertTrue(f.engine.visibleExchanges.isEmpty);f.voice.end()
     }
+    func testApprovedHumanContextMatchesPreviewAndCannotLeakIDsAfterWithdrawalOrRestriction() async throws {
+        let f=VoiceFixture12(), e=f.engine
+        func bind(_ r:CourseReferenceV1) {
+            e.pageChanged()
+            XCTAssertTrue(e.openCourse(f.host,from:.selection,token:f.host.token,reference:r,currentToken:{f.host.token}))
+            e.setSendingConsent(true)
+        }
+        let ref=CourseReferenceV1(token:f.host.token,courseID:"my-room-listening",courseVersion:"secret-version",
+            sceneID:"internal-scene",mode:.exploration,phase:.exploration,objectID:"hidden-object",
+            displayTitle:"sensitive display title",visibleText:"On the desk.",helpPolicy:.visibleOnly)
+        bind(ref); XCTAssertEqual(e.previewContext12,"My Room · 自由探索");XCTAssertFalse(e.contextConsent12)
+        f.voice.sendText("before");await f.until { f.wire.calls.count==1 }
+        XCTAssertFalse(f.wire.calls[0].messages.last!.content.contains("My Room"))
+        f.wire.complete(0,"ok");await f.until {f.voice.phase == .paused}
+        e.setContextConsent12(true);XCTAssertTrue(e.contextConsent12)
+        f.voice.sendText("after");await f.until {f.wire.calls.count==2}
+        let sent=try XCTUnwrap(f.wire.calls[1].messages.last?.content)
+        XCTAssertEqual(sent,"after\n\n已同意发送的场景：My Room · 自由探索\n\n已选择的可见引用：\nOn the desk.")
+        for forbidden in ["internal-scene","hidden-object","sensitive display title","secret-version","my-room-listening"] {
+            XCTAssertFalse(sent.contains(forbidden))
+        }
+        f.wire.complete(1,"reply echoes My Room");await f.until {f.voice.phase == .paused}
+        e.setContextConsent12(false);f.voice.sendText("after removal");await f.until {f.wire.calls.count==3}
+        XCTAssertEqual(f.wire.calls[2].messages.count,1)
+        XCTAssertFalse(f.wire.calls[2].messages.last!.content.contains("My Room"))
+        f.wire.complete(2,"done");await f.until {f.voice.phase == .paused}
+        e.setContextConsent12(true);e.removeReference();XCTAssertNil(e.previewContext12);XCTAssertFalse(e.contextConsent12)
+        f.host.move(to:.listen);bind(f.host.reference);e.setContextConsent12(true);XCTAssertNil(e.previewContext12)
+        e.send(.studyStrategy,using:f.binding.picked);await f.until {f.wire.calls.count==4}
+        XCTAssertEqual(f.wire.calls[3].messages,[.init(role:.user,content:CourseOutboundPolicyV1.strategyQuestion)])
+        f.wire.complete(3,"generic");f.voice.end()
+    }
     func testRevokingModelOrSendingConsentNeverAllowsAutoResume() async throws {
         let f=VoiceFixture12();let r=try await f.start()
         f.engine.setSendingConsent(false);r(.voiceActivity);r(.final("late",confident:true));XCTAssertTrue(f.wire.calls.isEmpty)

@@ -86,7 +86,7 @@ class CourseKitBoundary(unittest.TestCase):
         baseline=[n for n in actual if not n.startswith('CourseVoice12Tests.')]
         self.assertEqual(len(baseline),77)
         self.assertEqual(hashlib.sha256(('\n'.join(baseline)+'\n').encode()).hexdigest(),'729027207a840c126c9e045d19f53ea445497082c097b25ed0b28edadc3bdcba')
-        self.assertEqual(len(actual),89)
+        self.assertEqual(len(actual),90)
     def test_voice12_audio_stays_on_device_and_model_uses_original_guarded_send(self):
         io=read('DeviceCourseVoiceIO12'); app=read('CourseVoice12')
         for t in ('supportsOnDeviceRecognition','r.isAvailable','request.requiresOnDeviceRecognition=true',

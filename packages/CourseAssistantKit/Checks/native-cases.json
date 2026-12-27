@@ -60,6 +60,7 @@
   "CourseContractV1Tests.testStalePageSessionAttemptRevisionOrPresentationNeverSends",
   "CourseContractV1Tests.testUnownedPauseDeniesBothHelpPhasesEvenWhenEventIsReplayed",
   "CourseContractV1Tests.testUnsupportedVersionAndInvalidTextRejectWithoutSending",
+  "CourseVoice12Tests.testApprovedHumanContextMatchesPreviewAndCannotLeakIDsAfterWithdrawalOrRestriction",
   "CourseVoice12Tests.testClearExitStopsOnceAndDiscussionOfCommandIsAnOrdinaryQuestion",
   "CourseVoice12Tests.testCoursePlaybackAndRecordingHaveIndependentPriorityAndRejectCapturedAudio",
   "CourseVoice12Tests.testEarlySystemFinalPreservesThinkingPauseAndAppendsFollowingSegment",

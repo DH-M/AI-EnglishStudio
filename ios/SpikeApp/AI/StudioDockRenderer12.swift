@@ -30,7 +30,7 @@ private struct StudioFallback12:PreferenceKey{
     @AppStorage("course.ai.dock.y.v12") private var preferredY=0.64
     @State private var fallback=false
     @State private var keyboardTop:CGFloat?
-    @State private var drag:CGPoint?
+    @GestureState private var drag:CGPoint?
     var active:Bool { dock.visible==page && dock.position != nil }
     @ViewBuilder private func surface(_ content:Content)->some View {
         if reservedRail {
@@ -80,13 +80,23 @@ private struct StudioFallback12:PreferenceKey{
                                         .accessibilityAction {dock.open(page)}
                                         .accessibilityAction(named:Text("移到左侧")){right=false}
                                         .accessibilityAction(named:Text("移到右侧")){right=true}
-                                        .gesture(DragGesture(minimumDistance:8,coordinateSpace:.named("studioDock12"))
-                                            .onChanged { g in drag=CGPoint(x:g.location.x-26,y:g.location.y-26) }
+                                        // A stationary release opens even when a busy host
+                                        // delivers touch-up too late for TapGesture. Keep a
+                                        // drag latched until release or system cancellation.
+                                        .gesture(DragGesture(minimumDistance:0,coordinateSpace:.named("studioDock12"))
+                                            .updating($drag) { g, state, _ in
+                                                if state != nil || hypot(g.translation.width,g.translation.height) >= 8 {
+                                                    state=CGPoint(x:g.location.x-26,y:g.location.y-26)
+                                                }
+                                            }
                                             .onEnded { g in
+                                                if drag == nil && hypot(g.translation.width,g.translation.height) < 8 {
+                                                    dock.open(page)
+                                                    return
+                                                }
                                                 right=g.location.x >= safe.midX
                                                 preferredY=Double(min(1,max(0,(g.location.y-26-safe.minY)/max(1,safe.height))))
-                                                drag=nil
-                                            }.exclusively(before: TapGesture().onEnded {dock.open(page)}))
+                                            })
                                         .position(x:origin.x+26,y:origin.y+26)
                                 }
                                 if let rt=dock.center.runtime {
@@ -125,7 +135,7 @@ private struct StudioFallback12:PreferenceKey{
                                 ToolbarItem(placement:.confirmationAction){Button("返回课程"){dock.settings=false}}
                             }}
                         }
-                        .onChange(of:geo.size){_,_ in fallback=false;drag=nil}
+                        .onChange(of:geo.size){_,_ in fallback=false}
                     }
                 }
             }
@@ -135,7 +145,7 @@ private struct StudioFallback12:PreferenceKey{
             }
             .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillHideNotification)) { _ in keyboardTop=nil }
             .onPreferenceChange(StudioFallback12.self){needed in if needed {fallback=true}}
-            .onChange(of:active){_,_ in fallback=false;drag=nil}
+            .onChange(of:active){_,_ in fallback=false}
     }
     @ViewBuilder private var orb:some View {
         if let voice=dock.voice { StudioLiveOrb12(dock:dock,voice:voice,page:page) }

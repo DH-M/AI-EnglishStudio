@@ -137,6 +137,7 @@ final class CourseAIJourneyUITests: XCTestCase {
     }
     @MainActor private func consent14(_ app:XCUIApplication) {
         tap("courseAI.open",app)
+        XCTAssertTrue(app.buttons["courseAI.end"].waitForExistence(timeout:5),"Single orb tap must present the dock")
         let toggle=item("courseAI.consent",app)
         XCTAssertTrue(toggle.waitForExistence(timeout:8))
         let scroll=item("courseAI.messages",app)

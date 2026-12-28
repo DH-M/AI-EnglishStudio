@@ -24,7 +24,7 @@ from p1_assets import rules
 from p42_build import CONFIG, MAX_RECORD, REPO, ROOT, VerificationError, evidence, require, sha256, unique
 
 NAME="AI-English-Studio-MyRoom-P43-Experience-unsigned.ipa"
-KIND="p43-offline-speaking-experience"
+KIND="p43-sam-voice-experience"
 LEGACY_ASSET_SHA="8ded9575cb064fb139ead12121cb44c6c974cb1e298a8acb8b2ef915053ac9c9"
 WARNING="EXPERIENCE ONLY, NOT A FULL-VERIFIED CANDIDATE."
 

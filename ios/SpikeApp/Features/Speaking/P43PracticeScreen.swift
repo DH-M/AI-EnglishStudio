@@ -1,4 +1,5 @@
 import SwiftUI
+import CourseAssistantKit
 
 enum P43UILayer:String,Identifiable { case help, more, topics, layouts, objects, newObject, room, clips, unfinished, ways, exercises, phrases
     var id:String {rawValue}
@@ -23,6 +24,7 @@ extension View {
     @Environment(\.scenePhase) var scenePhase
     @Environment(\.dynamicTypeSize) var type
     @StateObject var m:P43UIModel
+    @State var afterOptions:P43UILayer?
     @State var layer:P43UILayer?
     @State var helpPage:P43UIHelpPage = .home
     @State var request:P43UIExit?
@@ -35,7 +37,12 @@ extension View {
     @State var caption=true
     @State var mainViewport=CGRect.zero
     @State var sheetViewport=CGRect.zero
-    init(entry:P43Entry,workspace:StudioWorkspace) {
+    let dock: StudioDock12
+    @StateObject var voice = P43Conversation(device: P43Conversation.makeDevice())
+    @FocusState var typing: Bool
+    var voiceActive: Bool { voice.active && l.performable }
+    init(entry:P43Entry,workspace:StudioWorkspace,dock:StudioDock12) {
+        self.dock=dock
         _m=StateObject(wrappedValue:P43UIModel(entry:entry,workspace:workspace))
     }
     var l:P43Lesson {m.lesson}
@@ -49,6 +56,7 @@ extension View {
     var pictureOK:Bool {!m.needsLayoutChoice && m.assets.pictures[l.layout.rawValue] != nil}
     var body:some View {
         VStack(spacing:0) {
+            if voiceActive { conversationBody } else {
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:13) {
@@ -79,6 +87,7 @@ extension View {
                     .onChange(of:l.listenOnly){_,_ in reader.scrollTo("top",anchor:.top)}
             }
             if m.loaded && !isLanding && !isRecap && pictureOK {Divider(); footer}
+            }
         }
         .background(P43UIStyle.paper).foregroundStyle(P43UIStyle.ink)
         .navigationBarBackButtonHidden(true)
@@ -93,10 +102,14 @@ extension View {
             }
         }
         .task {await m.appear()}
-         .onDisappear {m.disappear()}
+         .onDisappear {voice.end();m.disappear()}
+        .onChange(of:l.scope) { _,scope in voice.changed(scope) }
+        .onChange(of:layer) { _,value in if value != nil && voiceActive {voice.pause()} }
+        .sheet(isPresented:$voice.more,onDismiss:{if let next=afterOptions {afterOptions=nil;layer=next}}) { voiceOptions }
         .onChange(of:m.media.clips){_,_ in m.refreshMediaFacts(for:l.sessionID)}
-        .onChange(of:scenePhase){_,v in if v == .background {m.background();request=nil;promptRecordingChoice=false} else if v == .active {m.refreshMediaFacts(for:l.sessionID)} }
+        .onChange(of:scenePhase){_,v in voice.scene(active:v == .active,background:v == .background); if v == .background {m.background();request=nil;promptRecordingChoice=false} else if v == .active {m.refreshMediaFacts(for:l.sessionID)} }
         .sheet(item:$layer,onDismiss:{
+            m.closeRoom()
             if l.helpOpen {m.send(.closeHelp)}
             helpPage = .home;chosenTopic=nil;usageObject=nil
         }) { value in sheetBody(value) }
@@ -120,6 +133,7 @@ extension View {
         perform(goal)
     }
     func perform(_ goal:P43UIExit) {
+        if voice.active {voice.end()}
         switch goal {
         case .back:m.media.stopPlayback();dismiss()
         case .end:layer=nil;m.send(.finish)
@@ -133,10 +147,7 @@ extension View {
             .buttonStyle(.bordered).accessibilityLabel(title).accessibilityIdentifier(id)
     }
     func openObject(_ object:String) {
-        guard !busy,!l.listenOnly else{return}
-        if l.helpOpen {m.send(.help(.word,object:object))}
-        else if l.node == .s07a || l.node == .s08b || ["G09","G13"].contains(l.exerciseID ?? "") {m.send(.find(object))}
-        else {m.send(.selectObject(object))}
+        showRoom(object)
     }
     func lookupWord(_ id:String) {usageObject=nil;m.send(.help(.word,object:id))}
     func allowedLayout(_ layout:P43LayoutID)->Bool {m.assets.pictures[layout.rawValue] != nil}

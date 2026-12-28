@@ -48,7 +48,7 @@ struct TodayFeature: View {
                         .accessibilityIdentifier(isToday ? "p41.today.title" : "p41.explore.title")
                 }
                 artwork
-                if isToday { todayIntroduction } else { exploreIntroduction }
+                if isToday { todayIntroduction.assistantAvoid12() } else { exploreIntroduction.assistantAvoid12() }
                 formalEntry(primary:true)
                 guidedControl
                 if isToday, let speakingWorkspace {
@@ -97,9 +97,11 @@ struct TodayFeature: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         eyebrow("FIELD NOTES")
-                        Text("一间房，两种走法").font(.title2.bold())
-                        Text("跟 Sam 学：先听他的招呼，再一起观察书房。离开后可以接着上次的位置继续。")
-                        Text("自由探索：点房间里的物品，听它的英文。这里不会改变引导进度，也不会打开麦克风。")
+                        Text("My Room 的四种练习").font(.title2.bold())
+                        Text("自由探索可以点物品听英文。听力练习可以听 Sam 说，再找一找、动一动。")
+                        Text("情景口语里和 Sam 找杯子、问书的位置。自由口语可以直接聊，也可以挑话题。")
+                        Text("点开始说后，手机在本机识别你的话。也可以不开麦，自己练或只听。录音回听只保存在本机。")
+                        Text("原书房导览仍可从上次的位置继续。")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
@@ -190,8 +192,8 @@ struct TodayFeature: View {
     private var exploreIntroduction: some View {
         VStack(alignment: .leading, spacing: 5) {
             eyebrow("MY ROOM   /   第一课")
-            Text("同一间房，两种走法。").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("可以跟 Sam 一起，也可以自己点一点、听一听。")
+            Text("今天想怎么练？").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("可以自由探索、练听力，也可以选情景口语或自由口语。")
                 .font(.subheadline).foregroundStyle(P41LandingColors.quiet)
         }
     }

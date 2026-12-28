@@ -44,6 +44,42 @@ import XCTest
 }
 
 @MainActor final class UnifiedCourseRuntimeTests: XCTestCase {
+    func testRoomPlanFenceIsolationRevocationAndOffline() async throws {
+        let f = try CourseRuntimeFixture(), b = try await f.verified(), runtime = f.runtime, owner = UUID()
+        var consent = true
+        func request() async throws -> String {
+            try await runtime.roomPlan(binding: b, instruction: "Classify room intent.", utterance: "And my cup?",
+                                       allowed: { consent })
+        }
+        do { _ = try await request(); XCTFail() } catch { XCTAssertEqual(error as? AI08ProviderError, .cancelled) }
+        XCTAssertTrue(runtime.engine.enterOfflinePractice(owner))
+        consent = false
+        do { _ = try await request(); XCTFail() } catch { XCTAssertEqual(error as? AI08ProviderError, .cancelled) }
+        XCTAssertTrue(f.wire.sent.isEmpty)
+        consent = true
+        _ = try await request()
+        XCTAssertEqual(f.wire.sent.first?.messages, [
+            ["role": "system", "content": "Classify room intent."],
+            ["role": "user", "content": "And my cup?"]
+        ])
+        XCTAssertNil(runtime.engine.sessionID)
+        f.wire.pauseNext = true
+        let task = Task { @MainActor in try await request() }
+        for _ in 0..<2000 where f.wire.resume == nil { await Task.yield() }
+        let resume = try XCTUnwrap(f.wire.resume)
+        consent = false
+        resume()
+        do { _ = try await task.value; XCTFail() } catch { XCTAssertEqual(error as? AI08ProviderError, .cancelled) }
+        consent = true
+        f.wire.timeoutNext = true
+        do { _ = try await request(); XCTFail() } catch { XCTAssertEqual(error as? AI08ProviderError, .timeout) }
+        runtime.updateReachability(false)
+        do { _ = try await request(); XCTFail() } catch { XCTAssertEqual(error as? AI08ProviderError, .offline) }
+        runtime.updateReachability(true)
+        XCTAssertEqual(f.wire.sent.count, 3)
+        XCTAssertTrue(f.backend.state.cards.isEmpty)
+    }
+
     private func reference(_ h: AI08HostFixture, _ card: AI08KnowledgeCard) -> CourseReferenceV1 {
         .init(token:h.token,courseID:"fixture-personal",courseVersion:"1",sceneID:"one",mode:.knowledge,
               phase:.knowledgeCard,knowledgeID:card.id.uuidString,displayTitle:card.content.title,

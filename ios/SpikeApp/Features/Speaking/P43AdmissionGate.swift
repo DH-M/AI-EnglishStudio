@@ -59,7 +59,7 @@ struct P43Entry:Hashable,Codable {
                     }.padding()
                 } else {
                     P43PracticeScreen(entry:.init(mode:entry.mode,source:entry.source,
-                        layoutID:fallback ? "morning":entry.layoutID,objectID:entry.objectID,carryLineIDs:fallback ? [] : entry.carryLineIDs),workspace:workspace)
+                        layoutID:fallback ? "morning":entry.layoutID,objectID:entry.objectID,carryLineIDs:fallback ? [] : entry.carryLineIDs),workspace:workspace,dock:dock)
                         .safeAreaInset(edge:.top,spacing:0) {
                             if dock.voice?.conversationID != nil {
                                 Text("老师收音已暂停 · 回原页后可主动继续")

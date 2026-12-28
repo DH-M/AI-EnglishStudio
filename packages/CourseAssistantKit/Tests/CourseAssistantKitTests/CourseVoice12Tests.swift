@@ -78,6 +78,121 @@ import XCTest
 }
 
 @MainActor final class CourseVoice12Tests: XCTestCase {
+    func testRoomPermissionRequiresRetapAndCancellationInvalidatesAuthorization() async throws {
+        let f = VoiceFixture12(), io = f.io
+        var first = true, events = [RoomVoiceEvent]()
+        let device = RoomVoiceDevice(io: io, needsPrompt: { first })
+        func start() {
+            device.start(locale: "en-US", silence: 5, allowed: { true }) { events.append($0) }
+        }
+        start()
+        await f.until { events.last == .authorized }
+        XCTAssertEqual(events, [.authorizing, .authorized])
+        XCTAssertTrue(io.reads.isEmpty)
+        first = false
+        io.delayAuthorization = true
+        start()
+        await f.until { io.pendingAuthorization != nil }
+        XCTAssertTrue(device.stop())
+        io.pendingAuthorization?()
+        io.delayAuthorization = false
+        for issue in [VoiceProblem12.microphone, .speechPermission, .locale] {
+            io.authError = issue
+            start()
+            await f.until { events.last == .failed(issue.caption) }
+        }
+        XCTAssertTrue(io.reads.isEmpty)
+        io.authError = nil
+        start()
+        await f.until { io.reads.count == 1 }
+        XCTAssertEqual(events.last, .listening)
+        device.stop()
+    }
+
+    func testRoomEarlySegmentsManualWaitSilenceAndDuplicateFinal() async throws {
+        let f = VoiceFixture12(), io = f.io
+        var events = [RoomVoiceEvent](), ticks = [(Int, RoomVoiceDevice.Wake)]()
+        let device = RoomVoiceDevice(io: io, needsPrompt: { false }, schedule: { delay, wake in
+            ticks.append((delay, wake)); return nil
+        })
+        device.start(locale: "en-US", silence: nil, allowed: { true }) { events.append($0) }
+        await f.until { io.reads.count == 1 }
+        let a = try XCTUnwrap(io.reads.first)
+        a(.voiceActivity)
+        a(.final("I see", confident: true))
+        XCTAssertEqual(ticks.map { $0.0 }, [55])
+        XCTAssertEqual(io.reads.count, 2)
+        let b = try XCTUnwrap(io.reads.last)
+        a(.failure(.lost))
+        for tick in ticks where tick.0 <= 8 { tick.1() }
+        XCTAssertEqual(events.last, .listening)
+        b(.voiceActivity)
+        b(.partial("a cup"))
+        XCTAssertEqual(events.last, .partial("I see a cup"))
+        device.finish()
+        device.finish()
+        XCTAssertEqual(io.finishes, 1)
+        XCTAssertEqual(events.last, .finishing)
+        b(.final("a cup", confident: true))
+        b(.final("wrong", confident: true))
+        XCTAssertEqual(events.last, .final("I see a cup", confident: true))
+
+        device.start(locale: "en-US", silence: 5, allowed: { true }) { events.append($0) }
+        await f.until { io.reads.count == 3 }
+        let c = try XCTUnwrap(io.reads.last)
+        c(.voiceActivity)
+        c(.partial("And"))
+        let stale = try XCTUnwrap(ticks.last)
+        XCTAssertEqual(stale.0, 5)
+        c(.voiceActivity)
+        stale.1()
+        XCTAssertEqual(io.finishes, 1)
+        c(.final("And my book", confident: true))
+        XCTAssertEqual(io.reads.count, 4)
+        try XCTUnwrap(ticks.last).1()
+        XCTAssertEqual(events.last, .final("And my book", confident: true))
+        XCTAssertEqual(events.filter { if case .final = $0 { return true }; return false }.count, 2)
+    }
+
+    func testRoomNoSpeechTimeoutLowConfidenceAndStalePlayback() async throws {
+        let f = VoiceFixture12(), io = f.io
+        var events = [RoomVoiceEvent](), ticks = [(Int, RoomVoiceDevice.Wake)]()
+        let device = RoomVoiceDevice(io: io, needsPrompt: { false }, schedule: { delay, wake in
+            ticks.append((delay, wake)); return nil
+        })
+        device.start(locale: "en-US", silence: 5, allowed: { true }) { events.append($0) }
+        await f.until { io.reads.count == 1 }
+        let a = try XCTUnwrap(io.reads.first)
+        for tick in ticks where tick.0 <= 20 { tick.1() }
+        XCTAssertEqual(events.last, .listening)
+        a(.voiceActivity)
+        a(.partial("I see"))
+        try XCTUnwrap(ticks.first).1()
+        a(.final("I see", confident: true))
+        XCTAssertFalse(events.contains(.final("I see", confident: true)))
+        device.start(locale: "zh-CN", silence: nil, allowed: { true }) { events.append($0) }
+        await f.until { io.reads.count == 2 }
+        let b = try XCTUnwrap(io.reads.last)
+        b(.voiceActivity)
+        device.finish()
+        b(.final("书桌", confident: false))
+        XCTAssertEqual(events.last, .final("书桌", confident: false))
+
+        var starts = 0, receipts = [Bool]()
+        device.speak("用 desk 表示书桌", started: { starts += 1 }, finished: { receipts.append($0) })
+        try XCTUnwrap(io.starts.last)()
+        try XCTUnwrap(io.dones.last)(true)
+        XCTAssertEqual(io.speech.last, "desk ")
+        let cancelled = try XCTUnwrap(io.dones.last)
+        device.stop()
+        cancelled(true)
+        XCTAssertEqual(starts, 1)
+        XCTAssertTrue(receipts.isEmpty)
+        device.speak("A cup.", started: { starts += 1 }, finished: { receipts.append($0) })
+        try XCTUnwrap(io.dones.last)(true)
+        XCTAssertEqual(receipts, [false], "Completion without a corresponding start must not reopen input")
+    }
+
     func testOfflinePracticePendingPermissionCannotStartOrAutoRebind() async throws {
         let f=VoiceFixture12(),v=f.voice,owner=UUID()
         f.io.delayAuthorization=true;v.startVoice()

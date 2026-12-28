@@ -25,7 +25,7 @@ class CourseIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"simulator fixture"):
                 I.executable(binary()+marker)
     def setUp(self):
-        self.info={"CFBundleIdentifier":I.BUNDLE, "CFBundleExecutable":I.PRODUCT,"CFBundleVersion":"15","CFBundleShortVersionString":"0.1",
+        self.info={"CFBundleIdentifier":I.BUNDLE, "CFBundleExecutable":I.PRODUCT,"CFBundleVersion":"17","CFBundleShortVersionString":"0.1",
         "CFBundleDisplayName":"AI English Studio","CFBundlePackageType":"APPL","DTSDKName":"iphoneos18.5","DTPlatformName":"iphoneos",
         "MinimumOSVersion":"17.0","StudioHostKind":"course-ai","StudioSourceRevision":SH,"UIDeviceFamily":[1],
         "CFBundleSupportedPlatforms":["iPhoneOS"],"NSMicrophoneUsageDescription":"explicit","NSSpeechRecognitionUsageDescription":"on device"}
@@ -72,7 +72,7 @@ class CourseIdentityTests(unittest.TestCase):
             data=inner.getvalue(); identity=I.validate_ipa(io.BytesIO(data),SH,self.allow)
             ipa=I.CONFIG["ipa"]; path=Path(d)/"download.zip"; sha=I.digest(data)
             manifest={"sourceSha":SH,"sourceShort":SH[:12],"hostKind":I.HOST,"scheme":I.PRODUCT,"repository":"DH-M/AI-EnglishStudio",
-                      "ref":I.CONFIG["candidateRef"],"runId":"12","runAttempt":"1","bundleId":I.BUNDLE,"marketingVersion":"0.1","buildNumber":"15",
+                      "ref":I.CONFIG["candidateRef"],"runId":"12","runAttempt":"1","bundleId":I.BUNDLE,"marketingVersion":"0.1","buildNumber":"17",
                       "sha256":sha,"sizeBytes":len(data),"filename":ipa,"courseIdentity":identity,"executableSha256":identity["executableSha256"],
                       "signing":"unsigned","requiresLocalSigning":True,"verification":{"fullCourseIdentity":identity,"runId":8,"runAttempt":1,"sha":SH,"runner":"macos-15-intel"}}
             def write(m):

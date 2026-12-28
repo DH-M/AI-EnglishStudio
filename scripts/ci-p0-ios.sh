@@ -163,7 +163,7 @@ case "$1" in
     check_resolved
     defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
     scoped=scripts/phase12_focused.py
-    if [[ "${GITHUB_REF:-}" == refs/heads/codex/p43-offline-speaking ]]; then scoped=scripts/phase15_ci.py; fi
+    if [[ "${GITHUB_REF:-}" == refs/heads/codex/my-room-sam-voice ]]; then scoped=scripts/phase15_ci.py; fi
     python3 "$scoped" prepare
     read -r udid < "$out/simulator-id.txt"
     selection="$(python3 "$scoped" selectors)"

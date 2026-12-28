@@ -110,7 +110,9 @@ import CourseAssistantKit
     var location:String {
         guard let position else{return "当前学习页"}
         if !position.mayReference { return "My Room · 当前练习" }
-        return position.title=="My Room" ? "My Room" : position.title
+        guard position.title == "My Room" else { return position.title }
+        let mode = position.mode == .exploration ? "探索" : "听力回顾"
+        return "My Room · " + mode + (position.displayedObject.map { " · " + $0 } ?? "")
     }
     func mount(_ ep:StudioDockEndpoint12){
         let id=ep.host.pageID; endpoints[id]=ep;stack.removeAll{$0==id};stack.append(id);choose()
@@ -207,6 +209,7 @@ import CourseAssistantKit
                     },referenceIsCurrent:current)
                 } else {ok=rt.openCourse(host:ep.host,entry:selectedLine==nil ? .floating:.selection,token:token,reference:ref,currentToken:valid)}
                 guard ok else {guidance="位置、知识卡或配置已改变，请回到当前内容重试。";return}
+                if explicit {rt.engine.userInteracted()}
                 lastBound=boundary;ep.host.permitCourseInteraction();resumeID=nil
                 if voice==nil {attachVoice(CourseVoice12(runtime:rt))}
                 voice?.setForeground(foregrounded);voice?.setRecordingBusy(recording);voice?.setCourseAudio(StudioCourseOutput12.busy)

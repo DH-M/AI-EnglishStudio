@@ -15,6 +15,7 @@ public struct AI08SessionExchange: Identifiable {
     fileprivate let reference: String?
     fileprivate let source: CourseReferenceV1?
     fileprivate let genericStrategy: Bool
+    fileprivate let plainCourse: String?
     fileprivate let referenceIsCurrent: (() -> Bool)?
 }
 
@@ -104,7 +105,21 @@ public final class AI08SessionEngine: AI08SessionObservable {
     public var visibleExchanges: [AI08SessionExchange] {
         guard hasLivePresentation else { return [] }
         let open = allowsFreeText
-        return exchanges.filter { $0.token == token && (open || $0.genericStrategy) }
+        return exchanges.filter {
+            if $0.token == token { return open || $0.genericStrategy }
+            return open && canContinue($0)
+        }
+    }
+    // Only plain open questions can follow the learner across My Room pages.
+    // A card, quoted line or answer derived from one stays in its original scope.
+    private var plainCourse: String? {
+        guard let ref = reference, ref.courseID == "my-room-listening",
+              ref.mode != .knowledge, ref.visibleText == nil, allowsFreeText else { return nil }
+        return ref.courseID
+    }
+    private func canContinue(_ exchange: AI08SessionExchange) -> Bool {
+        guard let course = exchange.plainCourse else { return false }
+        return course == plainCourse
     }
     public let turnLimit = 12
     private let clock: () -> TimeInterval
@@ -127,13 +142,17 @@ public final class AI08SessionEngine: AI08SessionObservable {
     private var liveTask: Task<Void, Never>?
     private var timerTask: Task<Void, Never>?
     private var lastInteraction: TimeInterval?
-    private var offlinePracticeFence:(owner:UUID,began:TimeInterval)?
+    private var offlinePracticeFence:(owner:UUID,began:TimeInterval,lease:UUID)?
+    var roomLease: UUID? {
+        guard isForeground, !isPresented, !isReceiving, !isEnding else { return nil }
+        return offlinePracticeFence?.lease
+    }
     /// Suspend this conversation in place, including its inactivity extraction.
     /// The practice cannot race a previously-authorized extraction already under way.
     public func enterOfflinePractice(_ owner:UUID)->Bool {
         if let f=offlinePracticeFence {return f.owner==owner}
         guard !isEnding else{return false}
-        offlinePracticeFence=(owner,clock());timerTask?.cancel();timerTask=nil
+        offlinePracticeFence=(owner,clock(),UUID());timerTask?.cancel();timerTask=nil
         collapse()
         return !isReceiving && !isEnding
     }
@@ -282,7 +301,9 @@ public final class AI08SessionEngine: AI08SessionObservable {
             changed(); self.host = host; self.receipt = lease; self.currentToken = currentToken; self.referenceIsCurrent = referenceIsCurrent
             self.reference = reference; includesReference = reference.map { !removedReferences.contains(RemovedReference($0)) } ?? false
             if sessionID == nil { notice = .ready; endDetail="" }
-            isPresented = true; userInteracted(); return true
+            // A new host lease may just be navigation, capture release or foregrounding.
+            // The dock records explicit interaction separately.
+            isPresented = true; return true
         }
     }
     public func removeReference() {
@@ -411,7 +432,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
         let referenceCheck = referenceIsCurrent
         guard referenceCheck?() != false else { show(.stalePage); return }
         let prior = outbound.mayIncludeHistory ? exchanges.filter {
-            $0.token == scope && !locallyRetainedOnly.contains($0.id) && $0.referenceIsCurrent?() != false
+            ($0.token == scope || canContinue($0)) && !locallyRetainedOnly.contains($0.id) && $0.referenceIsCurrent?() != false
         }.suffix(5) : []
         var messages: [AI08ProviderMessage] = []
         for pair in prior {
@@ -429,6 +450,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
         activeAttempt = .init(question:question,binding:selected,token:scope); retryAttempt = nil
         promptInFlight = outbound.question; buffer = ""; notice = .receiving; touch()
         let source = outbound.visibleText == nil ? nil : reference
+        let continuationCourse = outbound.mayIncludeHistory && prior.allSatisfy({ $0.plainCourse != nil }) ? plainCourse : nil
         liveTask = Task { @MainActor [weak self, provider] in
             guard !Task.isCancelled, self?.accepts(request, session: session, scope: scope, selected: selected) == true else { return }
             do {
@@ -452,7 +474,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
                 }
                 self.changed(); self.exchanges.append(.init(id: request, question: outbound.question,
                     answer: self.buffer, token: scope, reference: outbound.visibleText, source: source,
-                    genericStrategy: question == .studyStrategy, referenceIsCurrent: referenceCheck))
+                    genericStrategy: question == .studyStrategy, plainCourse: continuationCourse, referenceIsCurrent: referenceCheck))
                 self.buffer = ""; self.promptInFlight = nil; self.activeRequest = nil
                 self.liveTask = nil; self.activeAttempt = nil; self.retryAttempt = nil; self.notice = .ready; self.touch()
             } catch {

@@ -1,18 +1,27 @@
 import SwiftUI
+import UIKit
 
 @MainActor extension P43PracticeScreen {
     var footer:some View {
-        let compactListen = type.isAccessibilitySize && l.listenOnly
-        let compactStatus = compactListen && (m.media.phase == .idle || m.media.phase == .playing)
+        let compactStatus = type.isAccessibilitySize && (m.media.phase == .idle || m.media.phase == .playing)
         return VStack(alignment:.leading,spacing:5) {
             Text(verbatim:compactStatus ? "麦克风关闭" : mediaStatus).font(.caption.weight(.semibold))
                 .accessibilityLabel(Text(verbatim:mediaStatus))
                 .foregroundStyle(recording ? .red : P43UIStyle.quiet)
                 .accessibilityIdentifier("p43.mediaStatus")
+            if let n=m.media.notice,!l.listenOnly,m.media.phase == .idle {
+                Text(n).font(.caption).foregroundStyle(P43UIStyle.quiet)
+                    .accessibilityIdentifier("p43.record.result")
+            }
             switch m.media.phase {
             case .recording:
                 HStack {
-                    action("停止并保存","stop.fill","p43.record.stop",primary:true){m.media.stopAndSave()}
+                    if type.isAccessibilitySize {
+                        Button("停录"){m.media.stopAndSave()}.frame(maxWidth:.infinity,minHeight:44)
+                            .accessibilityLabel("停止并保存").accessibilityIdentifier("p43.record.stop")
+                    } else {
+                        action("停止并保存","stop.fill","p43.record.stop",primary:true){m.media.stopAndSave()}
+                    }
                     icon("取消本段录音","xmark","p43.record.cancel"){m.media.discard()}
                     icon("录音中求助","questionmark.circle","p43.help"){handle(.help)}
                 }
@@ -26,20 +35,21 @@ import SwiftUI
                     .font(.body).frame(minHeight:44)
             default:
                 HStack(spacing:6) {
-                    if compactListen {
+                    if type.isAccessibilitySize {
                         // Two glyphs at the user's chosen font size; keep the complete
                         // spoken label and real pause/return action, with no redundant icon.
                         let playing = m.media.phase == .playing || l.active != nil
                         Button {
                             if playing {m.send(.stop);m.media.stopPlayback()}
-                            else {handle(.listen)}
+                            else if l.listenOnly {handle(.listen)}
+                            else {primaryAction()}
                         } label: {
-                            Text(playing ? "暂停" : "返回").font(.body.bold())
+                            Text(playing ? "暂停" : compactTitle).font(.body.bold())
                                 .padding(.horizontal,8).padding(.vertical,5)
                                 .frame(maxWidth:.infinity,minHeight:44)
                                 .foregroundStyle(.white).background(P43UIStyle.green,in:RoundedRectangle(cornerRadius:12))
                                 .contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityLabel(playing ? "暂停" : "回到练习")
+                        }.buttonStyle(.plain).accessibilityLabel(playing ? "暂停" : l.listenOnly ? "回到练习" : primaryTitle)
                             .accessibilityIdentifier(playing ? "p43.pause" : "p43.primary")
                     } else if m.media.phase == .playing || l.active != nil {
                         action("暂停","pause.fill","p43.pause",primary:true){m.send(.stop);m.media.stopPlayback()}
@@ -48,17 +58,25 @@ import SwiftUI
                     } else {
                         action(primaryTitle,"arrow.right","p43.primary",primary:true){primaryAction()}
                     }
-                    icon("帮我说","questionmark.circle","p43.help"){handle(.help)}.disabled(l.listenOnly)
-                    icon("更多练习操作","ellipsis","p43.more"){layer = .more}
+                    if type.isAccessibilitySize {
+                        icon("帮我说","questionmark.circle","p43.help"){handle(.help)}.disabled(l.listenOnly)
+                        icon("更多练习操作","ellipsis","p43.more"){layer = .more}
+                    } else {
+                        Button{handle(.help)} label:{Text("求助").frame(minWidth:44,minHeight:44).contentShape(Rectangle())}.disabled(l.listenOnly)
+                            .accessibilityLabel("帮我说").accessibilityIdentifier("p43.help")
+                        Button{layer = .more} label:{Text("更多").frame(minWidth:44,minHeight:44).contentShape(Rectangle())}
+                            .accessibilityLabel("更多练习操作").accessibilityIdentifier("p43.more")
+                    }
                 }
                 if !type.isAccessibilitySize && !l.listenOnly {
                     HStack(spacing:8) {
                         Button{handle(.listen)}label:{Label("只听",systemImage:"headphones").frame(minHeight:44)}
                             .accessibilityIdentifier("p43.listen")
                         Spacer()
-                        Button{m.record()}label:{Label("录下来听听",systemImage:"mic").frame(minHeight:44)}
+                        Button{m.record()}label:{Label("录音回听",systemImage:"mic").frame(minHeight:44)}
                             .accessibilityIdentifier("p43.record")
                     }.font(.subheadline).foregroundStyle(P43UIStyle.green)
+                    Text("录音只存本机，不会发给 Sam").font(.caption).foregroundStyle(P43UIStyle.quiet)
                 }
             }
         }.padding(.horizontal,14).padding(.vertical,5).frame(maxWidth:580)
@@ -88,9 +106,20 @@ import SwiftUI
         default:return "继续"
         }
     }
+    var compactTitle:String {
+        if l.listenOnly {return "返回"}
+        switch l.node {
+        case .s07a:return "找物"
+        case .s08a:return "问书"
+        case .s08Thanks:return "结束"
+        case .s08b,.s07c:return "继续"
+        case .free:return "再说"
+        default:return "已说"
+        }
+    }
     func primaryAction() {
         switch l.node {
-        case .s07a:layer = .objects
+        case .s07a:showRoom()
         case .s08a:explicit(.location("book"))
         case .s08Thanks:handle(.end)
         case .free:m.send(.nextSentence)
@@ -101,8 +130,8 @@ import SwiftUI
     }
     func sheetTitle(_ t:P43UILayer)->String {
         switch t {case .help:return "帮我说";case .more:return "更多练习操作";case .topics:return "选话题"
-        case .layouts:return "选择练习图";case .objects,.newObject:return "选择物品";case .room:return "放大房间"
-        case .clips:return "我的本地片段";case .unfinished:return "尚未保存的录音";case .ways:return "怎样练";case .exercises:return "自选一段";case .phrases:return "表达和句型"}
+        case .layouts:return "选择练习图";case .objects,.newObject,.room:return m.room?.purpose.rawValue ?? "查看房间"
+        case .clips:return "我的本地片段";case .unfinished:return "尚未保存的录音";case .ways:return l.node == .free ? "怎样练":"需要多少提示";case .exercises:return "自选一段";case .phrases:return "表达和句型"}
     }
     func sheetBody(_ t:P43UILayer) -> some View {
         NavigationStack {
@@ -149,7 +178,7 @@ import SwiftUI
         case .word:
             Text("点一样东西，只听这个词。").accessibilityIdentifier("p43.wordHelp.title")
             if let p=m.assets.pictures[l.layout.rawValue],let url=m.assets.images[p.id] {
-                P43UIRoom(picture:p,artwork:url,highlighted:nil,select:lookupWord,interactive:true,prefix:"p43.wordMap.")
+                P43UIRoom(picture:p,artwork:url,highlighted:P43Content.words.first(where:{$0.value==l.visibleLineID})?.key,select:lookupWord,interactive:true,prefix:"p43.wordMap.")
                     .frame(maxHeight:186)
             }
             P43UIObjectList(objects:P43Content.objects(in:l.layout),prefix:"p43.word.",select:lookupWord)
@@ -192,12 +221,13 @@ import SwiftUI
                     action("收起用法","chevron.up","p43.word.hide"){usageObject=nil}
                 }
             } else {Text("先练自己的问法；确认问题后再听位置。").font(.footnote)}
-        } else if let old=m.assets.phonics[object] {
+        }
+        if let old=m.assets.phonics[object] {
             DisclosureGroup("查看发音说明"){Text(verbatim:old.ipa+"  "+old.phonics).font(.body)}.font(.body)
         }
     }
     func noteUsage(_ object:String,_ frame:CGRect) {
-        guard usageObject==object,layer == .help,helpPage == .word else{return}
+        guard usageObject==object,(layer == .help && helpPage == .word) || m.room?.preview==object else{return}
         let visible=frame.intersection(sheetViewport)
         if !visible.isNull,visible.width>0,visible.height>=min(frame.height,12) {m.send(.presentedWordUsage(object,l.scope))}
     }
@@ -205,7 +235,8 @@ import SwiftUI
         if l.listenOnly {
             action("回到我的练习","arrow.uturn.backward","p43.more.listen"){layer=nil;handle(.listen)}
         } else {
-            action("录下来听听","mic","p43.more.record"){layer=nil;m.record()}
+            action("录音回听","mic","p43.more.record"){layer=nil;m.record()}
+            Text("只存本机，不会发给 Sam。允许麦克风后再点一次开始录音。").font(.footnote)
             action("只听示范角色","headphones","p43.more.listen"){layer=nil;handle(.listen)}
             if !m.media.clips.isEmpty {action("回听、对比、管理片段","waveform","p43.more.clips"){layer = .clips}}
             if l.node == .free {
@@ -220,7 +251,7 @@ import SwiftUI
             action("藏起示范，重新说一遍","arrow.counterclockwise","p43.retry"){layer=nil;m.send(.retry)}
             action("练习方式","slider.horizontal.3","p43.more.ways"){layer = .ways}
             if l.node == .free || (l.node == .exercise && ["G10","G13","G17","G18","G20","G21"].contains(l.exerciseID ?? "")) {action("换一幅图","photo","p43.more.layout"){layer = .layouts}}
-            if l.node == .free || (l.node == .exercise && ["G07","G08","G10","G13","G14","G15"].contains(l.exerciseID ?? "")) {action("换一个物品","move.3d","p43.more.object"){layer = .newObject}}
+            if l.node == .free || (l.node == .exercise && ["G07","G08","G10","G13","G14","G15"].contains(l.exerciseID ?? "")) {action(l.exerciseID=="G07" ? "换两件物品":"换一个物品","move.3d","p43.more.object"){showRoom(replace:true)}}
             if l.node == .free {action("换话题","square.grid.2x2","p43.more.topic"){chosenTopic=nil;layer = .topics}}
             Toggle("显示正在听的英文",isOn:$caption).frame(minHeight:44)
         }
@@ -242,7 +273,9 @@ import SwiftUI
         } else {
             Text("你来选。任一方式都可以只听、查词、跳过或结束。")
             ForEach(P43Strength.allCases,id:\.self){s in
-                action(strengthName(s),"waveform","p43.strength."+s.rawValue,selected:l.strength==s){m.send(.setStrength(s));layer=nil}
+                let hint=s == .follow ? "先听示范再模仿" : s == .trySpeaking ? "先试，卡住再看" : "只给情境"
+                let symbol=s == .follow ? "headphones" : s == .trySpeaking ? "lightbulb" : "photo"
+                action(strengthName(s)+" · "+hint,symbol,"p43.strength."+s.rawValue,selected:l.strength==s){m.send(.setStrength(s));layer=nil}
             }
         }
         let variants=l.modelLineIDs
@@ -282,18 +315,95 @@ import SwiftUI
             }
         }
     }
-    @ViewBuilder func roomBody(_ t:P43UILayer)->some View {
-        if t == .room,let p=m.assets.pictures[l.layout.rawValue],let u=m.assets.images[p.id] {
-            P43UIRoom(picture:p,artwork:u,highlighted:highlightedObject,select:{openObject($0);layer=nil},interactive:true,prefix:"p43.zoom.")
+    var roomActionTitle:String {
+        if l.listenOnly {return "放大看图 · 只读"}
+        if [.s07a,.s08b].contains(l.node) || ["G09","G13"].contains(l.exerciseID ?? "") {return "放大找物"}
+        if l.exerciseID=="G07" {return "选两件物品"}
+        return l.node == .free ? "放大看物品" : "点物品查词"
+    }
+    func showRoom(_ object:String?=nil,replace:Bool=false) {
+        guard !busy,l.performable else{return}
+        // A lookup never starts over a prompt, comparison or recording. The
+        // caller has paused any voice turn before handing the picture over.
+        if !l.listenOnly && (l.active != nil || m.media.phase == .playing) {
+            m.send(.stop);m.media.stopPlayback()
         }
-        if t == .newObject {
-            let ids=P43Content.objects(in:l.layout).filter{ o in
-                if l.exerciseID=="G08" {return ["pen","notebook"].contains(o)}
-                if ["G10","G13","G14","G15","G19"].contains(l.exerciseID ?? "") {return P43Content.answer(o,in:l.layout) != nil}
-                return true
+        usageObject=nil
+        m.beginRoom(replace:replace)
+        layer=replace ? .newObject : .room
+        if let object {pickRoom(object)}
+    }
+    func pickRoom(_ id:String) {
+        usageObject=nil
+        let message:String?
+        switch m.pick(id) {
+        case .committed:
+            message="已选中"+P43Content.name(id)
+            layer=nil
+        case .preview:
+            if let r=m.room,r.purpose == .pair {message=pairLabel(r)}
+            else {message=P43Content.name(id)+" · "+id}
+        case .missed,.rejected,.waiting:message=m.room?.notice
+        }
+        if let message {UIAccessibility.post(notification:.announcement,argument:message)}
+    }
+    func pairLabel(_ r:P43RoomSelection)->String {
+        "已选 \(r.pair.count)/2  "+r.pair.map(P43Content.name).joined(separator:"、")
+    }
+    @ViewBuilder func roomBody(_ t:P43UILayer)->some View {
+        if let r=m.room,r.scope==l.scope {
+            let enabled=r.purpose != .readOnly && !busy
+            if let p=m.assets.pictures[l.layout.rawValue],let u=m.assets.images[p.id] {
+                P43UIRoom(picture:p,artwork:u,highlighted:nil,select:pickRoom,interactive:enabled,
+                          prefix:"p43.zoom.",selected:r.selected)
             }
-            P43UIObjectList(objects:ids,prefix:"p43.replaceObject."){m.send(.selectObject($0));layer=nil}
-        } else {P43UIObjectList(objects:P43Content.objects(in:l.layout),prefix:"p43.pick."){openObject($0);layer=nil}}
+            if let n=r.notice {Text(n).font(.headline).accessibilityIdentifier("p43.room.notice")}
+            if r.purpose == .readOnly {Text("只听演出时可以看图。回到练习后再选物或查词。")}
+            else {
+                if r.purpose == .pair {
+                    Text(pairLabel(r)).font(.headline).accessibilityIdentifier("p43.pair.count")
+                    Text("再点已选物品可以取消。").font(.caption)
+                    action("确认这两件","checkmark","p43.pair.confirm",primary:true){
+                        if m.confirmRoomSelection() {layer=nil}
+                    }.disabled(r.pair.count != 2)
+                } else if r.purpose == .replace {
+                    Text("选择要练习的物品，题目会随之更新。")
+                } else if r.purpose == .find {
+                    Text("在图上或列表里指一指。").font(.subheadline)
+                } else if let id=r.preview {
+                    previewCard(id,free:r.purpose == .free)
+                } else {
+                    Text("点图或下方列表查看单词，可以随时换一件。")
+                }
+                P43UIObjectList(objects:l.availableObjects,prefix:t == .newObject ? "p43.replaceObject.":"p43.pick.",
+                                selected:r.selected,select:pickRoom).disabled(!enabled)
+            }
+        } else {Text("本次选物已结束，请返回后重新打开。")}
+    }
+    @ViewBuilder func previewCard(_ id:String,free:Bool)->some View {
+        let layout=type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+        layout {
+            Text(P43Content.name(id)).font(.headline).accessibilityIdentifier("p43.preview."+id)
+            line(sheetViewport)
+            if !type.isAccessibilitySize {Spacer()}
+            if l.active != nil {
+                icon("停止听词","stop.fill","p43.preview.stop"){m.send(.stop)}
+            } else {
+                Button {lookupWord(id)} label:{
+                    Label("听词",systemImage:"speaker.wave.2").frame(minWidth:44,minHeight:44)
+                }.accessibilityIdentifier("p43.preview.play")
+            }
+        }
+        if let n=l.notice {Text(n).font(.footnote)}
+        if free {
+            action("用它说一句","bubble.left","p43.preview.use"){
+                if m.confirmRoomSelection() {layer=nil;if voiceActive {askSam(id)}}
+            }
+            action("问 Sam","mic","p43.preview.ask"){
+                if m.confirmRoomSelection() {layer=nil;askSam(id)}
+            }
+        }
+        wordDetails(id)
     }
     var exercisesBody:some View {
         VStack(alignment:.leading,spacing:8){
@@ -323,6 +433,9 @@ import SwiftUI
         }
     }
     @ViewBuilder func clipBody(_ unfinishedOnly:Bool)->some View {
+        if !unfinishedOnly && l.performable && !l.listenOnly {
+            action("录音 · 只存本机，不会发送","mic","p43.clips.new"){layer=nil;m.record()}.disabled(busy)
+        }
         let rows=unfinishedOnly ? m.media.clips.filter{["recoverable","unfinished"].contains($0.state)} : m.media.clips
         if rows.isEmpty {Text(unfinishedOnly ? "没有待处理的录音。" : "本次还没有可回听的片段。")}
         if let what=m.media.playbackLabel {Text(verbatim:what).font(.headline).accessibilityIdentifier("p43.clip.playing")}

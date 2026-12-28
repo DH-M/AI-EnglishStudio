@@ -13,6 +13,7 @@ struct P43Lesson {
     private(set) var lastLineID: String?, heardQuestion: String?, directionText: String?, notice: String?
     private(set) var facts: [P43Fact] = [], direction = -1, ended = false
     private var presentedDisplay: UUID?, begunAudio: UUID?, intentScope: P43Scope?
+    private var beforePreview: (display: P43Display, presented: UUID?)?
     private var currentCue: Cue?, queue: [Cue] = [], lastCue: Cue?, demoAct = 0
     private var effects: [P43Effect] = [], sealed = false
     private var carryAttempt: UUID?
@@ -86,7 +87,7 @@ struct P43Lesson {
         case .s07c:return "听听 Sam 找到后怎么说。"
         case .s07f:return "Sam 向你道谢。想回应就说，也可以继续。"
         case .s08a:return "你的书找不到了。先自己问，准备好再确认。"
-        case .s08b:return "你已选择了问书的位置。可以再听 Sam 的回答，也可以指一指书。"
+        case .s08b:return "你问过书的位置。可以再听 Sam 的回答，也可以指一指书。"
         case .s08Thanks:return "想谢谢 Sam 吗？也可以直接结束。"
         default:return ""
         }
@@ -101,7 +102,7 @@ struct P43Lesson {
     }
     var confirmedLocationReply:String? {
         guard node == .s08b, objectID=="book",
-              facts.contains(where:{ $0.kind=="intentConfirmed" && $0.phase=="location" && $0.objectID=="book" && $0.scope.sessionID==sessionID && $0.scope.taskID=="my-room.speaking.story.s08a."+layout.rawValue+".book" && $0.scope.layout==layout && $0.scope.layoutRevision==layoutRevision })
+              facts.contains(where:{ $0.confirmsBook(in:layout, revision:layoutRevision, session:sessionID) })
         else{return nil}
         return P43Content.answer("book",in:layout).flatMap{available.contains($0) ? $0:nil}
     }
@@ -163,6 +164,7 @@ struct P43Lesson {
         func count(_ k:String)->Int {facts.filter{$0.kind==k}.count}
         if facts.contains(where:{$0.kind=="foundObject" && $0.objectID=="cup"}) {lines.append("你帮 Sam 找到了杯子。")}
         if facts.contains(where:{$0.kind=="intentConfirmed" && $0.objectID=="book" && $0.phase=="location"}){lines.append("你选择了问书的位置。")}
+        if facts.contains(where:{$0.kind=="conversationQuestion"}) {lines.append("你和 Sam 聊到了书的位置。")}
         let questionReplays=facts.filter{$0.phase=="completed" && ($0.kind=="questionReplay" || ($0.kind=="help" && $0.helpKind=="question"))}.count
         if questionReplays>0 {lines.append("你完整重听了 "+String(questionReplays)+" 次问题。")}
         let examples=facts.filter{$0.phase=="completed" && (["example","exampleSequence","linkedExample"].contains($0.kind) || ($0.kind=="help" && ["example","phrase","starter"].contains($0.helpKind ?? "")))}.count
@@ -236,7 +238,7 @@ struct P43Lesson {
         effects.append(.stop);active=nil;currentCue=nil;queue=[];begunAudio=nil;inFlightIntent=nil;linkedAudioID=nil;linkedAudioLine=nil
         if clearLast {lastLineID=nil;lastCue=nil;heardQuestion=nil}
     }
-    private mutating func clearView() {display=nil;presentedDisplay=nil;helpObject=nil}
+    private mutating func clearView() {display=nil;presentedDisplay=nil;helpObject=nil;beforePreview=nil}
     private mutating func invalidate() {clearVoice();clearView();pendingIntent=nil;intentScope=nil;helpOpen=false;notice=nil;directionText=nil}
     private mutating func show(_ c:Cue) {display=P43Display(id:UUID(),scope:scope,lineID:c.line,role:c.role,help:c.help,reveals:c.reveals);presentedDisplay=nil}
     private mutating func issue(_ c:Cue,showText:Bool=false) {
@@ -258,7 +260,7 @@ struct P43Lesson {
         guard mode == .guided,performable else{return nil}
         return P43Snapshot(edition:P43Content.edition,sessionID:sessionID,attemptID:attemptID,node:node,exerciseID:exerciseID,layout:layout,layoutRevision:layoutRevision,objectID:objectID,found:found,strength:strength,source:source,facts:facts)
     }
-    private mutating func move(_ target:P43Node,auto:Bool=true) {
+    private mutating func move(_ target:P43Node,auto:Bool=true, completedExample:String?=nil) {
         invalidate();attemptID=UUID();node=target;listenOnly=false
         switch target {
         case .s06a,.s06b,.s07a,.s07d,.s07c,.s07f:objectID="cup"
@@ -269,6 +271,9 @@ struct P43Lesson {
             issue(Cue(line,"Sam",nil,false,(target == .s07c || target == .s07f) ? "storyBeat":"question"))
         } else if target == .s07c && auto {issue(Cue("Q04","Sam",nil,false,"storyBeat"))}
         if strength == .follow && target == .s07d,let short=P43Content.short("cup",in:layout){show(Cue(short,"示范 · 学习者",.phrase,true,"example"))}
+        if let line = completedExample, target == .s06b, line == "E01" {
+            fact("example","completed",.example,true,line)
+        }
         stable()
     }
     private mutating func begin() {let closing=performable && !sealed;invalidate();if closing {fact("sessionEnded","restarted");if mode == .guided {effects.append(.checkpoint(nil))}};carryAttempt=nil;sessionID=UUID();attemptID=UUID();pageID=UUID();ended=false;sealed=false;found=false;facts=[];exerciseID=nil;topicID=nil;startIndex=0;objectID=nil;style = .solo;length = .word;direction = -1;listenOnly=false}
@@ -406,6 +411,51 @@ struct P43Lesson {
             switch action {case .startStory,.startFree,.startExercise,.restoreStory,.restoreBookmark:break;default:return []}
         }
         switch action {
+        case .enterVoice:
+            guard performable, !listenOnly else { return [] }
+            invalidate()
+            style = .solo
+        case .voice(let event, let issued):
+            guard scope == issued, performable, !listenOnly, !helpOpen, active == nil, pendingIntent == nil else { return [] }
+            switch event {
+            case .named(let item):
+                guard item == objectID, [.s06a,.s06b,.s06Transfer].contains(node) else { return [] }
+                let next: P43Node = node == .s06a ? .s06b : node == .s06b ? .s06Transfer : .s07a
+                move(next, auto:false, completedExample:next == .s06b ? "E01" : nil)
+            case .located(let item, let place):
+                guard node == .s07d, item == objectID, P43Content.place(of:item,in:layout) == place else { return [] }
+                // Discovery and thanks were part of the finished reply, never reissue them.
+                move(found ? .s07f : .s08a, auto:false)
+            case .acknowledged:
+                guard node == .s07f, found else { return [] }
+                move(.s08a, auto:false)
+            case .asked:
+                guard node == .s08a, objectID == "book", P43Content.answer("book",in:layout) != nil else { return [] }
+                fact("conversationQuestion","location",object:"book")
+                move(.s08b, auto:false)
+            case .hint(let help, let item, let line):
+                guard item.map(availableObjects.contains) ?? true, line.map({P43Content.clips[$0] != nil}) ?? true else { return [] }
+                let reveals = help == .example || help == .phrase || (help == .word && item == objectID && [.s06a,.s06Transfer,.s07a].contains(node))
+                fact("helpPresented","shown",help,reveals,line,object:item)
+                stable()
+            }
+        case .selectPair(let items, let issued):
+            guard scope == issued, node == .exercise, exerciseID == "G07", !listenOnly, !helpOpen,
+                  active == nil, items.count == 2, Set(items).count == 2,
+                  items.allSatisfy(availableObjects.contains), items != pairObjects else { return [] }
+            clearView()
+            for item in pairObjects { fact("pairRemoved",object:item) }
+            for item in items { fact("pairPicked",object:item) }
+            stable()
+        case .previewWord(let item, let issued):
+            guard issued == scope, performable, !listenOnly, active == nil || helpOpen, availableObjects.contains(item),
+                  let id = P43Content.words[item] else { return [] }
+            if active != nil { clearVoice(clearLast:false) }
+            if !helpOpen, let display { beforePreview = (display,presentedDisplay) }
+            helpOpen = true
+            helpObject = item
+            let reveal = item == objectID && [.s06a,.s06Transfer,.s07a].contains(node)
+            show(Cue(id,"本地帮助",.word,reveal,"help"))
         case .startStory(let n):
             guard mode == .guided,[.s06a,.s07a,.s07d,.s08a].contains(n), [.morning,.afternoon,.underDesk].contains(layout) else{notice="请选择可用的练习房间。";return []}
             var required=["Q08","Q07"]+[P43Content.answer("book",in:layout)].compactMap{$0}
@@ -469,6 +519,9 @@ struct P43Lesson {
             let target=node == .s07a ? "cup":node == .s08b ? "book":node == .exercise && ["G09","G13"].contains(exerciseID ?? "") ? objectID:nil
             guard let target else{return []}
             if o != target {fact("pointedElsewhere",object:o);notice="再听一次，或找个词。";break}
+            if node == .exercise, facts.contains(where:{$0.scope == scope && $0.kind == "foundObject" && $0.objectID == o}) {
+                notice="已经找到了。可以说说看，也可以结束。";break
+            }
             fact("foundObject",object:o)
             if node == .s07a {found=true;move(.s07d)}
             else if node == .s08b {move(.s08Thanks,auto:false)}
@@ -482,7 +535,17 @@ struct P43Lesson {
             fact("layoutChanged");stable()
         case .openHelp:guard performable,!listenOnly else{return []};clearVoice(clearLast:false);clearView();helpOpen=true
         case .help(let kind,let o):help(kind,o)
-        case .closeHelp:guard helpOpen else{return []};clearVoice(clearLast:false);clearView();helpOpen=false;helpObject=nil;stable()
+        case .closeHelp:
+            guard helpOpen else { return [] }
+            let saved = beforePreview
+            clearVoice(clearLast:false)
+            clearView()
+            helpOpen = false
+            if let saved, saved.display.scope == scope {
+                display = saved.display
+                presentedDisplay = saved.presented
+            }
+            stable()
         case .hideExample:clearVoice(clearLast:false);clearView();stable()
         case .retry:
             guard performable,!listenOnly else{return []};invalidate();attemptID=UUID();fact("retried");stable()
@@ -554,7 +617,7 @@ struct P43Lesson {
         case .presentedWordUsage(let o,let issued):
             guard issued==scope,helpOpen,helpObject==o,mayShowWordUsage(o),let card=P43Content.wordCard(o),let d=display,
                   d.lineID==P43Content.words[o],!facts.contains(where:{$0.scope==scope && $0.kind=="wordUsagePresented" && $0.objectID==o}) else{return []}
-            let reveal=positionHelpApplies && o==objectID && card.exampleID==P43Content.subject(o,in:layout)
+            let reveal=o==objectID && card.exampleID.map { demoIDs.contains($0) || (positionHelpApplies && $0 == P43Content.subject(o,in:layout)) } == true
             fact("wordUsagePresented","shown",.usage,reveal,card.exampleID,object:o)
         case .playModelSequence:
             guard node == .free,!listenOnly,!helpOpen,!rawDemoIDs.isEmpty,rawDemoIDs.allSatisfy({available.contains($0)}) else{return []}

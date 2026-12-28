@@ -2,6 +2,7 @@
 import Foundation
 import AVFAudio
 import Speech
+import UIKit
 
 /// Non-actor bridge: the render tap runs on the audio engine's thread, never main.
 /// A request cannot receive another buffer after close(), even if a queued tap arrives.
@@ -94,6 +95,9 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
         guard !requireAvailable || r.isAvailable else { throw VoiceProblem12.unavailable }
         return r
     }
+    var needsPermissionPrompt: Bool {
+        SFSpeechRecognizer.authorizationStatus() == .notDetermined || AVAudioApplication.shared.recordPermission == .undetermined
+    }
     func authorize(locale:String, stillAllowed:@escaping @MainActor ()->Bool) async throws {
         guard stillAllowed() else { throw VoiceProblem12.cancelled }
         // Authorization may still be undetermined here. Check local-only capability first,
@@ -120,6 +124,7 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
     }
     func listen(locale:String, receive:@escaping @MainActor (VoiceInput12)->Void) throws {
         stop()
+        guard UIApplication.shared.applicationState == .active else { throw VoiceProblem12.cancelled }
         guard !synth.isSpeaking && !synth.isPaused else { throw VoiceProblem12.output }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { throw VoiceProblem12.speechPermission }
         guard AVAudioApplication.shared.recordPermission == .granted else { throw VoiceProblem12.microphone }
@@ -174,8 +179,9 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
             && !synth.isSpeaking && !synth.isPaused && speechItem == nil && !audioOwned
     }
     func stop() {
+        let queued = speechItem != nil
         speechItem=nil; startSpeech=nil; finishSpeech=nil
-        if synth.isSpeaking || synth.isPaused { synth.stopSpeaking(at:.immediate) }
+        if queued || synth.isSpeaking || synth.isPaused { synth.stopSpeaking(at:.immediate) }
         finishInput(); task?.cancel(); task=nil; recognizer=nil; engine=nil
     }
     nonisolated func speechSynthesizer(_ synthesizer:AVSpeechSynthesizer,didStart utterance:AVSpeechUtterance) {

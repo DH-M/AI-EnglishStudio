@@ -38,6 +38,8 @@ struct P43Bookmark: Codable, Equatable {
     let edition: String, topicID: String?, startIndex: Int, objectID: String?, layout: P43LayoutID, direction: Int
 }
 enum P43Action {
+    case enterVoice, voice(P43VoiceEvent, P43Scope)
+    case selectPair([String], P43Scope), previewWord(String, P43Scope)
     case startStory(P43Node), startExercise(String), startFree(topic: String?, start: Int)
     case setStrength(P43Strength), setStyle(P43FreeStyle), setLength(P43Length)
     case selectObject(String), find(String), changeLayout(P43LayoutID)

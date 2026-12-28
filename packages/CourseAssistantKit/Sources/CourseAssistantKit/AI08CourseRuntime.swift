@@ -23,6 +23,7 @@ import Network
     public private(set) var panelBinding: AI08ProviderBinding?
     private let state: State
     private var invalidation: UUID?
+    private(set) var networkEpoch = UUID()
 
     @MainActor private final class State {
         var online: Bool
@@ -167,6 +168,7 @@ import Network
     public func foreground() { engine.foreground(); publishPresentation() }
     public func updateReachability(_ online: Bool) {
         guard !state.closed, !state.pathConfirmed || state.online != online else { return }
+        networkEpoch = UUID()
         state.pathConfirmed = true; state.online = online
         if online { engine.connectionRestored() } else { engine.connectionLost() }
         publishPresentation()

@@ -5,9 +5,11 @@ import SwiftUI
         VStack(alignment:.leading,spacing:12) {
             P43UIKicker(text:"MY ROOM   /   口语练习")
             Text(verbatim:sourceContext).font(.caption).foregroundStyle(P43UIStyle.quiet).accessibilityIdentifier("p43.source")
-            Text(m.mode == .guided ? "和 Sam 找杯子":"看图自己说").font(.largeTitle.weight(.semibold))
+            Text(m.mode == .guided ? "和 Sam 找杯子":"聊聊这间书房").font(.largeTitle.weight(.semibold))
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("p43.landing")
-            Text(m.mode == .guided ? "你可以直接说，也可以只听。Sam 按你选择的情节回应，不判断你说得对不对。":"离线自练 · 不自动听你说话。看图自己说，可按需听示范。")
+            action(m.mode == .guided ? "和 Sam 说话":"直接和 Sam 聊","mic","p43.voice.start",primary:true){startVoice()}
+            Text("开始说后，手机在本机识别你的话，Sam 会回应。可以不开麦，改用打字。")
+                .font(.subheadline)
             if let p=m.assets.pictures[l.layout.rawValue],let url=m.assets.images[p.id] {
                 P43UIRoom(picture:p,artwork:url,highlighted:nil,select:{_ in},interactive:false)
                     .frame(maxHeight:176,alignment:.leading).accessibilityHidden(true)
@@ -18,7 +20,8 @@ import SwiftUI
                         action("继续上次的故事","arrow.uturn.forward","p43.resumeStory",primary:true){m.send(.restoreStory(s))}
                     } else {Text("上次练习图或内容版本已变化，请重新选择。").font(.footnote)}
                 }
-                action(m.resume == nil ? "开始完整故事":"从头练","play.fill","p43.startStory",primary:true){applyStart(.startStory(.s06a))}
+                action(m.resume == nil ? "离线跟练":"离线跟练 · 从头练","play.fill","p43.startStory"){applyStart(.startStory(.s06a))}
+                Text("自己练，不自动收音。可以只听，或按选择排演。").font(.footnote)
                 P43UIKicker(text:"只练一段")
                 action("第一幕 · 看见杯子","eye","p43.act.1"){applyStart(.startStory(.s06a))}
                 action("第二幕 · 帮 Sam 找杯子","magnifyingglass","p43.act.2"){applyStart(.startStory(.s07a))}
@@ -26,7 +29,8 @@ import SwiftUI
                 action("第三幕 · 换你问书的位置","arrow.left.arrow.right","p43.act.3"){applyStart(.startStory(.s08a))}
                 action("自选练习","square.grid.2x2","p43.exercises"){layer = .exercises}
             } else {
-                action("直接开口","bubble.left","p43.direct",primary:true){applyStart(.startFree(topic:nil,start:0))}
+                action("自己讲","bubble.left","p43.direct"){applyStart(.startFree(topic:nil,start:0))}
+                Text("离线自练，不自动收音。可随时转为和 Sam 说话。").font(.footnote)
                 if let b=m.bookmark,m.storeWarning==nil {
                     if P43Content.canRestore(b),allowedLayout(b.layout) {
                         action("继续收藏的话题","bookmark.fill","p43.savedTopic"){m.send(.restoreBookmark(b))}
@@ -61,20 +65,28 @@ import SwiftUI
     @ViewBuilder var practice:some View {
         P43UIKicker(text:m.mode == .guided ? "故事练习   /   "+P43UIStyle.layoutName(l.layout) : "离线自练   /   "+P43UIStyle.layoutName(l.layout))
         Text(verbatim:nodeTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("p43.task."+l.node.rawValue)
+        if !l.listenOnly,l.node == .s08b,caption,layer == nil {line(mainViewport)}
         Text(verbatim:taskPrompt).fixedSize(horizontal:false,vertical:true).accessibilityIdentifier("p43.taskPrompt")
+        if !l.listenOnly,let (scope,id)=m.foundFeedback,scope==l.scope {
+            status("指到了"+P43Content.name(id)+"。","p43.found")
+        }
         if let p=m.assets.pictures[l.layout.rawValue],let url=m.assets.images[p.id] {
             P43UIRoom(picture:p,artwork:url,highlighted:highlightedObject,select:openObject,interactive:!busy && !l.listenOnly,highlightedHint:referenceHint)
                 .frame(maxHeight:type.isAccessibilitySize ? 170 : 260).frame(maxWidth:.infinity)
-            HStack {
-                action("放大或选物","viewfinder","p43.zoom"){layer = .room}
-                if l.node == .free || (l.node == .exercise && ["G10","G13","G17","G18","G20","G21"].contains(l.exerciseID ?? "")) {action("换练习图","photo.on.rectangle","p43.changeLayout"){layer = .layouts}}
-            }.disabled(busy || l.listenOnly)
+            VStack(spacing:6) {
+                action(roomActionTitle,"viewfinder","p43.zoom"){showRoom()}
+                if !l.listenOnly {
+                    action("和 Sam 说话","mic","p43.voice.open"){startVoice()}
+                }
+                if !l.listenOnly && (l.node == .free || (l.node == .exercise && ["G10","G13","G17","G18","G20","G21"].contains(l.exerciseID ?? ""))) {action("换练习图","photo.on.rectangle","p43.changeLayout"){layer = .layouts}}
+            }.disabled(busy)
+            if busy {Text("录音或保存期间，先完成当前操作再选物。").font(.footnote)}
         }
         if l.listenOnly {
             action("下一幕或结束演出","forward.end","p43.performance.next"){m.send(.nextPerformance)}
         } else {
             if l.node == .free {freePanel} else {guidedPanel}
-            if caption,layer == nil {line(mainViewport)}
+            if caption,layer == nil,l.node != .s08b {line(mainViewport)}
             if l.display != nil {
                 action("藏起来，自己再说","eye.slash","p43.hide"){m.send(.hideExample)}
             }
@@ -89,6 +101,7 @@ import SwiftUI
     }
     var highlightedObject:String? {
         if l.listenOnly {return nil}
+        if let (scope,id)=m.foundFeedback,scope==l.scope {return id}
         switch l.node {case .s06a:return l.active == nil ? nil : "cup";case .s06Transfer:return "book";case .exercise where l.exerciseID=="G02":return "book"
         case .free:return l.objectID;default:return nil}
     }
@@ -107,7 +120,7 @@ import SwiftUI
                 Text(l.pairObjects.isEmpty ? "任选两样：点图中物品，也可打开选择列表。" : "已选："+l.pairObjects.map(P43Content.name).joined(separator:"、"))
                     .accessibilityIdentifier("p43.chosenPair")
             }
-            action(strengthName(l.strength)+" · 切换方式","slider.horizontal.3","p43.strength"){ layer = .ways }.disabled(busy)
+            action("需要多少提示 · "+strengthName(l.strength),"slider.horizontal.3","p43.strength"){ layer = .ways }.disabled(busy)
         }
     }
     @ViewBuilder var guidedIntent:some View {

@@ -603,6 +603,140 @@
       "covers": [
         "T14"
       ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRoomRebindingPreservesIdleDeadlineAndOpenHistoryOnly",
+      "covers": [
+        "T24"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRoomEarlySegmentsManualWaitSilenceAndDuplicateFinal",
+      "covers": [
+        "T24"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRoomNoSpeechTimeoutLowConfidenceAndStalePlayback",
+      "covers": [
+        "T24"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRoomPermissionRequiresRetapAndCancellationInvalidatesAuthorization",
+      "covers": [
+        "T24"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testRoomPlanFenceIsolationRevocationAndOffline",
+      "covers": [
+        "T24"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testBlindOrderCorrectionNegationAndEllipsis",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testSixLayoutsAndMissingObjects",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testHelpBoundariesAndCommands",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testGuidedSpeechRequiresFactsAndFreshScope",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testTaughtQuestionAndOfflineIntentRemainDistinct",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testAllExercisesAndTopics",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testRejectsForeignPlansAndModelSideEffects",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43SemanticTests/testObjectPreviewPairAndFind",
+      "covers": [
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43ObjectUITests/testFindThenLookupOnThanksWithoutLeaving",
+      "covers": [
+        "T22"
+      ],
+      "shots": [
+        "P43-ThanksWord"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43ObjectUITests/testFreePreviewAndPairConfirmation",
+      "covers": [
+        "T22"
+      ],
+      "shots": [
+        "P43-PairSelect",
+        "P43-FreePreview"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43VoiceUITests/testContinuousDeviceEventsAndLayout",
+      "covers": [
+        "T22"
+      ],
+      "shots": [
+        "P43-FreeVoice",
+        "P43-Granted",
+        "P43-Listening",
+        "P43-Book",
+        "P43-Cup",
+        "P43-Afternoon",
+        "P43-Closed"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43VoiceUITests/testTeacherReturnsToPositionAndKeyboard",
+      "covers": [
+        "T22"
+      ],
+      "shots": [
+        "P43-GuidedVoice",
+        "P43-OnlyDesk",
+        "P43-Returned",
+        "P43-Review",
+        "P43-Input"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43VoiceUITests/testLargeVoiceStopAndReturn",
+      "covers": [
+        "T22"
+      ],
+      "shots": [
+        "P43-LargeMic"
+      ]
     }
   ],
   "newHost": [

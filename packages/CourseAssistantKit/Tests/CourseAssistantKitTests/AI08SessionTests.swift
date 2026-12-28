@@ -76,6 +76,44 @@ import XCTest
 }
 
 @MainActor final class AI08SessionTests: XCTestCase {
+    func testRoomRebindingPreservesIdleDeadlineAndOpenHistoryOnly() async throws {
+        for followUp in [false, true] {
+            let f = SessionFixture(), e = f.engine, host = f.host
+            func bind() -> Bool {
+                let ref = CourseReferenceV1(token: host.token, courseID: "my-room-listening", courseVersion: "3",
+                    sceneID: "my-room", mode: .exploration, phase: .exploration, displayTitle: "My Room",
+                    visibleText: nil, helpPolicy: .visibleOnly)
+                return e.openCourse(host, from: .floating, token: host.token, reference: ref, currentToken: { host.token })
+            }
+            XCTAssertTrue(bind())
+            e.setSendingConsent(true)
+            e.send(.freeText("Why on?"), using: f.selected)
+            let first = try await f.provider.waitFor(0)
+            await f.finish(first, text: "A surface.")
+            f.now.seconds += 1799
+            e.pageChanged()
+            host.move(to: .explore)
+            XCTAssertTrue(bind())
+            XCTAssertEqual(e.visibleExchanges.map { $0.answer }, ["A surface."])
+            if followUp {
+                e.send(.freeText("Another example?"), using: f.selected)
+                let second = try await f.provider.waitFor(1)
+                XCTAssertEqual(second.messages.map { $0.content }, ["Why on?", "A surface.", "Another example?"])
+                await f.finish(second, text: "On the table.")
+                e.pageChanged()
+                host.move(to: .listen)
+                XCTAssertTrue(f.open())
+                XCTAssertTrue(e.visibleExchanges.isEmpty)
+                e.send(.studyStrategy, using: f.selected)
+                let closed = try await f.provider.waitFor(2)
+                XCTAssertEqual(closed.messages.map { $0.content }, [CourseOutboundPolicyV1.strategyQuestion])
+                await f.finish(closed, text: "Take a break.")
+            }
+            f.now.seconds += 1
+            XCTAssertEqual(e.checkExpiry(), !followUp)
+        }
+    }
+
     func testIdleExpiryDropsAuthorizedExtractionWhenPersistingBecomesUnavailable() async throws {
         let f=SessionFixture(), e=f.engine
         XCTAssertTrue(f.open());e.sendForFixture(.freeText("ordinary"),using:f.selected,consent:true)

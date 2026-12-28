@@ -19,13 +19,13 @@ from p42_build import (CONFIG, GithubAPI, MAX_RECORD, REPO, ROOT, SCREENSHOTS, W
     VerificationError, evidence, gate_contract, list_all, parse_timestamp, repository_visibility,
     require, sha256, unique, utc_now, verify_steps)
 
-BRANCH="codex/p43-offline-speaking"
+BRANCH="codex/my-room-sam-voice"
 REF="refs/heads/"+BRANCH
 OWNER,OWNER_ID,REPO_ID,WF_ID="DH-M",62165304,1501670139,462336863
 BASE="a56664cbb119d00ab17462bfcdcc0392cef16039"
 FLOOR_HASH="f1a0510a494d957e084365244c869e9cd97781eab4423934a0258e4d3bdb88fd"
-SCOPE_HASH="362ee38e085caf928a6bc6a3db5d40788ddb081b59187bdc8ba7abc731583e53"
-SCHEMA="p43.offline-speaking.focused.v1"
+SCOPE_HASH="95dd110059258d94d80eb322ad629a0dd3422b796f6558d414718b58f1383727"
+SCHEMA="p43.sam-voice.focused.v1"
 RUNNER="macos-15-intel"
 HOST_STEP="Verify speaking storage and migration fixtures"
 STEPS=(*legacy.STEPS,HOST_STEP)

@@ -51,6 +51,7 @@ struct P43UIRoom:View {
     let interactive:Bool
     var prefix="p43.scene."
     var highlightedHint:String? = nil
+    var selected:[String]=[]
     var body:some View {
         GeometryReader { g in
             let size=g.size
@@ -68,11 +69,14 @@ struct P43UIRoom:View {
                     if interactive {
                         Button {select(spot.id)} label:{
                             RoundedRectangle(cornerRadius:7).fill(Color.clear)
-                                .overlay{ if highlighted==spot.id { RoundedRectangle(cornerRadius:7).strokeBorder(P43UIStyle.green,style:.init(lineWidth:3,dash:[5,3])) } }
+                                .overlay{ if highlighted==spot.id || selected.contains(spot.id) {
+                                    RoundedRectangle(cornerRadius:7).strokeBorder(.white,lineWidth:5)
+                                    RoundedRectangle(cornerRadius:7).strokeBorder(P43UIStyle.green,style:.init(lineWidth:3,dash:[5,3]))
+                                } }
                                 .frame(width:w,height:h).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                             .accessibilityLabel(P43UIStyle.objectName(spot.id))
-                            .accessibilityValue(highlighted==spot.id ? (highlightedHint ?? "当前选择") : "")
+                            .accessibilityValue(highlighted==spot.id || selected.contains(spot.id) ? (highlightedHint ?? "当前选择") : "")
                             .accessibilityIdentifier(prefix+spot.id)
                             .position(x:x,y:y)
                     } else if highlighted==spot.id {
@@ -89,11 +93,12 @@ struct P43UIRoom:View {
 }
 struct P43UIObjectList:View {
     let objects:[String], prefix:String
+    var selected:[String]=[]
     let select:(String)->Void
     var body:some View {
         LazyVGrid(columns:[GridItem(.adaptive(minimum:112),spacing:7)],alignment:.leading,spacing:7) {
             ForEach(objects,id:\.self) { object in
-                P43UIAction(title:P43UIStyle.objectName(object),icon:"circle",id:prefix+object){select(object)}
+                P43UIAction(title:P43UIStyle.objectName(object),icon:"circle",id:prefix+object,selected:selected.contains(object)){select(object)}
             }
         }
     }

@@ -19,7 +19,7 @@ def repository_visibility(repo):
 
 def p42_mode(env, event):
     """Fail closed for all integration events, including legacy commit markers."""
-    if env.get("GITHUB_REF") == "refs/heads/codex/p43-offline-speaking":
+    if env.get("GITHUB_REF") == "refs/heads/codex/my-room-sam-voice":
         from phase15_ci import dispatch_mode
         return dispatch_mode(env,event)
     repo = event.get("repository") or {}

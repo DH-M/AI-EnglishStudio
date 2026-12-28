@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Sources" / "CourseAssistantKit"
 TEST = ROOT / "Tests" / "CourseAssistantKitTests"
-NAMES = set('AI08ConfigPanel AI08ConfigPresentation AI08ConfigStore AI08Credentials AI08DeepSeekProvider AI08DeepSeekSSE AI08DeepSeekTransport AI08Extraction AI08KnowledgeRepository AI08KnowledgeView AI08OverlayGeometry AI08OverlayPanel AI08Provider AI08SessionEngine CourseContractV1 AI08CourseRuntime CourseVoice12 CourseVoice12Contract DeviceCourseVoiceIO12 ConfiguredDock14'.split())
+NAMES = set('AI08ConfigPanel AI08ConfigPresentation AI08ConfigStore AI08Credentials AI08DeepSeekProvider AI08DeepSeekSSE AI08DeepSeekTransport AI08Extraction AI08KnowledgeRepository AI08KnowledgeView AI08OverlayGeometry AI08OverlayPanel AI08Provider AI08SessionEngine CourseContractV1 AI08CourseRuntime CourseVoice12 CourseVoice12Contract DeviceCourseVoiceIO12 ConfiguredDock14 RoomVoiceDevice RoomPlan'.split())
 
 def read(name): return (SRC / (name + '.swift')).read_text(encoding='utf-8-sig')
 def git_sha(text):
@@ -91,10 +91,20 @@ class CourseKitBoundary(unittest.TestCase):
     def test_inventory_binds_each_qualified_test(self):
         actual=symbols(); expected=json.loads((ROOT/'Checks'/'native-cases.json').read_text(encoding='utf-8'))
         self.assertEqual(actual,expected);self.assertEqual(len(actual),len(set(actual)))
-        baseline=[n for n in actual if not n.startswith('CourseVoice12Tests.') and n != 'AI08SessionTests.testOfflinePracticeHoldsOnlyItsOwnIdleTimerAndNeverExtractsOnEntry']
+        baseline=[n for n in actual if n not in {'AI08SessionTests.testRoomRebindingPreservesIdleDeadlineAndOpenHistoryOnly','UnifiedCourseRuntimeTests.testRoomPlanFenceIsolationRevocationAndOffline'} and not n.startswith('CourseVoice12Tests.') and n != 'AI08SessionTests.testOfflinePracticeHoldsOnlyItsOwnIdleTimerAndNeverExtractsOnEntry']
         self.assertEqual(len(baseline),77)
         self.assertEqual(hashlib.sha256(('\n'.join(baseline)+'\n').encode()).hexdigest(),'729027207a840c126c9e045d19f53ea445497082c097b25ed0b28edadc3bdcba')
-        self.assertEqual(len(actual),96)
+        self.assertEqual(len(actual),101)
+    def test_room_isolated_device_and_wire(self):
+        d=read('RoomVoiceDevice'); t=read('RoomPlan')
+        for token in ['io.listen(', 'io.stop()', 'io.authorize(', 'io.finishInput()', 'io.speak(', 'io.offlinePracticeQuiescent']:
+            self.assertIn(token,d)
+        for token in ['FileManager', 'URLSession', 'AI08', 'Recorder', 'write(to:']:
+            self.assertNotIn(token,d)
+        for token in ['engine.roomLease == lease','networkEpoch == epoch','selection() == binding','whileAuthorized: current','return allowed()']:
+            self.assertIn(token,t)
+        for token in ['exchanges','visibleText','credentialRef','engine.send(','URLSession']:
+            self.assertNotIn(token,t)
     def test_voice12_audio_stays_on_device_and_model_uses_original_guarded_send(self):
         io=read('DeviceCourseVoiceIO12'); app=read('CourseVoice12')
         for t in ('supportsOnDeviceRecognition','r.isAvailable','request.requiresOnDeviceRecognition=true',

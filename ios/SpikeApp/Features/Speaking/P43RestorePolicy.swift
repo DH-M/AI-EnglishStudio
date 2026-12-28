@@ -1,5 +1,13 @@
 import Foundation
 
+extension P43Fact {
+    func confirmsBook(in layout:P43LayoutID, revision:Int, session:UUID) -> Bool {
+        ["intentConfirmed","conversationQuestion"].contains(kind) && phase == "location" &&
+        objectID == "book" && scope.sessionID == session && scope.layout == layout &&
+        scope.layoutRevision == revision && scope.taskID == "my-room.speaking.story.s08a."+layout.rawValue+".book"
+    }
+}
+
 extension P43Content {
     static func canRestore(_ s:P43Snapshot)->Bool {
         guard s.edition==edition,s.layoutRevision>=0,!([.landing,.recap,.free] as [P43Node]).contains(s.node),
@@ -20,7 +28,7 @@ extension P43Content {
         case .s06a,.s06b,.s07a,.s07d:return s.objectID=="cup"
         case .s08b,.s08Thanks:
             return s.objectID=="book" && s.facts.contains{ f in
-                f.kind=="intentConfirmed" && f.phase=="location" && f.objectID=="book" && f.scope.layout==s.layout && f.scope.layoutRevision==s.layoutRevision && f.scope.taskID=="my-room.speaking.story.s08a."+s.layout.rawValue+".book"
+                f.confirmsBook(in:s.layout, revision:s.layoutRevision, session:s.sessionID)
             }
         case .s06Transfer,.s08a:return s.objectID=="book"
         default:return false

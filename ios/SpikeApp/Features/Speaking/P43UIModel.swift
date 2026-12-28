@@ -32,6 +32,20 @@ import SwiftUI
     }
 }
 
+/// Preview and pair drafts are local to a single presentation. Only a committed
+/// action may change an object, attempt or story node.
+struct P43RoomSelection {
+    enum Purpose: String {
+        case find = "放大找物", lookup = "点物品查词", pair = "选两件物品"
+        case replace = "换一个物品", free = "看物品，选话题", readOnly = "查看房间"
+    }
+    let scope:P43Scope, purpose:Purpose
+    var preview:String?
+    var pair:[String]
+    var notice:String?
+    var selected:[String] { purpose == .pair ? pair : [preview].compactMap{$0} }
+}
+
 /// Pure lesson transitions do not pretend sounds were heard. Media callbacks report
 /// starts/completions; storage receives the original action's event batch, in order.
 @MainActor final class P43UIModel:ObservableObject {
@@ -48,6 +62,76 @@ import SwiftUI
     var storeWarning:String? {readWarning ?? lane.failure}
     @Published private(set) var loaded=false
     @Published var localNotice:String?
+    @Published private(set) var room:P43RoomSelection?
+    @Published private(set) var foundFeedback:(P43Scope,String)?
+
+    func beginRoom(replace:Bool) {
+        let purpose:P43RoomSelection.Purpose
+        if lesson.listenOnly {purpose = .readOnly}
+        else if lesson.exerciseID=="G07" {purpose = .pair}
+        else if lesson.node == .free {purpose = .free}
+        else if replace {purpose = .replace}
+        else if [.s07a,.s08b].contains(lesson.node) || ["G09","G13"].contains(lesson.exerciseID ?? "") {purpose = .find}
+        else {purpose = .lookup}
+        room=P43RoomSelection(scope:lesson.scope,purpose:purpose,pair:lesson.pairObjects)
+    }
+    func closeRoom() {room=nil}
+
+    enum PickResult {case preview, committed, missed, rejected, waiting}
+    func pick(_ id:String) -> PickResult {
+        guard let r=room,r.scope==lesson.scope,lesson.performable,lesson.availableObjects.contains(id) else{return .rejected}
+        guard r.purpose != .readOnly,!lesson.listenOnly else{return .rejected}
+        guard media.phase == .idle || (lesson.helpOpen && media.phase == .playing) else {
+            room?.notice="请先暂停播放或等待录音保存。";return .waiting
+        }
+        room?.notice=nil
+        switch r.purpose {
+        case .pair:
+            if r.pair.contains(id) {room?.pair.removeAll{$0==id}}
+            else if r.pair.count<2 {room?.pair.append(id)}
+            else {room?.notice="已选两件。再点一件已选物品就能取消它。";return .rejected}
+        case .replace:
+            if lesson.exerciseID=="G08",!["pen","notebook"].contains(id) {
+                room?.notice="这里练习书写角的笔或笔记本。";return .rejected
+            }
+            if lesson.exerciseID != "G08",P43Content.answer(id,in:lesson.layout)==nil {
+                room?.notice="这项练习需要有配套位置回答的物品。请换一件。";return .rejected
+            }
+            send(.selectObject(id))
+            return lesson.objectID==id ? .committed : .rejected
+        case .find:
+            send(.find(id))
+            room?.preview=id
+            if lesson.facts.contains(where:{$0.kind=="foundObject" && $0.scope==r.scope && $0.objectID==id}) {
+                foundFeedback=(lesson.scope,id)
+                return .committed
+            }
+            room?.notice="你指的是"+P43Content.name(id)+"。再听一次，或换一件试试。"
+            return .missed
+        case .lookup,.free:
+            if lesson.active != nil {send(.stop)}
+            send(.previewWord(id,r.scope))
+            guard lesson.helpOpen,lesson.visibleLineID==P43Content.words[id] else {
+                room?.notice="这个词暂时不可用。可以换一件试试。";return .rejected
+            }
+            room?.preview=id
+        case .readOnly:return .rejected
+        }
+        return .preview
+    }
+    func confirmRoomSelection() -> Bool {
+        guard let r=room,r.scope==lesson.scope,lesson.performable,!lesson.listenOnly else{return false}
+        if r.purpose == .pair,r.pair.count==2,media.phase == .idle {
+            send(.selectPair(r.pair,r.scope))
+            return Set(lesson.pairObjects)==Set(r.pair)
+        }
+        if r.purpose == .free,let id=r.preview,lesson.helpOpen {
+            send(.closeHelp)
+            send(.selectObject(id))
+            return lesson.objectID==id
+        }
+        return false
+    }
     private var observation:AnyCancellable?,writeObservation:AnyCancellable?
     private var attached=false
     private var mediaBoundary:P43Scope?,mediaReadID:UUID?
@@ -92,6 +176,7 @@ import SwiftUI
     }
     func background() {
         guard attached else{return}
+        closeRoom()
         send(.interrupt);media.interrupt()
     }
     func send(_ action:P43Action) {
@@ -150,6 +235,7 @@ import SwiftUI
     func record() {
         guard lesson.performable,!lesson.listenOnly else{return}
         guard storeWarning==nil else{localNotice="本机不能保存录音。可以不录音继续练习。";return}
+        localNotice=nil
         let s=lesson.scope
         let example=lesson.facts.last(where:{ $0.scope.taskID==s.taskID && $0.scope.sessionID==s.sessionID && $0.revealed && lesson.demoIDs.contains($0.lineID ?? "") })?.lineID ?? lesson.demoIDs.first
         send(.stop);media.stopPlayback()

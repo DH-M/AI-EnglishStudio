@@ -18,7 +18,10 @@ class GlobalAssistant12(unittest.TestCase):
             self.assertEqual(len(set(actual[target])),len(actual[target]))
             self.assertTrue(set(required)<=set(actual[target]),target)
         self.assertEqual(sum(map(len,floor["nativeTargets"].values())),239)
-        self.assertEqual(floor["host"],json.loads(read("config/p2-required-host-tests.json")))
+        registered_host=json.loads(read("config/p2-required-host-tests.json"))
+        additions=[r["name"] for r in json.loads(read("config/phase15-gates.json"))["newHost"]]
+        self.assertCountEqual(registered_host,floor["host"]+additions)
+        self.assertEqual(len(set(registered_host)),len(registered_host))
         self.assertEqual(len(floor["host"]),59)
         names=[n for group in actual.values() for n in group]
         self.assertEqual(set(names),set(json.loads(read("config/p1-required-xctests.json"))))

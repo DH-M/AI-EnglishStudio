@@ -40,6 +40,8 @@ import SwiftUI
     @Published private(set) var mode:P43Mode
     @Published private(set) var resume:P43Snapshot?
     @Published private(set) var bookmark:P43Bookmark?
+    @Published private(set) var bookmarkReceipt:String?
+    private var bookmarkTicket:UUID?
     @Published private var readWarning:String?
     @Published private(set) var needsLayoutChoice:Bool
     private let lane:P43UIWriteLane
@@ -48,7 +50,7 @@ import SwiftUI
     @Published var localNotice:String?
     private var observation:AnyCancellable?,writeObservation:AnyCancellable?
     private var attached=false
-    private var mediaBoundary:P43Scope?
+    private var mediaBoundary:P43Scope?,mediaReadID:UUID?
     init(entry:P43Entry,workspace:StudioWorkspace) {
         let resources=P43UIResources.load()
         self.assets=resources;self.entry=entry;self.mode=entry.mode;self.workspace=workspace
@@ -58,12 +60,12 @@ import SwiftUI
                               source:entry.source.rawValue,available:resources.available)
         writeObservation=lane.objectWillChange.sink{[weak self] _ in self?.objectWillChange.send()}
         observation=media.objectWillChange.sink{[weak self] _ in self?.objectWillChange.send()}
-        media.onSaved = {[weak self] id,scope in self?.mediaFact(id,scope:scope,saved:true)}
-        media.onHeard = {[weak self] id,scope in self?.mediaFact(id,scope:scope,saved:false)}
+        media.onSaved = {[weak self] _,scope in self?.refreshMediaFacts(for:scope.sessionID)}
+        media.onHeard = {[weak self] _,scope in self?.refreshMediaFacts(for:scope.sessionID)}
     }
     func appear() async {
         attached=true
-        guard !loaded else {bindMedia();return}
+        guard !loaded else {bindMedia();refreshMediaFacts(for:lesson.sessionID);return}
         do {
             await lane.settle()
             let saved=try await workspace.speakingResume()
@@ -77,6 +79,9 @@ import SwiftUI
             send(.startFree(topic:"F02",start:0))
             if let object=entry.objectID,P43Content.objects(in:lesson.layout).contains(object) {
                 send(.selectObject(object))
+                // The originating card certifies actual exposure; the reducer further
+                // binds the line to this object, layout, allowed examples and attempt.
+                for id in entry.carryLineIDs {send(.carryRevealedLine(id))}
             }
         }
         bindMedia()
@@ -92,16 +97,20 @@ import SwiftUI
     func send(_ action:P43Action) {
         guard attached else{return}
         let effects=lesson.send(action)
+        switch action {case .restoreStory,.finish:refreshMediaFacts(for:lesson.sessionID);default:break}
         let durable=effects.filter {
             switch $0 {case .event,.checkpoint,.bookmark:return true;default:return false}
         }
         if !durable.isEmpty {
             for e in durable {
                 switch e {case .checkpoint(let s):resume=s
-                case .bookmark(let b):bookmark=b
+                case .bookmark:bookmarkReceipt=nil
                 default:break}
             }
-            if readWarning==nil {lane.append(durable,session:lesson.scope.sessionID)}
+            if readWarning==nil {
+                lane.append(durable,session:lesson.scope.sessionID)
+                for e in durable {if case .bookmark(let expected)=e {confirmBookmark(expected)}}
+            }
         }
         // Invalidate obsolete callbacks before a new node or layout obtains the player.
         bindMedia()
@@ -171,12 +180,34 @@ import SwiftUI
                                  layoutID:s.layout.rawValue,revision:s.layoutRevision,objectID:lesson.objectID,
                                  source:entry.source.rawValue,pageID:s.pageID))
     }
-    private func mediaFact(_ id:UUID,scope:P43MediaScope,saved:Bool) {
-        let current=lesson.scope
-        guard attached,current.pageID==scope.pageID,current.sessionID==scope.sessionID,
-              current.attemptID==scope.attemptID,current.taskID==scope.node,
-              current.layout.rawValue==scope.layoutID,current.layoutRevision==scope.revision else{return}
-        send(saved ? .clipSaved(id,current) : .clipHeard(id,current))
+    /// A capture can finish after its view has gone away. The original owner
+    /// persists the receipt atomically; the UI only reconciles verified facts.
+    /// Never append another save/hear event here and never apply a failed read as [].
+    func refreshMediaFacts(for session:UUID) {
+        guard attached,lesson.node != .landing,session==lesson.sessionID else{return}
+        let token=UUID(),page=lesson.pageID;mediaReadID=token
+        Task {
+            do {
+                let receipts=try await workspace.speakingMediaFacts(session)
+                guard attached,mediaReadID==token,lesson.sessionID==session,lesson.pageID==page else{return}
+                if !lesson.reconcileMediaFacts(receipts) {localNotice="本次片段记录暂不能核实。"}
+            } catch {
+                guard attached,mediaReadID==token,lesson.sessionID==session,lesson.pageID==page else{return}
+                localNotice="暂时无法读取本次片段记录，已有录音未更改。"
+            }
+        }
+    }
+    private func confirmBookmark(_ expected:P43Bookmark?) {
+        let token=UUID();bookmarkTicket=token
+        Task {
+            await lane.settle()
+            guard attached,bookmarkTicket==token,lane.failure==nil else{return}
+            do {
+                let actual=try await workspace.speakingBookmark()
+                guard attached,bookmarkTicket==token,actual==expected else{return}
+                bookmark=actual;bookmarkReceipt=actual==nil ? "话题书签已移除。":"话题书签已保存。"
+            } catch {localNotice="还不能确认话题书签已保存。"}
+        }
     }
     func retryStorage() {
         Task {

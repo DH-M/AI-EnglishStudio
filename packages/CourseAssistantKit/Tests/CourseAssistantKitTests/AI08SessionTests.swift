@@ -154,6 +154,21 @@ import XCTest
         f.engine.end(); XCTAssertTrue(f.sink.responses.isEmpty)
     }
 
+    func testOfflinePracticeHoldsOnlyItsOwnIdleTimerAndNeverExtractsOnEntry() async throws {
+        let f=SessionFixture(),owner=UUID()
+        XCTAssertTrue(f.open());f.engine.sendForFixture(.freeText("ok"),using:f.selected,consent:true)
+        let reply=try await f.provider.waitFor(0);await f.finish(reply,text:"done")
+        let sid=try XCTUnwrap(f.engine.sessionID);f.now.seconds+=60
+        XCTAssertTrue(f.engine.enterOfflinePractice(owner));XCTAssertFalse(f.engine.enterOfflinePractice(UUID()))
+        f.now.seconds+=3600;f.engine.background();f.engine.foreground()
+        XCTAssertFalse(f.engine.checkExpiry());f.engine.end();XCTAssertFalse(f.open())
+        f.engine.leaveOfflinePractice(UUID());XCTAssertFalse(f.open())
+        XCTAssertEqual(f.engine.sessionID,sid);XCTAssertEqual(f.provider.calls.count,1);XCTAssertTrue(f.sink.responses.isEmpty)
+        f.engine.leaveOfflinePractice(owner)
+        XCTAssertFalse(f.engine.checkExpiry());XCTAssertEqual(f.engine.sessionID,sid)
+        XCTAssertTrue(f.open());XCTAssertEqual(f.provider.calls.count,1)
+    }
+
     func testTimeoutAtThirtyMinutesExtractsOnceSameBindingCompletedTurnsOnly() async throws {
         let f = SessionFixture(); XCTAssertTrue(f.open())
         f.engine.sendForFixture(.freeText("done"),using:f.selected,consent:true)

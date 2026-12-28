@@ -58,3 +58,7 @@ Build on the exact real-course R4 baseline 0d22fed367ab0760f221e319311ba055253ad
 
 ## 12 阶段持续验证（2026-12-27 起）
 本地完整检查 → 经所有者精确 SHA 确认的一次原生专项 → 由所有者选择同 SHA 体验 IPA 或阶段收尾 Full。普通修复不默认触发 Full；先看官方在途运行及同提交已有有效证据，不取消、不重复触发。只用公开仓库标准 macos-15-intel。专项与体验不是正式 Full / Candidate；正式候选仍须完整同 SHA Full。Windows、静态复审、模拟器专项、Full、IPA、真机验收分别报告。见 [第12阶段专项操作手册](docs/dev/PHASE12-FOCUSED.md)。
+
+
+## 第15轮 · P4.3 My Room 原生离线口语（2026-12-28 正式授权）
+从第14轮 a56664c 的原生课程线，在 codex/p43-offline-speaking 依 v1.1 正文及15A/15B实现，不改旧分支。允许正式离线两种口语、明确操作才录本地音频、增量且可失败的存储迁移、许可素材、经独立审查后单独的 Public 标准免费具名验证与同提交体验IPA。不运行额外 Full，不签名安装、不发布、不使用真实个人数据或远端AI。测试证据依 T01–T28，Windows、模拟器、听感、真机分别陈述。

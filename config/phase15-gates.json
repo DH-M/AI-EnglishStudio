@@ -1,0 +1,669 @@
+{
+  "schema": "p43-gates.v1",
+  "baseline": "a56664cbb119d00ab17462bfcdcc0392cef16039",
+  "preserve": {
+    "ios": [
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testCommittedReplacementPendingCleanupIsDistinctFromFailedSave",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testDiagnosticsDuringLearningDoNotTakeLeaseOrSendAnything",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testErrorClassificationNoRetryNoBalanceInferenceFrom429",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testInvisibleOnlyDoesNotVerifyButPrintedCJKLatinAndEmojiDo",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testKeyReplacementFailurePreservesOldKeyAndDeleteCleansOnlySelected",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testLateDeniedRequestCannotInvalidateCurrentDefaultOrCancelNewRequest",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testManualCatalogThenExplicitMinimalQuestionAndRestart",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testNetworkDropBeforeTextIsOfflineAfterTextIsInterrupted",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testOversizeContextAndCorruptMetadataFailClosed",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testPrematureEndNonstopOrContentlessDoNotVerify",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testRevocationHaltsLateBytesAndNeverChoosesOtherAlias",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testSSELimitsMalformedUTF8AndStopMustNotLosePriorUnicode",
+      "CourseAssistantKitAcceptanceTests/AI08DeepSeekTests/testUserStopsAfterFirstDeltaDespiteBufferedLateCompletion",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testDedupRequiresSameCourseVersionSceneAndKnowledgeIdentity",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testEditedCardIsNeverOverwrittenAndDeleteCannotBeUndoneByLateResult",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testEndToEndSameModelExtractionWritesOnlyValidatedCardsAndTrueStatus",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testGroundedMeaningNotSpellingAndOnlyHostAssignsSource",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testOldDetailCannotOfferDeletedOrChangedTextToQuestionPreview",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testPlaybackRespectsTrustedVoiceBindingOfflineAndRecording",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testReloadAfterExtractionWhileLibraryIsOpenReadsCurrentFilteredRows",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testWindow11ExactSceneIndependentScopeSearchAndNewestFirst",
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testZeroOneThreeFourAndMalformedAreAtomic",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testDeniedCancelledAndStaleHelpNeverBecomeRenderableOrRecorded",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testDisableOrOfflineDuringExtractionNeverWritesAndDoesNotResume",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testDuplicateEndRetainsSavedCountAfterSuccessfulExtraction",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testEditedCardPreviewRequiresExplicitSendAndDoesNotMoveOriginalCourse",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testIdleExpiryDropsAuthorizedExtractionWhenPersistingBecomesUnavailable",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testNoWorkOnOpenCollapseAndRecordingWinsRace",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testOldPageCannotIssueHelpOrResumeAfterInterruption",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testOverlayCollisionAndFallbackOnIPhone12AndCompactWidths",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRemoveCitationReopenAndRestrictedHistoryIsNotSent",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRemovedReferenceSurvivesNewPresentationButNewQuestionHasOwnSelection",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRevokedExtractionConsentSurvivesReopenManualAndExpiryWithoutCall",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRevokedLeaseRequiresExplicitReopenEvenWithoutPageChangeCallback",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRevokingAnActiveExtractionIgnoresUncooperativeProvider",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testSourcePreviewCannotSurviveTurnChangeOrInterruptedPresentation",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testStopLateChunksTimeoutQuotaAndNoAutomaticRetry",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testSwitchAndStaleRevisionCannotLeakOrAppend",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testTimeoutAtThirtyMinutesExtractsOnceSameBindingCompletedTurnsOnly",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testWithdrawAtExactExpiryRunsNoExtractionOfWithdrawnText",
+      "CourseAssistantKitAcceptanceTests/AI11ConfigurationTests/testAliasOnlyEditPreservesVerifiedReceiptRevisionDefaultAndStorageOnRestart",
+      "CourseAssistantKitAcceptanceTests/AI11ConfigurationTests/testBusyBelongsOnlyToThisBindingAndActionStaleTicketDoesNotClearNewRequest",
+      "CourseAssistantKitAcceptanceTests/AI11ConfigurationTests/testLearningProviderKeepsPinnedBindingAfterDefaultChangeThenRejectsRevocationWithoutSending",
+      "CourseAssistantKitAcceptanceTests/AI11ConfigurationTests/testListFirstExplicitAddAndIndependentEdit",
+      "CourseAssistantKitAcceptanceTests/AI11ConfigurationTests/testVerificationTimestampUsesViewLocaleCalendarAndTimeZone",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testExistingVerifiedDefaultFreeQAAndFollowupUseOnlyLockedVerifiedTransport",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testManualResumeIsSameQuestionSingleUseAndNeverAutoPlaysOrPreemptsRecording",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testRealAdapterSerializesVisibleTurnAndValidExtractionLastUserOnce",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testRestrictedAndRecordingBlockBeforeCredentialRead",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testTimeoutExplicitRetryStopLateTransportAndOfflineNeverResend",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testWithdrawWhileReceivingCancelsLateCompletionAndDoesNotExtractIt",
+      "CourseAssistantKitAcceptanceTests/AI11LiveRuntimeTests/testWithdrawnCitationAndOldAnswersNotReattachedOnNextRealSendOrExtraction",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testDisabledHostRejectsOperationsAndNeverRevealsASource",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testExplorationKnowledgeAndAnswerShownOnlyForwardSelectedText",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testIndependentAskNeedsNoCourseOrTitle",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testMissingReferenceDoesNotTurnActiveCourseIntoFreeChat",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testS06PublicExampleIncludesOnlyExplicitVisibleFragment",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testS07S08BeforeAnswerNeverSendFreeTextOrPriorAnswerEvenWithOptimisticFlag",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testStalePageSessionAttemptRevisionOrPresentationNeverSends",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testUnownedPauseDeniesBothHelpPhasesEvenWhenEventIsReplayed",
+      "CourseAssistantKitAcceptanceTests/CourseContractV1Tests/testUnsupportedVersionAndInvalidTextRejectWithoutSending",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testApprovedHumanContextMatchesPreviewAndCannotLeakIDsAfterWithdrawalOrRestriction",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testClearExitStopsOnceAndDiscussionOfCommandIsAnOrdinaryQuestion",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testCoursePlaybackAndRecordingHaveIndependentPriorityAndRejectCapturedAudio",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testEarlySystemFinalPreservesThinkingPauseAndAppendsFollowingSegment",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testLocalLanguageFailureKeepsTextAvailable",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testMissingReferenceAndRestrictedPageCannotReuseOldAnswerOrLateSpeech",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testModeSwitchAndCancelIgnoreStaleSpeechAndLateProviderCompletion",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testNoGrantNoDevicePermissionAndLatePermissionCannotStartAfterBackground",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testNoisePartialAndLowConfidenceNeverSendOrSilentlyEnd",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testPermissionDeniedLeavesDeviceSilentAndTextStillUsesOriginalEngine",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRestrictedStrategyReadSwitchAndLateCancellation",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRevokingModelOrSendingConsentNeverAllowsAutoResume",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testSynthesisCancellationAndAudioInterruptionRequireExplicitRecovery",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testTwoHandsFreeTurnsWaitForCompletedReplyThenSpeechFinishBeforeMicRearms",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testWaitAndAmbiguousExitStayLocalUntilExplicitContinueOrEnd",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testColdLaunchDisabledOrOfflineDoesNotReadKeyOpenHostOrSend",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testCommittedCardsRemainAvailableWithAIRepeatedlyDisabledOrOffline",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testConcurrentCommitIsHandledOnlyByTheMatchingPersistentReceipt",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testCourseBridgeHonorsCurrentTokenRecordingAndRevocationWithoutAutoRequests",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testEditedCardStaysEditedAndNoOutboundRequestAcceptsStalePreview",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testExhaustedCredentialRevisionReturnsErrorBeforeStorageOrVaultMutation",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testFailedStoreCommitDoesNotPublishOrClaimSaved",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testInitialReachabilityWaitDistinguishesUnknownOfflineAndOnlineWithoutRequest",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testKnowledgeCardRemovedDuringExtractionCannotBeResavedByLateReply",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testKnownUnwritablePersonalSlotDisablesExtractionButOrdinaryChatWorks",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testLibraryWarningNeverFallsBackToEphemeralSuccess",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testReadinessLostAfterEndBeforeDispatchCostsNoAdditionalRequest",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testRemovingOneVisibleSentenceDoesNotLockAnotherOrResendWithdrawnHistory",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testSeparateWriterRevokesCardDuringStreamWithoutReplayingOrKeepingReply",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testSourceResolverRejectionCannotFallBackAndIndependentCardCannotAcquireRoute",
+      "CourseAssistantKitAcceptanceTests/UnifiedCourseRuntimeTests/testTransportBoundaryChecksExtractionAuthorizationBeforeCredentialAndHTTP",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredKeyboardAndLongReply",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredLargeVoiceSwitchAndReopen",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredRestrictedListeningHelp",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testJadeDockThreeFormsKeepCourseNavigationReachable",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testRealSettingsIdentifyTheExactCourseBuildAtAccessibilitySize",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testUnconfiguredAssistantReturnsToSameRealQuestionForExplicitContinue",
+      "EnglishStudioShellUITests/P2CopyCloseoutUITests/testP2CopyPlaysAfterProcessRelaunchAndNeverFallsBack",
+      "EnglishStudioShellUITests/P3CourseUITests/testHiddenRecallSupportAndRepeatPractice",
+      "EnglishStudioShellUITests/P3CourseUITests/testReviewAndTransferDoNotExposeTheModel",
+      "EnglishStudioShellUITests/P3CourseUITests/testStudyOfflineStarterAndResumeAfterRelaunch",
+      "EnglishStudioShellUITests/P41RoomUITests/testGuidedPositionSurvivesFreeExplorationAndProcessRelaunch",
+      "EnglishStudioShellUITests/P41RoomUITests/testLargerTextKeepsPrimaryActionsReachable",
+      "EnglishStudioShellUITests/P41RoomUITests/testNativeRoomHotspotsPlayLocalEnglishAndRemainAccessible",
+      "EnglishStudioShellUITests/P42FormalUITests/testAssistedCoreTapPlacementRelaunchAndSameDayRepractice",
+      "EnglishStudioShellUITests/P42FormalUITests/testChineseHintFailedWriteReloadKeepsOnlyCommittedScope",
+      "EnglishStudioShellUITests/P42FormalUITests/testDirectDeskCardKeepsPlaybackAndInlineTranslationsIndependent",
+      "EnglishStudioShellUITests/P42FormalUITests/testEarlyTapAndStalePlaybackCannotAdvanceNextTask",
+      "EnglishStudioShellUITests/P42FormalUITests/testEmbeddedFreeExploreLargeTypeWrapsAndReturnsToSameQuestion",
+      "EnglishStudioShellUITests/P42FormalUITests/testEnglishHintFailedWriteRetryDoesNotLeakCup",
+      "EnglishStudioShellUITests/P42FormalUITests/testExtensionFromSummaryResumesWithoutMixingGoalsOrIssuingCoreCredit",
+      "EnglishStudioShellUITests/P42FormalUITests/testHelpWriteFailureCannotExposeUncreditedAnswerAcrossReload",
+      "EnglishStudioShellUITests/P42FormalUITests/testHomeExploreResumeAndColdOpenKeepThirdWordQuiet",
+      "EnglishStudioShellUITests/P42FormalUITests/testLargeTypeDragAndSkipVersusSceneState",
+      "EnglishStudioShellUITests/P42FormalUITests/testLookupAndGuideOfferHomeAndStillKeepOriginalQuestion",
+      "EnglishStudioShellUITests/P42FormalUITests/testRecapSpeedAndTranslationDoNotRewriteOriginalResultAfterRelaunch",
+      "EnglishStudioShellUITests/P42FormalUITests/testSixWordEntryLinkedCardReturnAndRandomRemainSeparateFromCore",
+      "EnglishStudioShellUITests/P42FormalUITests/testSummaryExploreLinkedPracticeBackTwiceThenRepeatOriginalGroup",
+      "EnglishStudioShellUITests/P42ModeHubUITests/testExploreSystemBackAndExplicitHomeDoNotStack",
+      "EnglishStudioShellUITests/P42ModeHubUITests/testFreshHomeOnlyShowsOpenModesAndReadOnlyRecords",
+      "EnglishStudioShellUITests/P42ModeHubUITests/testHomeAndIndependentMenuAtAccessibilitySize",
+      "EnglishStudioShellUITests/P42ModeHubUITests/testThirdCoreTaskSurvivesExploreAndColdLaunchWithoutAutoPlayback",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testChineseHintSaveRetryPreservesGuidedBookmark",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testDemoSaveRetryAndRepeatNeverCarryHelpIntoAnotherQuestion",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testEnglishHintSaveRetryDoesNotExposeNextAnswer",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testKeywordSaveFailureReloadAndRelaunchRestoreOnlyCurrentHint",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testListeningAssistanceAndTapPlacementPersistAcrossRelaunch",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testRealDragMovesSingleBookAndKeepsHotspotsAligned",
+      "EnglishStudioShellUITests/P42R3ReviewSheetUITests/testReviewSheetClosePreservesAttemptAndHomeReturnsOnceWithoutSound",
+      "EnglishStudioShellUITests/ShellNavigationUITests/testNavigateToRecordingAndConfirmLocalInteraction",
+      "EnglishStudioShellUITests/StudioDataProcessUITests/testP2FixtureSurvivesApplicationRelaunch",
+      "EnglishStudioSpikeTests/AppShellTests/testLiveShellListsAllModulesWithoutProviders",
+      "EnglishStudioSpikeTests/AppShellTests/testLocalFixtureRequiresOptInAndSurvivesNewRepository",
+      "EnglishStudioSpikeTests/AppShellTests/testMocksDriveLocalCheckAndAIState",
+      "EnglishStudioSpikeTests/AppShellTests/testShellAndEveryDestinationLoadInAppHost",
+      "EnglishStudioSpikeTests/AppShellTests/testUnexpectedFixtureIsNeverReplaced",
+      "EnglishStudioSpikeTests/CourseAIEndToEndTests/testDockCollapseAndRetargetPreserveSessionWithoutSendingOldContext",
+      "EnglishStudioSpikeTests/CourseAIEndToEndTests/testDockPermissionInactiveBackgroundAndFreshReopen",
+      "EnglishStudioSpikeTests/CourseAIEndToEndTests/testRealCourseConsentMockTransportAndPersistentKnowledgeJourney",
+      "EnglishStudioSpikeTests/CourseAIKnowledgeDurabilityTests/testExtractEditDeleteAndReplayInRealCourseStore",
+      "EnglishStudioSpikeTests/CourseAIKnowledgeDurabilityTests/testKnowledgeUnavailableDoesNotClaimSavingOrBlockCourse",
+      "EnglishStudioSpikeTests/CourseFixtureTests/testCourseFixtureIsDecodedInActualAppBundle",
+      "EnglishStudioSpikeTests/CourseFixtureTests/testFixtureRefusesMetadataThatPointsOutsideBundle",
+      "EnglishStudioSpikeTests/CourseFixtureTests/testMissingFixtureFailsWithoutFallingBackToUserFiles",
+      "EnglishStudioSpikeTests/H07HCompatibilityTests/testMalformedParkedV2CheckpointIsNotReplacedOnUpgrade",
+      "EnglishStudioSpikeTests/H07HCompatibilityTests/testSixCurrentKristinWordsAndVersionBoundHistoricalAssets",
+      "EnglishStudioSpikeTests/H07HCompatibilityTests/testV2WordAndParkedDeckKeepIdentityWithoutCompletingStaleSamToken",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testAudioProbeLoadsWithoutRequestingPermissions",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testConfirmationIsExplicitAndIdempotent",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testDatabaseReopensInAppSandbox",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testProbeReceiptsDoNotOverwriteAndReadRequiresActualDatabase",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testProbeRequiresExactOptInArguments",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testSpikeEntryLoadsInNativeAppHost",
+      "EnglishStudioSpikeTests/P3CourseTests/testAttemptRetryKeepsIdentityAndSupportWithoutMastery",
+      "EnglishStudioSpikeTests/P3CourseTests/testBundledStarterImportsThroughWorkspaceAndDecodesEnglishAudio",
+      "EnglishStudioSpikeTests/P3CourseTests/testMissingOrUndecodableAudioWithoutMatchingLocalVoiceStaysReadable",
+      "EnglishStudioSpikeTests/P3CourseTests/testPlaybackFinishAndCancellationAreDistinct",
+      "EnglishStudioSpikeTests/P42AudioClipsTests/testApprovedP42LinesDecodeInHostBundleWithoutPrivateFallback",
+      "EnglishStudioSpikeTests/P42AudioClipsTests/testApprovedR2WordsAreExactKristinAudioAndPlayOffline",
+      "EnglishStudioSpikeTests/P42AudioClipsTests/testBundledPromptFinishesNormallyAndSlowlyWithoutTTS",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testCommittedActionKeepsFeedbackVisibleThenPlaysNextPromptOnce",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testFrozenBeatMeasuresOnlyUnpausedMonotonicTime",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testInterruptedSavedFeedbackRestoresSilentWithoutSecondAward",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testRealBundledWordAndPromptPlayheadsAtBothRates",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testStandaloneExplorationPlaybackNeverCreatesFormalCheckpoint",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testV1ActiveCheckpointColdOpenNeverWritesOrFinishesOldAudio",
+      "EnglishStudioSpikeTests/P42ContinuityTests/testWrongDropSpeaksActualRelationAndIgnoresAmbiguousEdge",
+      "EnglishStudioSpikeTests/P42DeckTests/testCardAndReviewEntryNeverClaimsUncuedFirstResponse",
+      "EnglishStudioSpikeTests/P42DeckTests/testChallengeUsesOnlyPracticedLegalAudioAndReproducesOrder",
+      "EnglishStudioSpikeTests/P42DeckTests/testFreshFreeExplorationDoesNotCreateCoreAttemptAndOnlyExplicitLinkStartsCard",
+      "EnglishStudioSpikeTests/P42DeckTests/testLegacyCheckpointUpgradeIsExplicitAndKeepsIdentity",
+      "EnglishStudioSpikeTests/P42DeckTests/testPresetPreventsCreditingStationaryCupAndLocationFollowsSavedBook",
+      "EnglishStudioSpikeTests/P42DeckTests/testShadowLayoutMakesDependentMoveReachableAndReportsPresetAfterSkip",
+      "EnglishStudioSpikeTests/P42DeckTests/testWordDeckContainsSixDistinctSamPromptsAndRestoresParentAttempt",
+      "EnglishStudioSpikeTests/P42FormalHostedTests/testCheckpointRejectsImpossibleHistoryRatherThanAutorepairingIt",
+      "EnglishStudioSpikeTests/P42FormalHostedTests/testFixedCoreNodesRequireNewEvidenceAndRespectSkipAndAssistance",
+      "EnglishStudioSpikeTests/P42FormalHostedTests/testOnlyCurrentStartedPromptEarnsReceiptAcrossFinishedInterruptedAndPreviewCallbacks",
+      "EnglishStudioSpikeTests/P42FormalHostedTests/testProductionCourseTargetsAndEveryOfflineClipDecodeInInstalledBundle",
+      "EnglishStudioSpikeTests/P42HomeContinuityTests/testClosingCardAndLoopPreservesExplicitPauseWithoutGrantingReceipt",
+      "EnglishStudioSpikeTests/P42HomeContinuityTests/testExitDuringRealFeedbackAndWaitFreezesOneDurableResult",
+      "EnglishStudioSpikeTests/P42HomeContinuityTests/testWordAndSentencePlaybackUseBoundRolesAtActualStart",
+      "EnglishStudioSpikeTests/P42ModeHubRecoveryTests/testCompletedCardOffersActualParkedParentNotCurrentSummary",
+      "EnglishStudioSpikeTests/P42ModeHubRecoveryTests/testExplicitHomeTruncatesOnlyToOneModePage",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testActualRouteFreezesFeedbackBeatUntilExplicitResume",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testActualRouteInvalidatesPausedPromptReferenceAndLoop",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testCompareOnlyPhysicalOutputIdentityAcrossWiredBluetoothAndOverrides",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testInitialReadReturningAfterLeaveCannotClearRevalidationBarrier",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testRecapActualPlaybackAtBothRatesAndInterruptedReplayKeepSavedResultsAndGrowth",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testRecoverableWriteRetryAfterBackgroundUnblocksWithoutPlayingOrCrediting",
+      "EnglishStudioSpikeTests/P42OutputRouteTests/testResultRecordDistinguishesShownHelpCompletedPlaybackAndUnconfirmedPermission",
+      "EnglishStudioSpikeTests/P42R3RandomTests/testCancelledRandomTaskCannotWriteOnSameLivePresentation",
+      "EnglishStudioSpikeTests/P42R3RandomTests/testDeckMutationQueuedBehindAudioStopCannotRunAfterLeaving",
+      "EnglishStudioSpikeTests/P42R3RandomTests/testInterveningSaveInvalidatesPendingRandomEvenOnSameAttempt",
+      "EnglishStudioSpikeTests/P42R3RandomTests/testLateRandomReadAfterHomeAndReturnDoesNotChangeDeckOrDatabase",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR401OutputChangeWhileInitialReadReturnsToExplicitRetry",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR402InterruptedRandomQueryExitsLoadingBeforeLateCallback",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR403QueuedDeckChangeInvalidatedDuringDurableAudioStop",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR404ManualRetryCanWinBeforeOldRandomReadReturns",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR405HomeDoesNotWaitForAbandonedRandomRead",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR406MultipleOutputChangesInvalidatePickerWithoutRestartingRead",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR407CommitAcknowledgedAfterInterruptionIsReadAndNotRepeated",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR408NormalEntryResumeAndReturnRetainExactAttempt",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR409InterruptedReplacementConsentMustBeRequestedAgain",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR410InterruptedCommittedRecapRestartCannotRepeatSameIntent",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR411DirectPickerCommitReconcilesNewerDurableRevision",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR412RecoveryCannotRepresentOrAutoplayOldDemoOnRemount",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR413CancelledLinkedPermitCannotWriteAndAcceptedChoiceIsIdempotent",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR414TapLeaseCannotStartAfterInterveningOutputChange",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR415BackgroundCancelsInitialReadAndForegroundCanRetryIndependently",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR416FailedRecapSaveThenInterruptAndExplicitSaveRetryCannotRepeat",
+      "EnglishStudioSpikeTests/P42R4EntryTests/testR417StaleReviewReplacementLeaseCannotMutateUnfinishedSet",
+      "EnglishStudioSpikeTests/P42ReturnRevalidationTests/testCompletedCoreReturnsFromLinkedPracticeAndRestartsAtLatestRevision",
+      "EnglishStudioSpikeTests/P42ReturnRevalidationTests/testConcurrentWriterConflictRequiresReadBeforeFreshChoice",
+      "EnglishStudioSpikeTests/P42ReturnRevalidationTests/testUnparkedCardRecapAndStaleReplacementConsentCannotOverwriteNewerAttempt",
+      "EnglishStudioSpikeTests/P42RewardTests/testCommittedRewardsSurviveFailedSaveRetryAndReopenWithoutRepeating",
+      "EnglishStudioSpikeTests/P42RewardTests/testExcludedEventsAndGoalOptions",
+      "EnglishStudioSpikeTests/P42RewardTests/testLaterIndependentRoundCanUnlockBadgeWithoutRepeatXP",
+      "EnglishStudioSpikeTests/P42RewardTests/testNativeResultMappingAndPracticeLevel",
+      "EnglishStudioSpikeTests/P42RewardTests/testNonconsecutiveDaysAndFrozenLocalDay",
+      "EnglishStudioSpikeTests/P42RewardTests/testPrototypePreferencesPersistIndependentlyWithReachableDefaults",
+      "EnglishStudioSpikeTests/P42RewardTests/testRetryConflictAndProfiles",
+      "EnglishStudioSpikeTests/P42RewardTests/testRoundSpanningDaysDoesNotRewriteFrozenHistory",
+      "EnglishStudioSpikeTests/P42RewardTests/testSameDayRoundsDoNotRepeatXPOrNewBadges",
+      "EnglishStudioSpikeTests/P42RewardTests/testUnknownLegacyRoundCountsPersonalCompletionWithoutUnlockingBadges",
+      "EnglishStudioSpikeTests/P42RewardTests/testUnrecognizedPrototypePreferenceFallsBackWithoutRewritingOnLoad",
+      "EnglishStudioSpikeTests/P42RewardTests/testWorkedExampleAndSameDayReplay",
+      "EnglishStudioSpikeTests/P42SessionTests/testAnswerClosesInFlightReplayWithoutLosingFullPromptOrCountingCancellation",
+      "EnglishStudioSpikeTests/P42SessionTests/testColdInterruptedAudioAndExplicitVisualOrSkippedRoute",
+      "EnglishStudioSpikeTests/P42SessionTests/testCorruptArchiveAndIndependentBaselineStayUntouched",
+      "EnglishStudioSpikeTests/P42SessionTests/testDemoRequestCancelledOrRestartedIsNotExposureAndCompleteDemoIsSeparate",
+      "EnglishStudioSpikeTests/P42SessionTests/testDeniedRenderIsNotRecordedByRetryAndFinishWriteRetriesOnlyOnce",
+      "EnglishStudioSpikeTests/P42SessionTests/testDragAndTapUseSameSettlementAndRestore",
+      "EnglishStudioSpikeTests/P42SessionTests/testFailedSaveRetriesAtomicallyAndConflictsNeverOverwrite",
+      "EnglishStudioSpikeTests/P42SessionTests/testHintAndWordExposureRemainSeparateAndScopeCannotCrossFailedAdvance",
+      "EnglishStudioSpikeTests/P42SessionTests/testHintsExploreAndCorrectionPreserveAttemptHistory",
+      "EnglishStudioSpikeTests/P42SessionTests/testInitialFullPromptFromSystemIsNotAReplayOrUserHelp",
+      "EnglishStudioSpikeTests/P42SessionTests/testLegacyV1LiteralKeepsAssessmentAndDoesNotAwardNewIndependentCredit",
+      "EnglishStudioSpikeTests/P42SessionTests/testOnlyCurrentFinishedPromptSupportsIndependentChoice",
+      "EnglishStudioSpikeTests/P42SessionTests/testPauseReplacementAndFailedStartWriteCannotForgeCompletion",
+      "EnglishStudioSpikeTests/P42SessionTests/testS05FirstPrimaryLegacyReplayEntryAndSlowThenCancelledDrag",
+      "EnglishStudioSpikeTests/P42SessionTests/testS05SystemReplayInterruptedAfterPriorCompleteAndActualInstalledVoiceRate",
+      "EnglishStudioSpikeTests/RoomSessionTests/testCompletedGuideArchiveSurvivesReloadAndWriteFailure",
+      "EnglishStudioSpikeTests/RoomSessionTests/testFutureOrCorruptCheckpointIsPreserved",
+      "EnglishStudioSpikeTests/RoomSessionTests/testGuidedResumeAndFreeExplorationAreIndependent",
+      "EnglishStudioSpikeTests/RoomSessionTests/testInterruptedOrReplacedPlaybackCannotAdvance",
+      "EnglishStudioSpikeTests/RoomSessionTests/testNaturalObservationProgressionAndDeliberateRestart",
+      "EnglishStudioSpikeTests/RoomSessionTests/testSevenApprovedBundleClipsDecode",
+      "EnglishStudioSpikeTests/StudioControlWriteGateTests/testBriefWriteKeepsSiblingEnabledButRejectsActivationAndLongWriteDisables",
+      "EnglishStudioSpikeTests/StudioControlWriteGateTests/testRealTranslationSaveGatesInputWithoutChangingPracticeAvailability",
+      "EnglishStudioSpikeTests/StudioCourseAssistantHostTests/testColdCourseCompositionDoesNotCreateAStoreOrTouchAIConfiguration",
+      "EnglishStudioSpikeTests/StudioCourseAssistantHostTests/testLibraryPlaybackUsesAuthoredWordAndDoesNotInventAnUninstalledVoiceOrInterruptCapture",
+      "EnglishStudioSpikeTests/StudioCourseAssistantHostTests/testOpeningStopsTheRealOwnerButOnlyPresentedHelpCanBeCounted",
+      "EnglishStudioSpikeTests/StudioCourseAssistantHostTests/testRealPracticeAudioStopsAndOnlyDisplayedRangeSurvivesOfflineReopen",
+      "EnglishStudioSpikeTests/StudioCourseAssistantHostTests/testRecordingRefusesToInterruptAndUnconfiguredPracticeNeedsAnExplicitContinue",
+      "EnglishStudioSpikeTests/StudioDock12Tests/testCollapsedDockDoesNotClaimAudioOrStartAnUnconfiguredRequest",
+      "EnglishStudioSpikeTests/StudioDock12Tests/testCoursePlaybackLeasesKeepMicBlockedUntilEveryOwnerSettles",
+      "EnglishStudioSpikeTests/StudioDock12Tests/testModalEndpointOwnsOneOrbAndMasksBackgroundInSensitiveForm",
+      "EnglishStudioSpikeTests/StudioDock12Tests/testRevokedWriteAdmissionCancelsPendingOpenBeforeAnyRuntimeOrSend",
+      "EnglishStudioSpikeTests/StudioWorkspaceTests/testExplicitCopyOfSelectedClipIsIdempotentAndPreservesOriginal",
+      "EnglishStudioSpikeTests/StudioWorkspaceTests/testP2LookupNeverCreatesOrReturnsAnUnverifiedCopy",
+      "EnglishStudioSpikeTests/StudioWorkspaceTests/testReadOnFreshPathDoesNotCreateDatabase",
+      "EnglishStudioSpikeTests/StudioWorkspaceTests/testRejectsNonUUIDBeforeCreatingProductionStore",
+      "EnglishStudioSpikeTests/StudioWorkspaceTests/testSyntheticWorkspaceDoesNotCreateProductionStoreAndReopens"
+    ],
+    "host": [
+      "AudioRepositoryTests/testCaptureDeletionAndInterruptedCleanupAreRetryable",
+      "AudioRepositoryTests/testDiskFullKeepsCaptureAndRetryUsesSameReservation",
+      "AudioRepositoryTests/testFailureBeforeReservationLeavesNoFilesAndCollisionNeverOverwrites",
+      "AudioRepositoryTests/testInterruptedStagingLinkAndFinalCommitReconcileAfterReopen",
+      "AudioRepositoryTests/testLinksOutsideMediaNeverReadOrRemoved",
+      "AudioRepositoryTests/testMissingAndCorruptedFilesRemainDistinguishable",
+      "AudioRepositoryTests/testOriginalCopyLookupIsReadOnlyAndNeverFallsBack",
+      "AudioRepositoryTests/testOriginalRetryIsIdempotentAndConflictPreservesFirstCopy",
+      "AudioRepositoryTests/testRelativeIndexReopensAfterWholeWorkspaceMoves",
+      "CourseEvidenceTests/testAttemptFactsAreIdempotentCausalAndUnscored",
+      "CourseEvidenceTests/testKnowledgeReuseConflictAndAtomicReferences",
+      "CourseEvidenceTests/testV3MigrationPreservesRecordedCopyAndHistoricalCompletion",
+      "CourseEvidenceTests/testVersionSnapshotsSurviveUpgradeAndRemap",
+      "CoursePackReliabilityTests/testCorruptPackIsolationAndExactVersionRepairKeepProgress",
+      "CoursePackReliabilityTests/testMediaCorruptionFailsLocallyAndRepairLeavesHealthyBlobUntouched",
+      "CoursePackReliabilityTests/testStopOnMissingIntermediateThenAdvanceThroughVersionChain",
+      "ListeningAudioHistoryTests/testV2SamFactSurvivesV3FailureRetryAndRetainsOriginalSource",
+      "ListeningPersistenceTests/testCASConflictEventCollisionRollbackAndExactRetry",
+      "ListeningPersistenceTests/testFrozenTimeZoneAndNoHistoryImportAcrossRelaunch",
+      "ListeningPersistenceTests/testFrozenV4UpgradePreservesMetadataCourseAndOriginalAudioCopyWithoutInferringProgress",
+      "ListeningPersistenceTests/testGrowthIsBoundedIdempotentProfileAndLocalDayScoped",
+      "ListeningPersistenceTests/testV5CollisionRollsBackAndKeepsForeignTable",
+      "ListeningPracticeQueueTests/testFreeExplorationWritesOnlyIdempotentP2ObservationAndLeavesResumeUntouched",
+      "ListeningPracticeQueueTests/testInterruptedAttemptKeepsV1HelpWhenFinishedUnderV2",
+      "ListeningPracticeQueueTests/testOnlyEffectivePracticeOnThreeDistinctDaysUnlocksWithoutExtraXP",
+      "ListeningPracticeQueueTests/testRankUsesPersonalCompletionAndActualPresentedHelpOnly",
+      "ListeningPracticeQueueTests/testRemovalAcrossDaysProfilesAndCourseVersionsNeverReplaysOldSuggestion",
+      "OfflineCourseTests/testImportDuplicateAndOfflineRead",
+      "OfflineCourseTests/testInvalidMediaAndQuizAreAtomic",
+      "OfflineCourseTests/testP2MigrationPreservesExistingData",
+      "OfflineCourseTests/testUpdateRetiresAndMapsProgress",
+      "OfflineCourseTests/testVersionConflictAndRollback",
+      "PersonalKnowledgeStoreTests/testCourseOnlyStillWorksAfterFailedUpgrade",
+      "PersonalKnowledgeStoreTests/testFreshProcessReadsCommittedKnowledgeOffline",
+      "PersonalKnowledgeStoreTests/testProfileIsolationAndConflictingWriters",
+      "PersonalKnowledgeStoreTests/testReceiptAndEditsSurviveReopen",
+      "PersonalKnowledgeStoreTests/testReleasedIssuerSnapshotCannotMutateReopenedOrUnrelatedStore",
+      "PersonalKnowledgeStoreTests/testRollbackOnInvalidBatchAndCorruptRefusal",
+      "PersonalKnowledgeStoreTests/testV5UpgradePreservesLegacyInventory",
+      "ProbeRepositoryTests/testCRUDRoundTripsTextAndDoesNotReuseDeletedID",
+      "ProbeRepositoryTests/testConcurrentWritersDoNotLoseUpdates",
+      "ProbeRepositoryTests/testFailedMigrationRollsBackItsWritesAndSchemaChange",
+      "ProbeRepositoryTests/testNewerSchemaIsRejectedWithoutResettingRows",
+      "ProbeRepositoryTests/testOpensHistoricalV1WithoutLosingTextAndMigratesOnlyOnce",
+      "ProbeRepositoryTests/testReopenOnDiskPreservesUpdatesAndDeletion",
+      "ProbeRepositoryTests/testUnknownRecordIsNotReportedAsUpdatedOrDeleted",
+      "ShippedStarterUpgradeTests/testShippedV1ToV2KeepsEveryCompletedActivityWithoutInventingEvidence",
+      "StudioRepositoryTests/testAllCatalogRepositoriesAndOwnership",
+      "StudioRepositoryTests/testDimensionsAndProfileEvidenceStayIndependent",
+      "StudioRepositoryTests/testDueQueueAndSettingsUseStableIDs",
+      "StudioRepositoryTests/testEmptyDatabaseAndReadOnlyReopen",
+      "StudioRepositoryTests/testEventAndAssessmentRollBackTogether",
+      "StudioRepositoryTests/testForeignFutureAndInvalidFilesAreNotReset",
+      "StudioRepositoryTests/testFrozenV1MigrationPreservesOriginal",
+      "StudioRepositoryTests/testImmutableCaptureAndTransactionalRemoval",
+      "StudioRepositoryTests/testIndependentHandlesSerializeWrites",
+      "StudioRepositoryTests/testMigrationFailureLeavesV1DataAndDDLIntact",
+      "StudioRepositoryTests/testPrivateAudioCaptureClaimIsIdempotent",
+      "StudioRepositoryTests/testSyntheticFixturePersistsAndDoesNotMixWithUserData"
+    ],
+    "shots": [
+      "Course12-Compact",
+      "Course12-Expanded",
+      "Course12-JadeOrb",
+      "CourseAI-BuildIdentityLarge",
+      "CourseAI-OfflineGuidance",
+      "P42-CloseListening",
+      "P42-FormalHelp",
+      "P42-FormalLarge",
+      "P42-FormalListen",
+      "P42-FormalPlace",
+      "P42-FormalSummary",
+      "P42-Help",
+      "P42-Listen",
+      "P42-PlaceA",
+      "P42-PlaceA1",
+      "P42-Summary",
+      "P42-WordCard",
+      "P42H-DeskCard-Translations",
+      "P42H-EmbeddedCard-Large",
+      "P42H-ExploreCard",
+      "P42H-Home-Fresh",
+      "P42H-Home-Large",
+      "P42H-Home-Resume",
+      "P42H-Listening-Menu",
+      "P42H-Recap-Translation",
+      "P42H-SummaryHome",
+      "P42H-Word"
+    ],
+    "focused": [
+      "CourseAssistantKitAcceptanceTests/AI08KnowledgeTests/testEndToEndSameModelExtractionWritesOnlyValidatedCardsAndTrueStatus",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testDeniedCancelledAndStaleHelpNeverBecomeRenderableOrRecorded",
+      "CourseAssistantKitAcceptanceTests/AI08SessionTests/testRevokedExtractionConsentSurvivesReopenManualAndExpiryWithoutCall",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testApprovedHumanContextMatchesPreviewAndCannotLeakIDsAfterWithdrawalOrRestriction",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testClearExitStopsOnceAndDiscussionOfCommandIsAnOrdinaryQuestion",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testCoursePlaybackAndRecordingHaveIndependentPriorityAndRejectCapturedAudio",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testEarlySystemFinalPreservesThinkingPauseAndAppendsFollowingSegment",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testLocalLanguageFailureKeepsTextAvailable",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testMissingReferenceAndRestrictedPageCannotReuseOldAnswerOrLateSpeech",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testModeSwitchAndCancelIgnoreStaleSpeechAndLateProviderCompletion",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testNoGrantNoDevicePermissionAndLatePermissionCannotStartAfterBackground",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testNoisePartialAndLowConfidenceNeverSendOrSilentlyEnd",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testPermissionDeniedLeavesDeviceSilentAndTextStillUsesOriginalEngine",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRestrictedStrategyReadSwitchAndLateCancellation",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testRevokingModelOrSendingConsentNeverAllowsAutoResume",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testSynthesisCancellationAndAudioInterruptionRequireExplicitRecovery",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testTwoHandsFreeTurnsWaitForCompletedReplyThenSpeechFinishBeforeMicRearms",
+      "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testWaitAndAmbiguousExitStayLocalUntilExplicitContinueOrEnd",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredKeyboardAndLongReply",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredLargeVoiceSwitchAndReopen",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredRestrictedListeningHelp",
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testJadeDockThreeFormsKeepCourseNavigationReachable",
+      "EnglishStudioShellUITests/P42PrototypeUITests/testListeningAssistanceAndTapPlacementPersistAcrossRelaunch",
+      "EnglishStudioSpikeTests/CourseAIEndToEndTests/testDockCollapseAndRetargetPreserveSessionWithoutSendingOldContext",
+      "EnglishStudioSpikeTests/CourseAIEndToEndTests/testDockPermissionInactiveBackgroundAndFreshReopen",
+      "EnglishStudioSpikeTests/LaunchProbeTests/testSpikeEntryLoadsInNativeAppHost"
+    ],
+    "focusedShots": {
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredKeyboardAndLongReply": [
+        "Dock14-Keyboard",
+        "Dock14-LongReply",
+        "Dock14-Dismissed"
+      ],
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredLargeVoiceSwitchAndReopen": [
+        "Dock14-LargeKeyboard",
+        "Dock14-Reopened"
+      ],
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testConfiguredRestrictedListeningHelp": [
+        "Dock14-Restricted"
+      ],
+      "EnglishStudioShellUITests/CourseAIJourneyUITests/testJadeDockThreeFormsKeepCourseNavigationReachable": [
+        "Course12-JadeOrb",
+        "Course12-Compact",
+        "Course12-Expanded"
+      ],
+      "EnglishStudioShellUITests/P42PrototypeUITests/testListeningAssistanceAndTapPlacementPersistAcrossRelaunch": [
+        "Focused-Reward-On",
+        "Focused-Reward-Off",
+        "Focused-Reward-AfterRelaunch"
+      ]
+    }
+  },
+  "newIOS": [
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testStoryFindSkipAndFeedbackRequireNaturalCompletion",
+      "covers": [
+        "T02",
+        "T03",
+        "T20"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testWordHelpKeepsAttemptAndRevealsOnlyPresentedScope",
+      "covers": [
+        "T04",
+        "T05",
+        "T08",
+        "T25"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testRoleRequiresFreshExplicitIntentAndActualLayout",
+      "covers": [
+        "T06",
+        "T07",
+        "T11"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testFreeChoiceInspirationAndNoImplicitReply",
+      "covers": [
+        "T10",
+        "T12",
+        "T13",
+        "T27"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testListenOnlyFreezesAndMergesOnlyPlayedDemonstration",
+      "covers": [
+        "T05",
+        "T26"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testStalePlaybackCannotAdvanceOrReviveInterruptedPage",
+      "covers": [
+        "T14",
+        "T19"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testSnapshotsBookmarksAndFactualRecapDoNotInferSpeech",
+      "covers": [
+        "T20",
+        "T21",
+        "T27",
+        "T28"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43LessonTests/testContentAndUnavailableVariantsAreBoundToScene",
+      "covers": [
+        "T07",
+        "T23",
+        "T25"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43RecordingTests/testPermissionRequiresFreshTapAndRejectsLateOrInactiveScope",
+      "covers": [
+        "T15"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43RecordingTests/testCaptureClockManualHelpAndFailedSaveRetry",
+      "covers": [
+        "T16",
+        "T17"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/P43RecordingTests/testInterruptAndCompareCallbacksCannotResumeCapture",
+      "covers": [
+        "T18",
+        "T19"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43JourneyUITests/testTodayStoryAndNoMicRecap",
+      "covers": [
+        "T01",
+        "T02",
+        "T03",
+        "T20"
+      ],
+      "shots": [
+        "P43-TodayEntry",
+        "P43-S06-FirstTry",
+        "P43-NoMicRecap"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43JourneyUITests/testHubWordHelpReturnsToSamePositionAndExplicitRole",
+      "covers": [
+        "T04",
+        "T05",
+        "T06",
+        "T08",
+        "T25"
+      ],
+      "shots": [
+        "P43-HubEntry",
+        "P43-S07d-Before",
+        "P43-DeskOnly",
+        "P43-S07d-Return",
+        "P43-S08-Before",
+        "P43-S08-Answer"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43JourneyUITests/testFreeDirectAndRehearsalRetargetAcrossLayouts",
+      "covers": [
+        "T07",
+        "T10",
+        "T11",
+        "T12"
+      ],
+      "shots": [
+        "P43-DirectTalk",
+        "P43-F04-Book",
+        "P43-F04-Cup"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43JourneyUITests/testCardEntryAndFreeStoryReturn",
+      "covers": [
+        "T13",
+        "T27"
+      ],
+      "shots": [
+        "P43-CardEntry",
+        "P43-F06-Sequence"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43JourneyUITests/testRecapEntryReturnsToOriginalListeningSummary",
+      "covers": [
+        "T09"
+      ],
+      "shots": [
+        "P43-RecapEntry"
+      ]
+    },
+    {
+      "name": "EnglishStudioShellUITests/P43JourneyUITests/testLargeHelpAndListenOnlyReturnsWithoutMic",
+      "covers": [
+        "T22",
+        "T26"
+      ],
+      "shots": [
+        "P43-LargeHelp",
+        "P43-ListenOnly"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testOfflinePracticePendingPermissionCannotStartOrAutoRebind",
+      "covers": [
+        "T14"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testOfflinePracticeRequiresRealStopReceiptAndIgnoresLateVoice",
+      "covers": [
+        "T14"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/CourseVoice12Tests/testOfflinePracticeCancelsReplyAndSpeechWithoutEndingConversation",
+      "covers": [
+        "T14"
+      ]
+    },
+    {
+      "name": "CourseAssistantKitAcceptanceTests/AI08SessionTests/testOfflinePracticeHoldsOnlyItsOwnIdleTimerAndNeverExtractsOnEntry",
+      "covers": [
+        "T14"
+      ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/CourseAIEndToEndTests/testOfflineSpeakingGateBlocksBusyTeacherAndOtherAudioUntilManualResume",
+      "covers": [
+        "T14"
+      ]
+    }
+  ],
+  "newHost": [
+    {
+      "name": "SpeakingStoreTests/testV6FixtureUpgradePreservesLegacyAndUnknownData",
+      "covers": [
+        "T21"
+      ]
+    },
+    {
+      "name": "SpeakingStoreTests/testSessionCheckpointBookmarkAndImmutableReceipts",
+      "covers": [
+        "T20",
+        "T21",
+        "T27"
+      ]
+    },
+    {
+      "name": "SpeakingStoreTests/testClipSaveCollisionMissingPendingDeletionAndRecovery",
+      "covers": [
+        "T17",
+        "T18",
+        "T28"
+      ]
+    },
+    {
+      "name": "SpeakingStoreTests/testDeletionFileAndTransactionFailurePreserveHistory",
+      "covers": [
+        "T28"
+      ]
+    },
+    {
+      "name": "SpeakingStoreTests/testUnrelatedFilesLinksAndForeignClipsAreNeverRemoved",
+      "covers": [
+        "T28"
+      ]
+    },
+    {
+      "name": "SpeakingStoreTests/testCrossProcessCrashDuringDeleteAndReopen",
+      "covers": [
+        "T21",
+        "T28"
+      ]
+    }
+  ],
+  "affectedIOS": {
+    "EnglishStudioSpikeTests/P42ContinuityTests/testCommittedActionKeepsFeedbackVisibleThenPlaysNextPromptOnce": [
+      "T09",
+      "T24"
+    ],
+    "EnglishStudioSpikeTests/P42ContinuityTests/testFrozenBeatMeasuresOnlyUnpausedMonotonicTime": [
+      "T09"
+    ],
+    "EnglishStudioSpikeTests/P42ContinuityTests/testInterruptedSavedFeedbackRestoresSilentWithoutSecondAward": [
+      "T09",
+      "T20"
+    ],
+    "EnglishStudioSpikeTests/P42OutputRouteTests/testActualRouteFreezesFeedbackBeatUntilExplicitResume": [
+      "T09",
+      "T19"
+    ]
+  },
+  "note": "T labels are coverage references, not device acceptance. Every new function must be registered in the native inventories before dispatch."
+}

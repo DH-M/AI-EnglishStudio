@@ -36,7 +36,25 @@ import Combine
     private var quiet: Task<Void, Never>?, watchdog: Task<Void, Never>?, permission: Task<Void, Never>?
     private var stable = "", interim = "", segmentHadActivity = false, finalRequested = false, segments = 0
     private var awaitingSpeech = false
-    private var blocked: Bool { courseAudio || recording || !foreground || moving }
+    private var offlinePracticeOwner: UUID?
+    private var blocked: Bool { offlinePracticeOwner != nil || courseAudio || recording || !foreground || moving }
+
+    /// First clear every re-arm permission, then stop the physical adapters and
+    /// revoke pending turns. Returning true requires a quiescent device receipt.
+    public func pauseForOfflinePractice(_ owner:UUID) -> Bool {
+        guard offlinePracticeOwner == nil || offlinePracticeOwner == owner else { return false }
+        offlinePracticeOwner=owner; wantsVoice=false; authorized=false
+        permissionInterrupted=false
+        invalidate(clearDraft:true)
+        if engine.isReceiving { engine.stop() }
+        mark(.paused,"老师收音已暂停。回原页后点“继续说”才会恢复。")
+        return io.offlinePracticeQuiescent && !engine.isReceiving
+    }
+    public func releaseOfflinePractice(_ owner:UUID) {
+        guard offlinePracticeOwner == owner else { return }
+        offlinePracticeOwner=nil
+        // Deliberately do not restoreIfAllowed or end/extract the conversation.
+    }
 
     #if os(iOS)
     public convenience init(runtime: AI08CourseRuntime) {
@@ -102,6 +120,7 @@ import Combine
         if phase == .authorizing { permissionInterrupted = true }
     }
     public func startVoice() {
+        guard offlinePracticeOwner == nil else { return }
         guard engine.allowsFreeText else {
             mark(.paused,"当前未答题，只能使用本题提示或通用方法。"); return
         }
@@ -154,7 +173,7 @@ import Combine
         suspend("文字模式，收音已暂停。"); mode = .text
     }
     public func end() {
-        guard phase != .ended || engine.isPresented else { return }
+        guard offlinePracticeOwner == nil, phase != .ended || engine.isPresented else { return }
         invalidate(clearDraft:true); authorized=false; wantsVoice=false; conversationID=nil; selected=nil
         scope=nil; citation=nil; included=false; contextGranted=false; engineSession=nil; engine.end(); mode = .text; mark(.ended,"好的，已结束对话，收音已停止。")
     }
@@ -346,7 +365,7 @@ import Combine
         text.replacingOccurrences(of:#"\*\*([^*\n]+)\*\*"#,with:"$1",options:.regularExpression)
     }
     private func engineChanged() {
-        guard conversationID != nil else { return }
+        guard offlinePracticeOwner == nil, conversationID != nil else { return }
         let revoked = engine.notice == .configChanged && (!engine.hasLivePresentation || !engine.sendingConsent || selection() != selected)
         if engine.isEnding || revoked || (engineSession != nil && engine.sessionID != engineSession) {
             invalidate(clearDraft:true); wantsVoice=false; authorized=false; conversationID=nil

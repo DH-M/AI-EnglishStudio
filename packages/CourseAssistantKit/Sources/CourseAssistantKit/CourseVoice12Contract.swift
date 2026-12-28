@@ -37,6 +37,8 @@ enum VoiceProblem12: Error, Equatable {
     func speak(_ text: String, locale: String, started: @escaping @MainActor () -> Void,
                finished: @escaping @MainActor (Bool) -> Void) throws
     func stop()
+    /// A real post-stop observation, not an instruction to stop later.
+    var offlinePracticeQuiescent: Bool { get }
 }
 
 enum VoiceIntent12: Equatable { case end, wait, confirmEnd, question }

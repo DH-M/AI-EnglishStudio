@@ -91,10 +91,10 @@ class CourseKitBoundary(unittest.TestCase):
     def test_inventory_binds_each_qualified_test(self):
         actual=symbols(); expected=json.loads((ROOT/'Checks'/'native-cases.json').read_text(encoding='utf-8'))
         self.assertEqual(actual,expected);self.assertEqual(len(actual),len(set(actual)))
-        baseline=[n for n in actual if not n.startswith('CourseVoice12Tests.')]
+        baseline=[n for n in actual if not n.startswith('CourseVoice12Tests.') and n != 'AI08SessionTests.testOfflinePracticeHoldsOnlyItsOwnIdleTimerAndNeverExtractsOnEntry']
         self.assertEqual(len(baseline),77)
         self.assertEqual(hashlib.sha256(('\n'.join(baseline)+'\n').encode()).hexdigest(),'729027207a840c126c9e045d19f53ea445497082c097b25ed0b28edadc3bdcba')
-        self.assertEqual(len(actual),92)
+        self.assertEqual(len(actual),96)
     def test_voice12_audio_stays_on_device_and_model_uses_original_guarded_send(self):
         io=read('DeviceCourseVoiceIO12'); app=read('CourseVoice12')
         for t in ('supportsOnDeviceRecognition','r.isAvailable','request.requiresOnDeviceRecognition=true',

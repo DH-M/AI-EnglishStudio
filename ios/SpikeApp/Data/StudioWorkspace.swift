@@ -60,6 +60,14 @@ actor StudioWorkspace {
         return db
     }
 
+    func speakingReadStore() throws -> StudioDatabase? {try listeningReadStore()}
+    func speakingStore() throws -> StudioDatabase {
+        let db=try courseStore();try db.enableSpeaking();return db
+    }
+    func speakingMediaDirectory(create:Bool=true) throws -> URL {
+        guard let root=try folder(fixture:false,create:create) else {throw Issue.unsafeLocation}
+        return root.appendingPathComponent("SpeakingMedia",isDirectory:true)
+    }
     struct Catalog: Sendable {
         let lessons: [OfflineCourseLesson]
         let notice: String?

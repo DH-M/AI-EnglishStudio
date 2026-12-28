@@ -31,7 +31,7 @@ private struct StudioFallback12:PreferenceKey{
     @State private var fallback=false
     @State private var keyboardTop:CGFloat?
     @GestureState private var drag:CGPoint?
-    var active:Bool { dock.visible==page && dock.position != nil }
+    var active:Bool { dock.offlinePracticeOwner == nil && dock.visible==page && dock.position != nil }
     @ViewBuilder private func surface(_ content:Content)->some View {
         if reservedRail {
             // A sibling of the scroll view, not a hit-testing overlay or a new host.

@@ -58,7 +58,28 @@ import CourseAssistantKit
               page==visible, point==position else {return}
         hintShownHere=true
     }
+    @Published private(set) var offlinePracticeOwner:UUID?
     private var foregrounded=true
+    func admitOfflinePractice(_ owner:UUID) -> Bool {
+        guard offlinePracticeOwner == nil || offlinePracticeOwner == owner else {return false}
+        offlinePracticeOwner=owner; generation=UUID();request?.cancel();request=nil;pending=false
+        form = .ball; selectedLine=nil;draft="";hintShownHere=false
+        let fenced=center.runtime?.engine.enterOfflinePractice(owner) ?? true
+        let quiet=voice?.pauseForOfflinePractice(owner) ?? true
+        center.revokeCurrentPage()
+        // Never stop or cancel a prior human-initiated recording/save to admit
+        // this lesson. Its existing owner decides when that work is finished.
+        guard !center.capture.isBusy,!P43AudioOwnership.hasMediaOwner else{return false}
+        StudioCourseOutput12.stopAll()
+        return quiet && fenced && !StudioCourseOutput12.busy
+    }
+    func leaveOfflinePractice(_ owner:UUID) {
+        guard offlinePracticeOwner==owner else {return}
+        offlinePracticeOwner=nil;voice?.releaseOfflinePractice(owner)
+        center.runtime?.engine.leaveOfflinePractice(owner)
+        // Rebind display only; the voice lease remains revoked until an explicit tap.
+        if conversationOpen && foregrounded { bind(explicit:false) }
+    }
     private var generation=UUID()
     private var conversationOpen=false
     private var selectedLine:String?
@@ -126,7 +147,7 @@ import CourseAssistantKit
         guidance=nil;selectedLine=nil;draft=""
     }
     func open(_ id:UUID, line:String?=nil) {
-        guard visible==id,let ep=endpoint,let pt=ep.point(),pt==position,ep.admit() else{return}
+        guard offlinePracticeOwner == nil,visible==id,let ep=endpoint,let pt=ep.point(),pt==position,ep.admit() else{return}
         form = .compact
         if recording {guidance="课程录音优先，完成后可继续提问。";return}
         if let line {
@@ -138,7 +159,7 @@ import CourseAssistantKit
     }
     /// No instantiation/credential lookup merely by mounting or moving a ball.
     private func bind(explicit:Bool) {
-        guard let id=visible, let ep=endpoint,let pt=position,foregrounded,!recording,!settings,
+        guard offlinePracticeOwner == nil,let id=visible, let ep=endpoint,let pt=position,foregrounded,!recording,!settings,
               ep.point()==pt,ep.admit() else{return}
         generation=UUID();let ticket=generation
         center.claim(ep.host)
@@ -193,8 +214,8 @@ import CourseAssistantKit
             } catch { if stillHere() {guidance="暂时打不开本机 AI 配置；课程记录未改变。"} }
         }
     }
-    func compact(){form = .compact}
-    func expand(){form = .expanded}
+    func compact(){guard offlinePracticeOwner==nil else{return};form = .compact}
+    func expand(){guard offlinePracticeOwner==nil else{return};form = .expanded}
     func collapse(){
         // Form only; never stop an enabled voice or trigger extraction.
         form = .ball
@@ -208,6 +229,7 @@ import CourseAssistantKit
     func resumeCourse(){guard let ep=endpoint,let t=ep.host.currentToken else{return}
         if ep.host.resume(t){resumeID=nil}}
     func end(){
+        guard offlinePracticeOwner==nil else{return}
         generation=UUID();request?.cancel();pending=false
         if let voice {voice.end()} else {center.runtime?.engine.end()}
         finishPresentation()
@@ -225,7 +247,7 @@ import CourseAssistantKit
     func outputChanged(_ busy:Bool){
         if courseAudio != busy {courseAudio=busy};voice?.setCourseAudio(busy)
     }
-    func pauseCourseForQuestion(){endpoint?.pause();StudioCourseOutput12.stopAll()}
+    func pauseCourseForQuestion(){guard offlinePracticeOwner==nil else{return};endpoint?.pause();StudioCourseOutput12.stopAll()}
     func recordingChanged(_ busy:Bool) {
         recording=busy;voice?.setRecordingBusy(busy)
         if busy {
@@ -242,6 +264,6 @@ import CourseAssistantKit
         if !value { hintShownHere=false; invalidateScope() }
         else if conversationOpen {bind(explicit:false)}
     }
-    func enterSettings(){voice?.pause(); invalidateScope();settings=true}
+    func enterSettings(){guard offlinePracticeOwner==nil else{return};voice?.pause(); invalidateScope();settings=true}
     func settingsDismissed(){if conversationOpen {bind(explicit:true)}}
 }

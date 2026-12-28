@@ -50,6 +50,8 @@ import StudioData
     func listen(locale:String,receive:@escaping @MainActor (VoiceInput12)->Void) throws {input=receive;listens+=1}
     func finishInput(){}
     func speak(_ text:String,locale:String,started:@escaping @MainActor ()->Void,finished:@escaping @MainActor (Bool)->Void) throws {spoke=finished;started()}
+    var stuck=false
+    var offlinePracticeQuiescent:Bool { !stuck && input==nil && spoke==nil }
     func stop(){input=nil;spoke=nil}
 }
 #endif
@@ -60,6 +62,62 @@ final class CourseAIEndToEndTests: XCTestCase {
         XCTAssertFalse(e.isReceiving); XCTAssertFalse(e.isEnding)
     }
     #if DEBUG && targetEnvironment(simulator)
+    @MainActor func testOfflineSpeakingGateBlocksBusyTeacherAndOtherAudioUntilManualResume() async throws {
+        let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:tmp) }
+        let center=StudioCourseAssistant(workspace:StudioWorkspace(support:{tmp}))
+        try await center.prepareLibrary()
+        let (rt,_)=try await AI08CourseRuntime.configuredDock14(directory:tmp,repository:center.library)
+        center.installTestRuntime12(rt)
+        let dock=center.dock,io=DockFixtureIO12(),host=StudioCourseHost()
+        let voice=CourseVoice12(engine:rt.engine,selection:{rt.selection()},available:{rt.availability},io:io)
+        dock.installTestVoice12(voice)
+        let point=StudioCoursePoint(scene:"my-room",mode:.exploration,phase:.exploration,title:"Today")
+        dock.mount(.init(host:host,point:{point},admit:{true},requiresResume:false,pause:{},hint:nil,shownHint:nil,card:nil))
+        func until(_ p:()->Bool) async {
+            let deadline=Date().addingTimeInterval(5)
+            while !p() && Date()<deadline {await Task.yield()}
+            XCTAssertTrue(p())
+        }
+        dock.open(host.pageID);await until {rt.engine.hasLivePresentation}
+        rt.engine.setSendingConsent(true);voice.startVoice();await until {io.listens==1}
+        let old=try XCTUnwrap(io.input),conversation=try XCTUnwrap(voice.conversationID)
+        dock.collapse()
+        let owner=UUID(),other=UUID(),clip=UUID()
+        io.stuck=true
+        XCTAssertFalse(dock.admitOfflinePractice(owner))
+        io.stuck=false;XCTAssertTrue(dock.admitOfflinePractice(owner));XCTAssertTrue(P43AudioOwnership.enter(owner))
+        XCTAssertFalse(dock.admitOfflinePractice(other));XCTAssertFalse(P43AudioOwnership.enter(other))
+        XCTAssertTrue(P43AudioOwnership.acquire(clip,stop:{P43AudioOwnership.release(clip)}))
+        // Delayed controls from the old dock cannot stop practice output, change
+        // the form, open settings or destroy the original conversation.
+        dock.pauseCourseForQuestion();dock.expand();dock.enterSettings();dock.end();voice.end()
+        XCTAssertTrue(P43AudioOwnership.hasMediaOwner);XCTAssertEqual(dock.form,.ball)
+        XCTAssertFalse(dock.settings);XCTAssertEqual(voice.conversationID,conversation)
+        XCTAssertFalse(P43AudioOwnership.acquire(other,stop:{}));P43AudioOwnership.release(clip)
+        old(.final("old",confident:true));dock.recordingChanged(true);dock.recordingChanged(false)
+        dock.foreground(false);dock.foreground(true);voice.startVoice()
+        for _ in 0..<8 {await Task.yield()}
+        XCTAssertEqual(io.listens,1);XCTAssertEqual(voice.conversationID,conversation)
+        P43AudioOwnership.leave(other);dock.leaveOfflinePractice(other)
+        XCTAssertTrue(P43AudioOwnership.practiceIsAdmitted)
+        // A page may leave while its voluntary recording is finishing a save.
+        // The next page must not stop that owner or take the session from it.
+        var stops=0
+        XCTAssertTrue(P43AudioOwnership.acquire(clip,stop:{stops+=1}))
+        P43AudioOwnership.leave(owner);dock.leaveOfflinePractice(owner)
+        XCTAssertEqual(stops,1);XCTAssertTrue(P43AudioOwnership.hasMediaOwner)
+        XCTAssertFalse(P43AudioOwnership.enter(other))
+        XCTAssertFalse(dock.admitOfflinePractice(other));XCTAssertEqual(stops,1)
+        P43AudioOwnership.release(clip)
+        XCTAssertTrue(dock.admitOfflinePractice(other));XCTAssertTrue(P43AudioOwnership.enter(other))
+        P43AudioOwnership.leave(other);dock.leaveOfflinePractice(other)
+        await until {rt.engine.hasLivePresentation}
+        XCTAssertEqual(io.listens,1);XCTAssertEqual(voice.conversationID,conversation)
+        rt.engine.setSendingConsent(true);voice.resumeVoice();await until {io.listens==2}
+        voice.pause();dock.leave(host.pageID)
+    }
+
     @MainActor func testDockPermissionInactiveBackgroundAndFreshReopen() async throws {
         let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:tmp)}

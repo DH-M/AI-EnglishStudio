@@ -102,7 +102,18 @@ def rules(root):
         raise ValueError("invalid formal course approvals")
     if set(formal) & set(historical):
         raise ValueError("formal course path collides with historical approvals")
-    return historical | formal
+    existing=historical | formal
+    feature=root/"config/p43-speaking-assets.json"
+    if feature.exists():
+        from p43_assets import approved_files
+        added={p.removeprefix("Courses/"):hash_bytes(data) for p,data in approved_files(root).items()
+               if p.startswith("Courses/p43-speaking/")}
+        if not added or added != approvals(feature) or set(added) & set(existing):
+            raise ValueError("offline speaking manifest differs from file approvals")
+        return existing | added
+    if (root/"ios/Resources/Courses/p43-speaking").exists() or (root/"config/phase15-gates.json").exists():
+        raise ValueError("offline speaking approvals missing")
+    return existing
 
 def verify_starter_index(allowed, data):
     if STARTER_MANIFEST not in allowed:

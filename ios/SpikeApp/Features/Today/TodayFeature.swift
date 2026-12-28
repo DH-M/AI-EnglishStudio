@@ -16,6 +16,8 @@ enum P41LandingColors {
 @MainActor
 struct TodayFeature: View {
     var page: P41LandingPage = .today
+    var speakingWorkspace:StudioWorkspace?=nil
+    @State private var hasSpeakingBookmark=false
     @Environment(\.scenePhase) private var scenePhase
     @State private var step: RoomStep?
     @State private var explaining = false
@@ -49,6 +51,13 @@ struct TodayFeature: View {
                 if isToday { todayIntroduction } else { exploreIntroduction }
                 formalEntry(primary:true)
                 guidedControl
+                if isToday, let speakingWorkspace {
+                    NavigationLink(value:StudioRoute.speaking(.init(mode:.guided,source:.today))) {
+                        actionLabel(hasSpeakingBookmark ? "今天试着说一说 · 继续上次" : "今天试着说一说 · 和 Sam 找杯子",icon:"bubble.left.and.bubble.right",primary:false)
+                    }.buttonStyle(.plain).accessibilityIdentifier("p43.entry.today").assistantAvoid12()
+                        .task { hasSpeakingBookmark=(try? await speakingWorkspace.speakingHasValidStoryCheckpoint()) == true }
+
+                }
                 if !isToday {
                     NavigationLink(value:StudioRoute.roomExploreSix) {
                         actionLabel("自由探索 · 点物品查词",icon:"hand.tap",primary:false)

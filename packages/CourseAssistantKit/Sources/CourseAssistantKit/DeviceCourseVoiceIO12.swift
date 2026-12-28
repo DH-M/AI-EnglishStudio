@@ -148,8 +148,10 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
     }
     private func releaseSession() {
         if audioOwned {
-            audioOwned=false
-            try? session.setActive(false,options:.notifyOthersOnDeactivation)
+            do {
+                try session.setActive(false,options:.notifyOthersOnDeactivation)
+                audioOwned=false
+            } catch { /* keep ownership until actual deactivation or a manual retry */ }
         }
     }
     func speak(_ text:String,locale:String,started:@escaping @MainActor ()->Void,
@@ -166,6 +168,10 @@ private func recognize12(_ recognizer:SFSpeechRecognizer, _ request:SFSpeechAudi
             let item=AVSpeechUtterance(string:text); item.voice=voice
             speechItem=item; startSpeech=started; finishSpeech=finished; synth.speak(item)
         } catch { stop(); throw error }
+    }
+    var offlinePracticeQuiescent: Bool {
+        !tapInstalled && bridge == nil && task == nil && !(engine?.isRunning ?? false)
+            && !synth.isSpeaking && !synth.isPaused && speechItem == nil && !audioOwned
     }
     func stop() {
         speechItem=nil; startSpeech=nil; finishSpeech=nil

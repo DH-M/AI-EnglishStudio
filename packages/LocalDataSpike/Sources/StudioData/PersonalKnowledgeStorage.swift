@@ -69,7 +69,7 @@ extension StudioDatabase {
     }
 
     private static func ensureKnowledgeVersion(_ db: Database) throws {
-        guard try Int.fetchOne(db, sql: "PRAGMA user_version") == 6,
+        guard let v=try Int.fetchOne(db, sql: "PRAGMA user_version"), v==6 || v==7,
               try Int.fetchOne(db, sql: "PRAGMA application_id") == StudioSchema.applicationID else {
             throw StoreError.unsupportedSchema
         }

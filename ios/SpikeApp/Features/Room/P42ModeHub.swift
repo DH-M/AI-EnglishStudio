@@ -8,10 +8,16 @@ enum P42RoomMode:String,CaseIterable,Identifiable {
     case .listening:return "听力互动";case .guidedSpeech:return "情景口语";case .freeSpeech:return "自由口语";case .explore:return "自由探索"} }
     var detail:String { switch self {
     case .listening:return "听单词点物品，听句子做动作"
-    case .guidedSpeech:return "跟着 Sam 练，每题停下对照示范"
-    case .freeSpeech:return "你来发起，在房间里连续问答"
+    case .guidedSpeech:return "帮 Sam 找杯子，也可以只听故事"
+    case .freeSpeech:return "看图自己说，可按需听示范"
     case .explore:return "点物品，查词、听发音和例句"} }
-    static let released:[Self]=[.listening,.explore]
+    static let released:[Self]=[.listening,.guidedSpeech,.freeSpeech,.explore]
+    var destination:StudioRoute { switch self {
+    case .listening: return .listeningMenu
+    case .guidedSpeech: return .speaking(.init(mode:.guided,source:.hub))
+    case .freeSpeech: return .speaking(.init(mode:.free,source:.hub))
+    case .explore: return .roomExploreSix
+    } }
 }
 
 @MainActor struct P42ModeHub:View {
@@ -118,7 +124,7 @@ enum P42RoomRead {
                 ForEach(Array(rows.enumerated()),id:\.element.id) { index,mode in
                     if previewOnly {row(mode,index:index)}
                     else {
-                        NavigationLink(value:mode == .listening ? StudioRoute.listeningMenu : .roomExploreSix) {row(mode,index:index)}
+                        NavigationLink(value:mode.destination) {row(mode,index:index)}
                             .buttonStyle(.plain).accessibilityIdentifier("p42h.mode."+mode.id)
                     }
                 }

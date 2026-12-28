@@ -18,7 +18,7 @@ class FormalCourseTests(unittest.TestCase):
         counts=v.audit(ROOT)
         self.assertEqual((counts['core'],counts['objects'],counts['cards']),(4,6,6))
         self.assertGreaterEqual(counts['extensions'],6)
-        self.assertEqual(sum(not p.startswith('p42-formal/') for p in self.allow),50)
+        self.assertEqual(sum(not p.startswith(('p42-formal/','p43-speaking/')) for p in self.allow),50)
         prior=v.parse((ROOT/'config/p420-r2-kristin-provenance.json').read_bytes())
         for w in prior['clips']:
             row=next(x for x in self.doc['audio'] if x['path']==w['approvedPath'])

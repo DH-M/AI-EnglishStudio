@@ -24,6 +24,7 @@ import XCTest
                finished:@escaping @MainActor (Bool)->Void) throws {
         speech.append(text); starts.append(started); dones.append(finished)
     }
+    var offlinePracticeQuiescent = true
     func stop() { stops += 1 }
 }
 @MainActor private final class VoiceWire12: AI08TextProvider {
@@ -77,6 +78,78 @@ import XCTest
 }
 
 @MainActor final class CourseVoice12Tests: XCTestCase {
+    func testOfflinePracticePendingPermissionCannotStartOrAutoRebind() async throws {
+        let f=VoiceFixture12(),v=f.voice,owner=UUID()
+        f.io.delayAuthorization=true;v.startVoice()
+        await f.until { f.io.pendingAuthorization != nil }
+        let session=try XCTUnwrap(v.conversationID)
+        XCTAssertTrue(v.pauseForOfflinePractice(owner))
+        f.io.pendingAuthorization?();f.io.pendingAuthorization=nil
+        v.setCourseAudio(true);v.setCourseAudio(false)
+        v.setRecordingBusy(true);v.setRecordingBusy(false)
+        v.setForeground(false);v.setForeground(true)
+        v.contextWillChange();v.contextDidChange();v.startVoice()
+        for _ in 0..<8 {await Task.yield()}
+        XCTAssertEqual(f.io.authCount,1)
+        XCTAssertEqual(f.io.reads.count,0);XCTAssertTrue(f.wire.calls.isEmpty)
+        XCTAssertEqual(v.conversationID,session)
+        v.releaseOfflinePractice(owner);v.contextDidChange()
+        for _ in 0..<8 {await Task.yield()}
+        XCTAssertEqual(f.io.reads.count,0)
+        f.io.delayAuthorization=false
+        v.resumeVoice();await f.until { f.io.reads.count==1 }
+    }
+
+    func testOfflinePracticeRequiresRealStopReceiptAndIgnoresLateVoice() async throws {
+        let f=VoiceFixture12(),v=f.voice,owner=UUID()
+        let read=try await f.start(),session=try XCTUnwrap(v.conversationID)
+        f.io.offlinePracticeQuiescent=false
+        XCTAssertFalse(v.pauseForOfflinePractice(owner))
+        XCTAssertFalse(v.pauseForOfflinePractice(UUID()))
+        read(.partial("old"));read(.final("old",confident:true));v.finishTurn()
+        XCTAssertTrue(f.wire.calls.isEmpty)
+        f.io.offlinePracticeQuiescent=true
+        XCTAssertTrue(v.pauseForOfflinePractice(owner))
+        v.releaseOfflinePractice(UUID());v.startVoice()
+        XCTAssertEqual(f.io.reads.count,1)
+        v.releaseOfflinePractice(owner)
+        v.setRecordingBusy(true);v.setRecordingBusy(false)
+        for _ in 0..<8 {await Task.yield()}
+        XCTAssertEqual(v.conversationID,session);XCTAssertEqual(f.io.reads.count,1)
+        v.resumeVoice();await f.until { f.io.reads.count==2 }
+        // Enter again when the learner had already paused the original teacher.
+        v.pause();let before=f.io.authCount
+        XCTAssertTrue(v.pauseForOfflinePractice(owner));v.releaseOfflinePractice(owner)
+        v.setForeground(false);v.setForeground(true);v.contextWillChange();v.contextDidChange()
+        for _ in 0..<8 {await Task.yield()}
+        XCTAssertEqual(f.io.authCount,before);XCTAssertEqual(f.io.reads.count,2)
+        XCTAssertEqual(v.conversationID,session);XCTAssertTrue(f.wire.calls.isEmpty)
+    }
+
+    func testOfflinePracticeCancelsReplyAndSpeechWithoutEndingConversation() async throws {
+        let f=VoiceFixture12(),v=f.voice,owner=UUID()
+        let read=try await f.start(); f.submit("What is this?",using:read)
+        await f.until {f.wire.calls.count==1}
+        let session=try XCTUnwrap(v.conversationID)
+        XCTAssertTrue(v.pauseForOfflinePractice(owner))
+        f.wire.complete(0,"late")
+        for _ in 0..<12 {await Task.yield()}
+        XCTAssertTrue(f.io.speech.isEmpty);XCTAssertEqual(f.io.reads.count,1)
+        XCTAssertEqual(v.conversationID,session)
+        v.releaseOfflinePractice(owner)
+        for _ in 0..<8 {await Task.yield()}
+        XCTAssertEqual(f.io.reads.count,1)
+        v.resumeVoice();await f.until {f.io.reads.count==2}
+        f.submit("Next?",using:try XCTUnwrap(f.io.reads.last));await f.until {f.wire.calls.count==2}
+        f.wire.complete(1,"answer");await f.until {!f.io.dones.isEmpty}
+        try XCTUnwrap(f.io.starts.last)()
+        XCTAssertTrue(v.pauseForOfflinePractice(owner))
+        try XCTUnwrap(f.io.dones.last)(true);v.setCourseAudio(true);v.setCourseAudio(false)
+        try? await Task.sleep(nanoseconds:350_000_000)
+        XCTAssertEqual(f.io.reads.count,2);XCTAssertEqual(v.conversationID,session)
+        v.releaseOfflinePractice(owner)
+    }
+
     func testTwoHandsFreeTurnsWaitForCompletedReplyThenSpeechFinishBeforeMicRearms() async throws {
         let f=VoiceFixture12(), v=f.voice
         let r=try await f.start(); let id=try XCTUnwrap(v.conversationID)

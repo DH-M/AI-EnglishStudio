@@ -229,7 +229,7 @@ class FocusedModes(unittest.TestCase):
         self.assertTrue(set(f.STEPS)<={s["name"] for s in jobs["focused"]["steps"]})
         shell=(ROOT/"scripts/ci-p0-ios.sh").read_text()
         focused=shell.split("\n  focused)")[1].split("\n  simulator)")[0]
-        self.assertIn('phase12_focused.py selectors',focused);self.assertIn('"-only-testing:$test"',focused)
+        self.assertIn('scoped=scripts/phase12_focused.py',focused);self.assertIn('python3 "$scoped" selectors',focused);self.assertIn('"-only-testing:$test"',focused)
         self.assertNotIn("-skip-testing",shell);self.assertNotIn("-only-testing",shell.split("\n  simulator)")[1])
         self.assertNotIn("reset",focused);self.assertNotIn("retry",focused.lower())
         for name in f.SHOTS[f.SWITCH]:

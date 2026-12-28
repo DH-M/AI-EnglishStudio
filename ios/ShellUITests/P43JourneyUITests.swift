@@ -68,6 +68,7 @@ final class P43JourneyUITests:XCTestCase {
         tap(a,"p43.entry.today");see(a,"p43.landing");noKey(a);snap(a,"P43-TodayEntry")
         tap(a,"p43.startStory");see(a,"p43.task.s06a")
         primary(a);see(a,"p43.task.s06b");primary(a);see(a,"p43.task.s06Transfer")
+        XCTAssertEqual(reveal(a,"p43.scene.book").value as? String,"Sam 正指向这里")
         snap(a,"P43-S06-FirstTry")
         primary(a);see(a,"p43.task.s07a");primary(a);tap(a,"p43.pick.book")
         XCTAssertTrue(see(a,"p43.notice").label.contains("再听"));see(a,"p43.task.s07a")
@@ -97,10 +98,13 @@ final class P43JourneyUITests:XCTestCase {
         XCTAssertTrue(ans.label.contains("chair"));snap(a,"P43-S08-Answer")
         tap(a,"p43.end");see(a,"p43.recap")
         XCTAssertFalse(a.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","找到了杯子")).firstMatch.exists)
+        tap(a,"p43.newLanding");tap(a,"p43.exercises");tap(a,"p43.exercise.G10");see(a,"p43.task.exercise")
+        tap(a,"p43.more");tap(a,"p43.more.object");tap(a,"p43.replaceObject.book")
+        XCTAssertTrue(reveal(a,"p43.taskPrompt").label.contains("书"));noAnswer(a,["It’s on the chair."])
     }
     @MainActor func testFreeDirectAndRehearsalRetargetAcrossLayouts() {
         let a=launch();hub(a,free:true);tap(a,"p43.direct");see(a,"p43.task.free")
-        _=reveal(a,"p43.free.local");snap(a,"P43-DirectTalk");tap(a,"p43.end");see(a,"p43.recap")
+        _=reveal(a,"p43.free.local");snap(a,"P43-DirectTalk");primary(a);XCTAssertTrue(reveal(a,"p43.direction").label.contains("东西"));tap(a,"p43.end");see(a,"p43.recap")
         tap(a,"p43.newLanding");tap(a,"p43.topic.F04");tap(a,"p43.start.F04.1")
         tap(a,"p43.ways");tap(a,"p43.style.rehearsal");see(a,"p43.rehearsal")
         tap(a,"p43.propose.book");noAnswer(a,["It’s on the chair."]);tap(a,"p43.confirm")
@@ -116,15 +120,25 @@ final class P43JourneyUITests:XCTestCase {
     @MainActor func testCardEntryAndFreeStoryReturn() {
         let a=launch(),tab=a.tabBars.buttons["探索"]
         XCTAssertTrue(tab.waitForExistence(timeout:12));tab.tap();tap(a,"p42h.explore.direct")
-        tap(a,"p42f.object.book");see(a,"p42f.word.word-book.play");tap(a,"p43.entry.card")
+        tap(a,"p42f.object.book");see(a,"p42f.word.word-book.play");tap(a,"p42f.word.see-book.play")
+        let actuallyStarted=a.staticTexts.containing(NSPredicate(format:"label BEGINSWITH %@","随包示范 · ")).firstMatch
+        XCTAssertTrue(actuallyStarted.waitForExistence(timeout:8),"The bundled example must actually start before using the card.")
+        tap(a,"p43.entry.card")
         if el(a,"p43.acceptLayout").waitForExistence(timeout:1){tap(a,"p43.acceptLayout")}
         see(a,"p43.task.free");let object=reveal(a,"p43.free.object");XCTAssertTrue(object.label.contains("书"))
+        XCTAssertTrue(reveal(a,"p43.entry.exampleOffered").label.contains("词卡已提供本题"))
         snap(a,"P43-CardEntry");tap(a,"p43.changeTopic");tap(a,"p43.topic.F06");tap(a,"p43.start.F06.2")
+        XCTAssertFalse(el(a,"p43.entry.exampleOffered").exists,"An old card must not disclose a new topic's example.")
         tap(a,"p43.ways");tap(a,"p43.length.sequence")
         _=reveal(a,"p43.sequence");snap(a,"P43-F06-Sequence")
-        tap(a,"p43.more");tap(a,"p43.more.bookmark");tap(a,"p43.back")
+        tap(a,"p43.end");see(a,"p43.recap");tap(a,"p43.bookmark")
+        XCTAssertTrue(reveal(a,"p43.bookmark.receipt").label.contains("已保存"));tap(a,"p43.recap.back")
         let returned=reveal(a,"p42f.word.word-book.play");XCTAssertTrue(returned.isHittable)
         XCTAssertFalse(el(a,"p43.task.free").exists)
+        a.terminate();a.launch();hub(a,free:true);tap(a,"p43.savedTopic")
+        XCTAssertTrue(see(a,"p43.task.free").label.contains("小故事"));tap(a,"p43.end");tap(a,"p43.newLanding")
+        tap(a,"p43.clearBookmark");XCTAssertTrue(reveal(a,"p43.bookmark.receipt").label.contains("已移除"))
+        XCTAssertFalse(el(a,"p43.savedTopic").exists)
     }
     @MainActor func testRecapEntryReturnsToOriginalListeningSummary() {
         let a=launch(),tab=a.tabBars.buttons["探索"]

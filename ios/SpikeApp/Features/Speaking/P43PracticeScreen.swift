@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum P43UILayer:String,Identifiable { case help, more, topics, layouts, objects, room, clips, ways, exercises, phrases
+enum P43UILayer:String,Identifiable { case help, more, topics, layouts, objects, newObject, room, clips, unfinished, ways, exercises, phrases
     var id:String {rawValue}
 }
 enum P43UIHelpPage { case home, word, saying, hearing }
@@ -29,7 +29,9 @@ extension View {
     @State var promptRecordingChoice=false
     @State var deleting:UUID?
     @State var promptDeletion=false
+    @State var deletingUnfinished=false
     @State var chosenTopic:String?
+    @State var usageObject:String?
     @State var caption=true
     @State var mainViewport=CGRect.zero
     @State var sheetViewport=CGRect.zero
@@ -51,6 +53,9 @@ extension View {
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:13) {
                         Color.clear.frame(height:1).id("top").accessibilityHidden(true)
+                        if m.loaded && !isRecap && m.media.clips.contains(where:{["recoverable","unfinished"].contains($0.state)}) {
+                            action("有未完成的录音保存 · 查看或处理","tray","p43.unfinished"){layer = .unfinished}.disabled(busy)
+                        }
                         if !m.loaded { ProgressView("准备本地练习") }
                         else if !pictureOK {
                             Text("这幅练习图暂时不可用。原课程布局和记录未改变。").accessibilityIdentifier("p43.missingLayout")
@@ -60,6 +65,7 @@ extension View {
                         } else if isLanding {landing}
                         else if isRecap {recap}
                         else {practice}
+                        if let receipt=m.bookmarkReceipt {Text(receipt).font(.footnote).accessibilityIdentifier("p43.bookmark.receipt")}
                         if let n=m.storeWarning {
                             Text(n).font(.footnote).accessibilityIdentifier("p43.readOnly")
                             action("重试本地存储","arrow.clockwise","p43.retryStorage"){m.retryStorage()}
@@ -85,11 +91,12 @@ extension View {
             }
         }
         .task {await m.appear()}
-        .onDisappear {m.disappear()}
-        .onChange(of:scenePhase){_,v in if v == .background { m.background();request=nil;promptRecordingChoice=false } }
+         .onDisappear {m.disappear()}
+        .onChange(of:m.media.clips){_,_ in m.refreshMediaFacts(for:l.sessionID)}
+        .onChange(of:scenePhase){_,v in if v == .background {m.background();request=nil;promptRecordingChoice=false} else if v == .active {m.refreshMediaFacts(for:l.sessionID)} }
         .sheet(item:$layer,onDismiss:{
             if l.helpOpen {m.send(.closeHelp)}
-            helpPage = .home;chosenTopic=nil
+            helpPage = .home;chosenTopic=nil;usageObject=nil
         }) { value in sheetBody(value) }
         .confirmationDialog(recording ? "仍在录音" : "本段还没保存",isPresented:$promptRecordingChoice,titleVisibility:.visible) {
             if recording {
@@ -129,6 +136,7 @@ extension View {
         else if l.node == .s07a || l.node == .s08b || ["G09","G13"].contains(l.exerciseID ?? "") {m.send(.find(object))}
         else {m.send(.selectObject(object))}
     }
+    func lookupWord(_ id:String) {usageObject=nil;m.send(.help(.word,object:id))}
     func allowedLayout(_ layout:P43LayoutID)->Bool {m.assets.pictures[layout.rawValue] != nil}
     func canStartExercise(_ g:P43Exercise)->Bool {
         var required=[g.promptLine].compactMap{$0}

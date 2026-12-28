@@ -43,7 +43,9 @@ GATE_FILES = ("config/p1-required-xctests.json", "config/p2-required-host-tests.
               "config/p420-r2-kristin-provenance.json", "config/p42-formal-assets.json", "config/course-ai-legacy-floor.json",
               "ios/ResourcesSupport/CourseBuildInfo.plist", "ios/project.yml",
               "scripts/course_ai_identity.py","config/course-ai-ios-targets.json","packages/CourseAssistantKit/Checks/native-cases.json",
-              "config/testing/personal-knowledge-v5-extension.sql","config/testing/listening-v4-state.sql")
+              "config/testing/personal-knowledge-v5-extension.sql","config/testing/listening-v4-state.sql",
+              "config/p43-speaking-assets.json","config/phase15-gates.json","scripts/p43_assets.py",
+              "scripts/p43_asset_edition.json","scripts/phase15_ci.py","scripts/phase15_package.py")
 # Extract the authoritative list without invoking the simulator script's main().
 import runpy
 SCREENSHOTS = set(runpy.run_path(str(ROOT / "scripts/p42-snapshots.py"))["NAMES"])

@@ -9,7 +9,7 @@ import SwiftUI
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("p43.landing")
             Text(m.mode == .guided ? "你可以直接说，也可以只听。Sam 按你选择的情节回应，不判断你说得对不对。":"离线自练 · 不自动听你说话。看图自己说，可按需听示范。")
             if let p=m.assets.pictures[l.layout.rawValue],let url=m.assets.images[p.id] {
-                P43UIRoom(picture:p,imageURL:url,highlighted:nil,select:{_ in},interactive:false)
+                P43UIRoom(picture:p,artwork:url,highlighted:nil,select:{_ in},interactive:false)
                     .frame(maxHeight:176,alignment:.leading).accessibilityHidden(true)
             }
             if m.mode == .guided {
@@ -54,7 +54,7 @@ import SwiftUI
         Text(verbatim:nodeTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("p43.task."+l.node.rawValue)
         Text(verbatim:taskPrompt).fixedSize(horizontal:false,vertical:true).accessibilityIdentifier("p43.taskPrompt")
         if let p=m.assets.pictures[l.layout.rawValue],let url=m.assets.images[p.id] {
-            P43UIRoom(picture:p,imageURL:url,highlighted:highlightedObject,select:openObject,interactive:!busy && !l.listenOnly)
+            P43UIRoom(picture:p,artwork:url,highlighted:highlightedObject,select:openObject,interactive:!busy && !l.listenOnly,highlightedHint:referenceHint)
                 .frame(maxHeight:type.isAccessibilitySize ? 170 : 260).frame(maxWidth:.infinity)
             HStack {
                 action("放大或选物","viewfinder","p43.zoom"){layer = .room}
@@ -74,7 +74,7 @@ import SwiftUI
                 action("藏起来，自己再说","eye.slash","p43.hide"){m.send(.hideExample)}
             }
             HStack {
-                if l.lastLineID != nil || l.questionID != nil {action("重新听","arrow.counterclockwise","p43.replay"){m.send(.repeatLast)}}
+                if l.canReplay {action("重新听","arrow.counterclockwise","p43.replay"){m.send(.repeatLast)}}
                 action(l.slow ? "0.8× 慢速":"1× 原速","speedometer","p43.speed"){m.send(.setSlow(!l.slow))}
             }.disabled(busy)
             if l.facts.contains(where:{ $0.scope.taskID==l.scope.taskID && $0.helpKind=="word" }) {
@@ -84,46 +84,23 @@ import SwiftUI
     }
     var highlightedObject:String? {
         if l.listenOnly {return nil}
-        switch l.node {case .s06a:return l.active == nil ? nil : "cup";case .s06Transfer:return l.active == nil ? nil : "book"
+        switch l.node {case .s06a:return l.active == nil ? nil : "cup";case .s06Transfer:return "book";case .exercise where l.exerciseID=="G02":return "book"
         case .free:return l.objectID;default:return nil}
     }
-    var nodeTitle:String {
-        if l.listenOnly{return "听 Sam 和学习者示范"}
-        switch l.node {
-        case .s06a,.s06b,.s06Transfer:return "第一幕 · 你看见了什么？"
-        case .s07a,.s07d,.s07c,.s07f:return "第二幕 · 帮 Sam 找杯子"
-        case .s08a,.s08b,.s08Thanks:return "第三幕 · 换你问 Sam"
-        case .exercise:return P43Content.exercise(l.exerciseID ?? "")?.title ?? "自选练习"
-        case .free:return P43Content.topic(l.topicID)?.title ?? "直接开口"
-        default:return "My Room"
-        }
-    }
-    var taskPrompt:String {
-        if l.listenOnly{return "这是示范角色之间的对话，你可以在任一句停下。"}
-        switch l.node {
-        case .s06a:return "听 Sam 说，再跟着说。只说一个词也可以。"
-        case .s06b:return "试着把看见的东西连成一句。"
-        case .s06Transfer:return "看看 Sam 指的东西，先自己说一遍。"
-        case .s07a:return "Sam 找不到一样东西。你可以先说，再在图上指给他看。"
-        case .s07d:return "Sam 想知道杯子的位置。说说它在哪儿，一个词也可以。"
-        case .s07c:return "听听 Sam 找到杯子时说了什么。"
-        case .s07f:return "Sam 在谢谢你帮他找到杯子。想回应就试试。"
-        case .s08a:return "你的书找不到了。先试着问 Sam，再确认你想问的事。"
-        case .s08b:return "听 Sam 按这幅图回答。想指出书来，就点图中的书。"
-        case .s08Thanks:return "想谢谢 Sam 吗？也可以直接结束。"
-        case .exercise:return P43Content.exercise(l.exerciseID ?? "")?.prompt ?? "看看画面，自己试着说。"
-        case .free:
-            if let t=P43Content.topic(l.topicID),t.starts.indices.contains(l.startIndex) {return t.starts[l.startIndex]+"。用自己的话说，想停就停。"}
-            return "选一样东西或直接讲。不用录音，不设倒计时。"
-        default:return "看看房间。"
-        }
-    }
+    var referenceHint:String? {l.node == .s06Transfer || (l.node == .exercise && l.exerciseID=="G02") ? "Sam 正指向这里" : nil}
+    var nodeTitle:String {l.listenOnly ? "听 Sam 和学习者示范" : l.publicTitle}
+    var taskPrompt:String {l.listenOnly ? "这是示范角色之间的对话，你可以在任一句停下。" : l.publicPrompt}
     var guidedPanel:some View {
         VStack(alignment:.leading,spacing:8) {
             speaker("和 Sam 练习")
             if [.s08a,.s08Thanks].contains(l.node) || (l.node == .exercise && ["G17","G18","G19","G20","G21","G23","G24"].contains(l.exerciseID ?? "")) {
                 status("Sam 只按你明确选择的意思回应。","p43.explicitOnly")
                 guidedIntent
+                if l.facts.contains(where:{$0.kind=="selfReport" && $0.scope==l.scope}) {status("已记下你的开口标记，尚未替你提问。","p43.markedSpeech")}
+            }
+            if l.exerciseID=="G07" {
+                Text(l.pairObjects.isEmpty ? "任选两样：点图中物品，也可打开选择列表。" : "已选："+l.pairObjects.map(P43Content.name).joined(separator:"、"))
+                    .accessibilityIdentifier("p43.chosenPair")
             }
             action(strengthName(l.strength)+" · 切换方式","slider.horizontal.3","p43.strength"){ layer = .ways }.disabled(busy)
         }
@@ -150,6 +127,9 @@ import SwiftUI
         VStack(alignment:.leading,spacing:8) {
             status("自己说的话只属于你。设备不会判断你说了什么。","p43.free.local")
             if let object=l.objectID {status("这次想说："+P43Content.name(object),"p43.free.object")}
+            if l.facts.contains(where:{$0.kind=="entryExposure" && $0.scope==l.scope}) {
+                status("刚才的词卡已提供本题的参考说法。现在可以自己试试。","p43.entry.exampleOffered")
+            }
             if l.style == .rehearsal {
                 Text("和 Sam 排演 · 按选择回应").font(.headline).accessibilityIdentifier("p43.rehearsal")
                 if l.topicID == "F05" {action("请 Sam 帮忙","person.2","p43.propose.help"){requestRehearsal(.requestHelp)}}
@@ -172,6 +152,7 @@ import SwiftUI
                     .font(.body.weight(.medium)).accessibilityIdentifier("p43.direction")
                 action("给我另一个方向","sparkles","p43.inspire"){m.send(.inspire)}
             }
+            if l.style == .solo,let text=l.directionText,l.direction>=0 || l.topicID==nil {Text(verbatim:text).font(.body.weight(.medium)).accessibilityIdentifier("p43.direction")}
             if l.length == .sequence {Text("先介绍 → 加位置 → 说用途或感受").accessibilityIdentifier("p43.sequence")}
             action("换练习方式或提示长度","slider.horizontal.3","p43.ways"){layer = .ways}
             action("换话题","square.grid.2x2","p43.changeTopic"){handle(.topics)}

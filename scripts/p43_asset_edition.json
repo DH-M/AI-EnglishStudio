@@ -1,0 +1,709 @@
+{
+  "edition": 1,
+  "lines": [
+    {
+      "id": "W01",
+      "text": "Cup.",
+      "voice": "Kristin",
+      "origin": "p42-v3",
+      "originID": "word-cup",
+      "path": "p420-listening/word-cup-kristin-r2-v1.m4a"
+    },
+    {
+      "id": "W02",
+      "text": "Book.",
+      "voice": "Kristin",
+      "origin": "p42-v3",
+      "originID": "word-book",
+      "path": "p420-listening/word-book-kristin-r2-v1.m4a"
+    },
+    {
+      "id": "W03",
+      "text": "Desk.",
+      "voice": "Kristin",
+      "origin": "p42-v3",
+      "originID": "word-desk",
+      "path": "p420-listening/word-desk-kristin-r2-v1.m4a"
+    },
+    {
+      "id": "W04",
+      "text": "Chair.",
+      "voice": "Kristin",
+      "origin": "p42-v3",
+      "originID": "word-chair",
+      "path": "p42-formal/audio/word-chair.m4a"
+    },
+    {
+      "id": "W05",
+      "text": "Window.",
+      "voice": "Kristin",
+      "origin": "p42-v3",
+      "originID": "word-window",
+      "path": "p42-formal/audio/word-window.m4a"
+    },
+    {
+      "id": "W06",
+      "text": "Picture.",
+      "voice": "Kristin",
+      "origin": "p42-v3",
+      "originID": "word-picture",
+      "path": "p42-formal/audio/word-picture.m4a"
+    },
+    {
+      "id": "W07",
+      "text": "Pen.",
+      "voice": "Kristin",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "path": "p43-speaking/audio/w07.m4a"
+    },
+    {
+      "id": "W08",
+      "text": "Notebook.",
+      "voice": "Kristin",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "path": "p43-speaking/audio/w08.m4a"
+    },
+    {
+      "id": "W09",
+      "text": "Bag.",
+      "voice": "Kristin",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "path": "p43-speaking/audio/w09.m4a"
+    },
+    {
+      "id": "W10",
+      "text": "Pencil.",
+      "voice": "Kristin",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "path": "p43-speaking/audio/w10.m4a"
+    },
+    {
+      "id": "W11",
+      "text": "Lamp.",
+      "voice": "Kristin",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "path": "p43-speaking/audio/w11.m4a"
+    },
+    {
+      "id": "W12",
+      "text": "Clock.",
+      "voice": "Kristin",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "path": "p43-speaking/audio/w12.m4a"
+    },
+    {
+      "id": "P01",
+      "text": "A cup.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "a-cup",
+      "path": "p41-room/cup.m4a"
+    },
+    {
+      "id": "P02",
+      "text": "A book.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "a-book",
+      "path": "p41-room/book.m4a"
+    },
+    {
+      "id": "P03",
+      "text": "A desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "a-desk",
+      "path": "p41-room/desk.m4a"
+    },
+    {
+      "id": "P04",
+      "text": "A chair.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p04.m4a"
+    },
+    {
+      "id": "P05",
+      "text": "On the desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "on-desk",
+      "path": "p420-listening/on-desk.m4a"
+    },
+    {
+      "id": "P06",
+      "text": "On the chair.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "on-chair",
+      "path": "p42-formal/audio/on-chair.m4a"
+    },
+    {
+      "id": "P07",
+      "text": "Under the desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "under-desk",
+      "path": "p42-formal/audio/under-desk.m4a"
+    },
+    {
+      "id": "P08",
+      "text": "On the wall.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "on-wall",
+      "path": "p42-formal/audio/on-wall.m4a"
+    },
+    {
+      "id": "P09",
+      "text": "I see …",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p09.m4a"
+    },
+    {
+      "id": "P10",
+      "text": "It’s …",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p10.m4a"
+    },
+    {
+      "id": "P11",
+      "text": "A pen.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p11.m4a"
+    },
+    {
+      "id": "P12",
+      "text": "A notebook.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p12.m4a"
+    },
+    {
+      "id": "P13",
+      "text": "My cup?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p13.m4a"
+    },
+    {
+      "id": "P14",
+      "text": "My book?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p14.m4a"
+    },
+    {
+      "id": "P15",
+      "text": "My notebook?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p15.m4a"
+    },
+    {
+      "id": "P16",
+      "text": "A cup and a book.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p16.m4a"
+    },
+    {
+      "id": "P17",
+      "text": "Help, please.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p17.m4a"
+    },
+    {
+      "id": "P18",
+      "text": "Again, please.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/p18.m4a"
+    },
+    {
+      "id": "Q01",
+      "text": "What can you see?",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "what-see",
+      "path": "p43-speaking/audio/q01.m4a"
+    },
+    {
+      "id": "Q02",
+      "text": "A book or a cup?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q02.m4a"
+    },
+    {
+      "id": "Q03",
+      "text": "Where’s my cup?",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "wheres-cup",
+      "path": "p43-speaking/audio/q03.m4a"
+    },
+    {
+      "id": "Q04",
+      "text": "Oh, there it is!",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "oh-there",
+      "path": "p43-speaking/audio/q04.m4a"
+    },
+    {
+      "id": "Q05",
+      "text": "Where is it?",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "where-is-it",
+      "path": "p43-speaking/audio/q05.m4a"
+    },
+    {
+      "id": "Q06",
+      "text": "Thank you!",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "thank-you",
+      "path": "p43-speaking/audio/q06.m4a"
+    },
+    {
+      "id": "Q07",
+      "text": "You’re welcome.",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "welcome-reply",
+      "path": "p43-speaking/audio/q07.m4a"
+    },
+    {
+      "id": "Q08",
+      "text": "Your turn!",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q08.m4a"
+    },
+    {
+      "id": "Q09",
+      "text": "Where’s my book?",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "wheres-book",
+      "path": "p43-speaking/audio/q09.m4a"
+    },
+    {
+      "id": "Q10",
+      "text": "It’s on the chair.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q10.m4a"
+    },
+    {
+      "id": "Q11",
+      "text": "It’s on the desk.",
+      "voice": "Sam",
+      "origin": "approved-prototype-import",
+      "originID": "its-on-desk",
+      "path": "p43-speaking/audio/q11.m4a"
+    },
+    {
+      "id": "Q12",
+      "text": "It’s under the desk.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q12.m4a"
+    },
+    {
+      "id": "Q13",
+      "text": "Where’s the book?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q13.m4a"
+    },
+    {
+      "id": "Q14",
+      "text": "Here it is.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q14.m4a"
+    },
+    {
+      "id": "Q15",
+      "text": "Sure. What are you looking for?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q15.m4a"
+    },
+    {
+      "id": "Q16",
+      "text": "Yes, it is.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q16.m4a"
+    },
+    {
+      "id": "Q17",
+      "text": "No, it isn’t.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/q17.m4a"
+    },
+    {
+      "id": "Q18",
+      "text": "There it is!",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "there-it-is",
+      "path": "p42-formal/audio/there-it-is.m4a"
+    },
+    {
+      "id": "E01",
+      "text": "I see a cup.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "i-see-cup",
+      "path": "starter-en/assets/audio/i-see-a-cup.m4a"
+    },
+    {
+      "id": "E02",
+      "text": "I see a book.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "see-book",
+      "path": "p42-formal/audio/see-book.m4a"
+    },
+    {
+      "id": "E03",
+      "text": "I see a desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "see-desk",
+      "path": "p42-formal/audio/see-desk.m4a"
+    },
+    {
+      "id": "E04",
+      "text": "I sit on the chair.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "sit-chair",
+      "path": "p42-formal/audio/sit-chair.m4a"
+    },
+    {
+      "id": "E05",
+      "text": "Light comes through the window.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "light-window",
+      "path": "p42-formal/audio/light-window.m4a"
+    },
+    {
+      "id": "E06",
+      "text": "I see a picture on the wall.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "see-picture",
+      "path": "p42-formal/audio/see-picture.m4a"
+    },
+    {
+      "id": "E07",
+      "text": "I see a cup and a book.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e07.m4a"
+    },
+    {
+      "id": "E08",
+      "text": "I write with a pen.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e08.m4a"
+    },
+    {
+      "id": "E09",
+      "text": "The cup is on the chair.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "cup-is-on-chair",
+      "path": "p42-formal/audio/cup-is-on-chair.m4a"
+    },
+    {
+      "id": "E10",
+      "text": "The cup is on the desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "cup-is-on-desk",
+      "path": "starter-en/assets/audio/the-cup-is-on-the-desk.m4a"
+    },
+    {
+      "id": "E11",
+      "text": "The cup is under the desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "cup-is-under-desk",
+      "path": "p42-formal/audio/cup-is-under-desk.m4a"
+    },
+    {
+      "id": "E12",
+      "text": "The book is on the chair.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "book-is-on-chair",
+      "path": "p42-formal/audio/book-is-on-chair.m4a"
+    },
+    {
+      "id": "E13",
+      "text": "The book is under the desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "book-is-under-desk",
+      "path": "p42-formal/audio/book-is-under-desk.m4a"
+    },
+    {
+      "id": "E14",
+      "text": "The book is on the desk.",
+      "voice": "Sam",
+      "origin": "p42-v3",
+      "originID": "book-is-on-desk",
+      "path": "p420-listening/book-is-on-desk.m4a"
+    },
+    {
+      "id": "E15",
+      "text": "The pen is on the desk.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e15.m4a"
+    },
+    {
+      "id": "E16",
+      "text": "You’re welcome, Sam.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e16.m4a"
+    },
+    {
+      "id": "E17",
+      "text": "Can you help me?",
+      "voice": "Sam",
+      "origin": "approved-prototype-in-bundle",
+      "originID": "help",
+      "path": "p41-room/help.m4a"
+    },
+    {
+      "id": "E18",
+      "text": "Is my book on the chair?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e18.m4a"
+    },
+    {
+      "id": "E19",
+      "text": "Is my cup on the desk?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e19.m4a"
+    },
+    {
+      "id": "E20",
+      "text": "Can you say that again?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e20.m4a"
+    },
+    {
+      "id": "E21",
+      "text": "Where’s my notebook?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e21.m4a"
+    },
+    {
+      "id": "E22",
+      "text": "Thank you, Sam.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/e22.m4a"
+    },
+    {
+      "id": "D01",
+      "text": "Welcome to my room.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d01.m4a"
+    },
+    {
+      "id": "D02",
+      "text": "This is my desk.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d02.m4a"
+    },
+    {
+      "id": "D03",
+      "text": "Look at the window.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d03.m4a"
+    },
+    {
+      "id": "D04",
+      "text": "I like the light.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d04.m4a"
+    },
+    {
+      "id": "D05",
+      "text": "I drink from this cup.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d05.m4a"
+    },
+    {
+      "id": "D06",
+      "text": "I have a pen and a notebook.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d06.m4a"
+    },
+    {
+      "id": "D07",
+      "text": "Is it on the desk?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d07.m4a"
+    },
+    {
+      "id": "D08",
+      "text": "Can you help me find my book?",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d08.m4a"
+    },
+    {
+      "id": "D09",
+      "text": "Thanks, Sam.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d09.m4a"
+    },
+    {
+      "id": "D10",
+      "text": "This is my room.",
+      "voice": "Sam",
+      "origin": "approved-prototype-in-bundle",
+      "originID": "room",
+      "path": "p41-room/room.m4a"
+    },
+    {
+      "id": "D11",
+      "text": "I can’t find my book.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d11.m4a"
+    },
+    {
+      "id": "D12",
+      "text": "I write in my notebook.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d12.m4a"
+    },
+    {
+      "id": "D13",
+      "text": "My bag is on the chair.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d13.m4a"
+    },
+    {
+      "id": "D14",
+      "text": "I draw with a pencil.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d14.m4a"
+    },
+    {
+      "id": "D15",
+      "text": "The lamp is on the desk.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d15.m4a"
+    },
+    {
+      "id": "D16",
+      "text": "The clock is on the wall.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d16.m4a"
+    },
+    {
+      "id": "D17",
+      "text": "I read at my desk.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d17.m4a"
+    },
+    {
+      "id": "D18",
+      "text": "I like my room.",
+      "voice": "Sam",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "path": "p43-speaking/audio/d18.m4a"
+    }
+  ]
+}

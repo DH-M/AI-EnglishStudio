@@ -1,0 +1,1624 @@
+{
+  "schemaVersion": 1,
+  "courseID": "my-room-speaking",
+  "version": 1,
+  "locale": "en-US",
+  "audio": [
+    {
+      "id": "W01",
+      "text": "Cup.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p420-listening/word-cup-kristin-r2-v1.m4a",
+      "origin": "p42-v3",
+      "originID": "word-cup",
+      "bytes": 6900,
+      "sha256": "448471dbbd23325d614d8d4c477f32b213c95b7859909773ebfa41334405f8a4",
+      "durationMs": 726,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W02",
+      "text": "Book.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p420-listening/word-book-kristin-r2-v1.m4a",
+      "origin": "p42-v3",
+      "originID": "word-book",
+      "bytes": 9098,
+      "sha256": "2c73cc6776ad3819aeb7430e616ab6afecfd2d89bd21ba531fae6250c535b2ee",
+      "durationMs": 819,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W03",
+      "text": "Desk.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p420-listening/word-desk-kristin-r2-v1.m4a",
+      "origin": "p42-v3",
+      "originID": "word-desk",
+      "bytes": 10450,
+      "sha256": "b449a717b8d5949510eec14eae5f15573b95669612b89feb63aef1ba28d10ade",
+      "durationMs": 935,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W04",
+      "text": "Chair.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/word-chair.m4a",
+      "origin": "p42-v3",
+      "originID": "word-chair",
+      "bytes": 10701,
+      "sha256": "91458d61af9c0cb571b658c6bc6c7d5df7e84d4516f7baf08c7a58d3f6300561",
+      "durationMs": 946,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W05",
+      "text": "Window.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/word-window.m4a",
+      "origin": "p42-v3",
+      "originID": "word-window",
+      "bytes": 10760,
+      "sha256": "972750c48f69d2b17374acec94284f3f8c293798c4b6a1161f4e952c93e3533b",
+      "durationMs": 969,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W06",
+      "text": "Picture.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/word-picture.m4a",
+      "origin": "p42-v3",
+      "originID": "word-picture",
+      "bytes": 8996,
+      "sha256": "1eb1cd458608858b5432ac8175969d4b0230be3433d0b6d058890c9ffce33935",
+      "durationMs": 865,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W07",
+      "text": "Pen.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/w07.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "bytes": 7744,
+      "sha256": "4d8c4a7fae60cd9119de9fad10cc55903c1d82e686bbfbe3d16667ba40383e19",
+      "durationMs": 772,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W08",
+      "text": "Notebook.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/w08.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "bytes": 9990,
+      "sha256": "1c09ad01a9caf0325eb76dbf4b9077dce963b0da3391519e78aa55fd9e08e7bf",
+      "durationMs": 923,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W09",
+      "text": "Bag.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/w09.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "bytes": 11647,
+      "sha256": "13542869fcf4542a81341a6a156a242ebc72430d85f5ddcdc6b1559f8e4aa09d",
+      "durationMs": 1062,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W10",
+      "text": "Pencil.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/w10.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "bytes": 10935,
+      "sha256": "966d596fe60cf4f751951375444c42972b2bc157b55a8fb5158b08e27df9bfd6",
+      "durationMs": 993,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W11",
+      "text": "Lamp.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/w11.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "bytes": 10207,
+      "sha256": "753a819be29ce717f34b7cdee97011a1b2c7e14e8abb67afc4cf709e52e1a697",
+      "durationMs": 888,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "W12",
+      "text": "Clock.",
+      "voice": "Kristin",
+      "sourceID": "piper-kristin",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/w12.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-kristin-medium",
+      "bytes": 6739,
+      "sha256": "d32774b29c1bdeead7ac6fa42b778b782e4cfb7e4e6594be1a7286eff19a8875",
+      "durationMs": 702,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P01",
+      "text": "A cup.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p41-room/cup.m4a",
+      "origin": "p42-v3",
+      "originID": "a-cup",
+      "bytes": 6095,
+      "sha256": "963583ccdf285b9ef65a43dbfda91f4c2aed4e7b9e39ad48b42e1393216ad9d4",
+      "durationMs": 760,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P02",
+      "text": "A book.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p41-room/book.m4a",
+      "origin": "p42-v3",
+      "originID": "a-book",
+      "bytes": 6368,
+      "sha256": "dd4fc335e5c6f9b9b1ab9518c361dd9a51bb8167e74a246d2d04754bf3e851a3",
+      "durationMs": 795,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P03",
+      "text": "A desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p41-room/desk.m4a",
+      "origin": "p42-v3",
+      "originID": "a-desk",
+      "bytes": 7531,
+      "sha256": "188776fcd968d655c8ab017e17ae35e3e7b06ebb094c4d5badf95a63c3f23c02",
+      "durationMs": 981,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P04",
+      "text": "A chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p04.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 7228,
+      "sha256": "8bb2e30ffdb351b0e6be4e5bf09c9bfd7a572e5cf711c45773c607b7ce141e5c",
+      "durationMs": 900,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P05",
+      "text": "On the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p420-listening/on-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "on-desk",
+      "bytes": 8763,
+      "sha256": "0602441f47b31aa9c0677abab11cbd738354adb743b5bf10bd5c573fb1db3148",
+      "durationMs": 1120,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P06",
+      "text": "On the chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/on-chair.m4a",
+      "origin": "p42-v3",
+      "originID": "on-chair",
+      "bytes": 8851,
+      "sha256": "5ab67faa0ee574f504dd061fc7130b09827bf89d99edf71efd231dd7b059341d",
+      "durationMs": 1004,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P07",
+      "text": "Under the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/under-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "under-desk",
+      "bytes": 11327,
+      "sha256": "999e2666cbeeb7197de56ab7dbb32029755ece0871380efb9d9451e526da8045",
+      "durationMs": 1329,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P08",
+      "text": "On the wall.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/on-wall.m4a",
+      "origin": "p42-v3",
+      "originID": "on-wall",
+      "bytes": 7697,
+      "sha256": "0eb24daf1eb5dd2e9a660ab4575caa31f7f753b529beddd3c32eaf8460d280d7",
+      "durationMs": 888,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P09",
+      "text": "I see …",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p09.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 7855,
+      "sha256": "a0074ae9840278ec66cbdbb1a5e110109c5d29d78b9359bc35491a1564571d3b",
+      "durationMs": 935,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P10",
+      "text": "It’s …",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p10.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 4603,
+      "sha256": "7c7157b2b9f357795b9152ac59b20768da0104b94562fda75a7a24ca82ca04f5",
+      "durationMs": 517,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P11",
+      "text": "A pen.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p11.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 7213,
+      "sha256": "d5ae17e23a9572c40da0c1a520b765e73a51542ab802637c8c2a749880716495",
+      "durationMs": 842,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P12",
+      "text": "A notebook.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p12.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 9186,
+      "sha256": "d61ec5f1715c951119f7f377a9bccecf34a2348b293c70f9f612922d629499a0",
+      "durationMs": 1028,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P13",
+      "text": "My cup?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p13.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 7183,
+      "sha256": "bda7bfc8b0f88aefcef87932401773017d18b26f32332e093d3f2cce43da6373",
+      "durationMs": 842,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P14",
+      "text": "My book?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p14.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 8384,
+      "sha256": "f94b56ad3201e9a4b90e17b6dc042e9becc9da99cee045d654ce6375de9bce16",
+      "durationMs": 946,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P15",
+      "text": "My notebook?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p15.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 9554,
+      "sha256": "e17b7cf75d4a16ce6fe7bcb3255f70176c49eec3ff503c2904ab082eb7527356",
+      "durationMs": 1097,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P16",
+      "text": "A cup and a book.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p16.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12006,
+      "sha256": "f8d9dc35b6f28f132bdd75b93cea953ff797a9a768fe80f6a69f24eefb10c62d",
+      "durationMs": 1353,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P17",
+      "text": "Help, please.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p17.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11358,
+      "sha256": "1e86cc5590b01dd06887a6b823888afeb26d2c677ce970b7f0ded2115bd9323b",
+      "durationMs": 1306,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "P18",
+      "text": "Again, please.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/p18.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12606,
+      "sha256": "636f1a15ef338e7cc95cdf9db9c9398b5ce3759310b0a486b4058540141f8a57",
+      "durationMs": 1480,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q01",
+      "text": "What can you see?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q01.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "what-see",
+      "bytes": 10014,
+      "sha256": "52bb46b6bd1face9e54bcf887b54ede028b78bbeae0634faca5e995cd8d62e8d",
+      "durationMs": 1271,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q02",
+      "text": "A book or a cup?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q02.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11377,
+      "sha256": "0f786cada8778cbc5810f28677604a3490774d3796b3fc7781cf655c9b91cc2f",
+      "durationMs": 1318,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q03",
+      "text": "Where’s my cup?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q03.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "wheres-cup",
+      "bytes": 8880,
+      "sha256": "bfa4deb6102fd74d8f11eeb69cafaa5d19fd3f47f9d77923299913519f39a647",
+      "durationMs": 1120,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q04",
+      "text": "Oh, there it is!",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q04.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "oh-there",
+      "bytes": 11234,
+      "sha256": "62f586417ca5d17467b57936dbf8c83a794fce9be573a94a6eb4c5c880806cfd",
+      "durationMs": 1434,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q05",
+      "text": "Where is it?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q05.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "where-is-it",
+      "bytes": 8209,
+      "sha256": "a626bb184c82bf9a9db4698ffa30422b3faf46501fd8df818584ba42b5d84a37",
+      "durationMs": 1051,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q06",
+      "text": "Thank you!",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q06.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "thank-you",
+      "bytes": 7074,
+      "sha256": "5b6f05553bbb35a49a4eeeb1c3454855a762c1182f3952f8f1f770cff77324d4",
+      "durationMs": 969,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q07",
+      "text": "You’re welcome.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q07.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "welcome-reply",
+      "bytes": 7916,
+      "sha256": "f3074afddff2abc3cd2af295e597ea3902900a7251f8f539f14e8d70c0170f31",
+      "durationMs": 993,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q08",
+      "text": "Your turn!",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q08.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 9268,
+      "sha256": "bdf5c5a4d57415b4b806494554cedd0539f48499df4bd55b2c6b997d6bcb1941",
+      "durationMs": 1051,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q09",
+      "text": "Where’s my book?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q09.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "wheres-book",
+      "bytes": 10375,
+      "sha256": "238e04bd2e47144ebbb338ec494ec423119c3ccb4d502b64b2566155e7b31f78",
+      "durationMs": 1306,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q10",
+      "text": "It’s on the chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q10.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 10076,
+      "sha256": "97e0404069d66aeb5599595258a6376e5e4f383bd330e83db9261cbc60b40782",
+      "durationMs": 1190,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q11",
+      "text": "It’s on the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q11.m4a",
+      "origin": "approved-prototype-import",
+      "originID": "its-on-desk",
+      "bytes": 10775,
+      "sha256": "adc8d5e99c79a58cc0ae1a082b74bc6f8e5a971ffe3ff22d8ed10238dabfd1bc",
+      "durationMs": 1364,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q12",
+      "text": "It’s under the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q12.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 13321,
+      "sha256": "09f092c8ba9aa59bea331d1cd99eb7d42fa7b8f933c63fc356af579dbd961246",
+      "durationMs": 1562,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q13",
+      "text": "Where’s the book?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q13.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 10110,
+      "sha256": "af1651854a20ece1659fe14604ff7eae5cd70ecb8daf08e2ddc483f5406b101c",
+      "durationMs": 1178,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q14",
+      "text": "Here it is.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q14.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 10516,
+      "sha256": "8cd1a80f29d7cd61979137a7ecc5ddf10b3dee5f2767fccdbd9142163d8ac731",
+      "durationMs": 1190,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q15",
+      "text": "Sure. What are you looking for?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q15.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 17991,
+      "sha256": "903ed733abc386484fdcd7573d321a7816fac2242e112c6060e47c49fb4bf9ec",
+      "durationMs": 2171,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q16",
+      "text": "Yes, it is.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q16.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 10113,
+      "sha256": "a6c2753c5c5339db77c083be2de6ba6057319493866cbd1f768c60d393c414ca",
+      "durationMs": 1202,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q17",
+      "text": "No, it isn’t.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/q17.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11758,
+      "sha256": "5c44f1de5f7a2d288072c6371af40b72ba2f55d0b36971a9460cca565f37551b",
+      "durationMs": 1329,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "Q18",
+      "text": "There it is!",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/there-it-is.m4a",
+      "origin": "p42-v3",
+      "originID": "there-it-is",
+      "bytes": 8913,
+      "sha256": "69cbbdc41107f421a559d2c6b46ea2b5a85b6b961cb1eabfdd7554a8a3e420b0",
+      "durationMs": 1132,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E01",
+      "text": "I see a cup.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "starter-en/assets/audio/i-see-a-cup.m4a",
+      "origin": "p42-v3",
+      "originID": "i-see-cup",
+      "bytes": 9767,
+      "sha256": "e4f472fcb50e4b2ae9636932ce20cbb3c6cb1806c875245d52b9b340203b1620",
+      "durationMs": 1225,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E02",
+      "text": "I see a book.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/see-book.m4a",
+      "origin": "p42-v3",
+      "originID": "see-book",
+      "bytes": 10081,
+      "sha256": "14074273388860894e6869841a4069576ed34094d082144dd9c53f3fb5573389",
+      "durationMs": 1283,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E03",
+      "text": "I see a desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/see-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "see-desk",
+      "bytes": 10556,
+      "sha256": "dec088d20c3c970f1e014751669b06ebf7388ffc12890405b6bfe3d5336d0af5",
+      "durationMs": 1387,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E04",
+      "text": "I sit on the chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/sit-chair.m4a",
+      "origin": "p42-v3",
+      "originID": "sit-chair",
+      "bytes": 13227,
+      "sha256": "6d339e98d15e53441df4f5f3c50ca29777a941832828f40527b2ab1bbdc705e2",
+      "durationMs": 1562,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E05",
+      "text": "Light comes through the window.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/light-window.m4a",
+      "origin": "p42-v3",
+      "originID": "light-window",
+      "bytes": 15576,
+      "sha256": "933276fe190c248b8556349fbea4e81824c01266b22d5f147683e18012720fae",
+      "durationMs": 1759,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E06",
+      "text": "I see a picture on the wall.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/see-picture.m4a",
+      "origin": "p42-v3",
+      "originID": "see-picture",
+      "bytes": 15584,
+      "sha256": "667cca380e63177a5f8845bda4c783e092d685f368e1584e79307ce491e65736",
+      "durationMs": 1736,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E07",
+      "text": "I see a cup and a book.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e07.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 16854,
+      "sha256": "a647dfc0d9298a3cef90d934182b28239be8364d5e1dba2cf334812376f2d556",
+      "durationMs": 1875,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E08",
+      "text": "I write with a pen.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e08.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12859,
+      "sha256": "333afd5d8210a23af81658bc2948280da2eecddfbf09021bada0c9b2376ca7c3",
+      "durationMs": 1480,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E09",
+      "text": "The cup is on the chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/cup-is-on-chair.m4a",
+      "origin": "p42-v3",
+      "originID": "cup-is-on-chair",
+      "bytes": 12454,
+      "sha256": "7b89f9494d042029722b09d30a15153626aa784fcdf216bd0151875fd3b1e56a",
+      "durationMs": 1445,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E10",
+      "text": "The cup is on the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "starter-en/assets/audio/the-cup-is-on-the-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "cup-is-on-desk",
+      "bytes": 12844,
+      "sha256": "4ac7e6f61f62489e420b690f54ed0e6762597da85db7442e0a972dec592c7879",
+      "durationMs": 1666,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E11",
+      "text": "The cup is under the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/cup-is-under-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "cup-is-under-desk",
+      "bytes": 16101,
+      "sha256": "419b190cdcaa2d604edfefb44c1215fea0289d8a01d30f80330e3fcc07addf41",
+      "durationMs": 1875,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E12",
+      "text": "The book is on the chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/book-is-on-chair.m4a",
+      "origin": "p42-v3",
+      "originID": "book-is-on-chair",
+      "bytes": 12475,
+      "sha256": "610a051470ee009e1ee503504ea89c07c218afb9bc826c741c46643a2178ab2b",
+      "durationMs": 1445,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E13",
+      "text": "The book is under the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p42-formal/audio/book-is-under-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "book-is-under-desk",
+      "bytes": 14997,
+      "sha256": "2ab013214f840d38a4f6aa425aa6f6e47789c27e74f1094f961b82b231c3a123",
+      "durationMs": 1736,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E14",
+      "text": "The book is on the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p420-listening/book-is-on-desk.m4a",
+      "origin": "p42-v3",
+      "originID": "book-is-on-desk",
+      "bytes": 11792,
+      "sha256": "55fd32678bdb18da1c144e1c63fe70bb4f1c68f9abe9257c9aeb7e04419eb1b8",
+      "durationMs": 1573,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E15",
+      "text": "The pen is on the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e15.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 14320,
+      "sha256": "be1abb332a598d36e7c5422802d8766368857dbff277842945e82e1bb1e9c924",
+      "durationMs": 1701,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E16",
+      "text": "You’re welcome, Sam.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e16.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12730,
+      "sha256": "26224979f03b123091cf400628f4e15dd2c99751ca7346a522ab2d8d7d5f5ea7",
+      "durationMs": 1445,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E17",
+      "text": "Can you help me?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p41-room/help.m4a",
+      "origin": "approved-prototype-in-bundle",
+      "originID": "help",
+      "bytes": 9326,
+      "sha256": "7992d2d63cad8c5482f78508d2efa52c85d1c325e8fd044107fe8ce4c5e8cee4",
+      "durationMs": 1202,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E18",
+      "text": "Is my book on the chair?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e18.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 14886,
+      "sha256": "015bd939f8c6b41932f4d4f69ebc734f529d567422dfcee766be7672ba7ad8b4",
+      "durationMs": 1713,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E19",
+      "text": "Is my cup on the desk?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e19.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 15050,
+      "sha256": "9ba4d99672c2600dbec70cec21eb599f0b24812381f59944a7fb291cc75a5916",
+      "durationMs": 1736,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E20",
+      "text": "Can you say that again?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e20.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 14963,
+      "sha256": "2cfb5622f09510c76f49f7d0ac3c58316f80f007386a220f819899c20c5292fb",
+      "durationMs": 1713,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E21",
+      "text": "Where’s my notebook?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e21.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12998,
+      "sha256": "7b3df2fa43be23734c22d9dd9443721a81913927ab2834c657268bc576b64113",
+      "durationMs": 1492,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "E22",
+      "text": "Thank you, Sam.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/e22.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11145,
+      "sha256": "ce9d7224b8903cbeaee5ba912ba14ecd62825bcf10fff826538ad916f51c6bea",
+      "durationMs": 1271,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D01",
+      "text": "Welcome to my room.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d01.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12140,
+      "sha256": "dc46c759d362a451ac6039b0007832d56fb643f84aa3c48e1db3cbcf28fe2274",
+      "durationMs": 1376,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D02",
+      "text": "This is my desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d02.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 13630,
+      "sha256": "d982191e880d69431ded71ce3561dc931ae5cf128fc4dc370d6417565840f8e3",
+      "durationMs": 1538,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D03",
+      "text": "Look at the window.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d03.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11214,
+      "sha256": "a7028a888f4cf959919b087f02f74f6ea72b979725a8b7351051a92b954fcd3d",
+      "durationMs": 1271,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D04",
+      "text": "I like the light.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d04.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11357,
+      "sha256": "93ffb8964a329ac116e5da2c725bfcdedbdae1e805bb9e1b2e1e27bb6631eb45",
+      "durationMs": 1318,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D05",
+      "text": "I drink from this cup.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d05.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 13638,
+      "sha256": "561840c58bb44a9f6ebe6f9432836acfacb2e261fb3200d9ddc255af51c28347",
+      "durationMs": 1538,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D06",
+      "text": "I have a pen and a notebook.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d06.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 17435,
+      "sha256": "576baee7e80fad57d081eb3da8ddb346af7637785dc29620fb3807bdbb842538",
+      "durationMs": 1956,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D07",
+      "text": "Is it on the desk?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d07.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12605,
+      "sha256": "57ebdc16595b3247c66bbd15423ac4130d2a073a4ba1f444c55de82c5e15588f",
+      "durationMs": 1434,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D08",
+      "text": "Can you help me find my book?",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d08.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 17521,
+      "sha256": "bac71629134855264854b1ca7faa27013b14b5a3ed7ae95d344edcdd839bd6d7",
+      "durationMs": 1991,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D09",
+      "text": "Thanks, Sam.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d09.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 10908,
+      "sha256": "bd8693de5636711d3bfa2cb0e175bbcbb46e920f4de99c0432c479bddd1eba00",
+      "durationMs": 1295,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D10",
+      "text": "This is my room.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p41-room/room.m4a",
+      "origin": "approved-prototype-in-bundle",
+      "originID": "room",
+      "bytes": 10991,
+      "sha256": "e023e191d69f3cd19b0030d05098bafe9f3e9a6cf70cd6984b3b02ed4f1a7dbb",
+      "durationMs": 1399,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D11",
+      "text": "I can’t find my book.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d11.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 16139,
+      "sha256": "2d9cfb06076942e0669421f813f33c4d0db8dcba6466af8561fc0640160bcaa4",
+      "durationMs": 1805,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D12",
+      "text": "I write in my notebook.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d12.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 17455,
+      "sha256": "b1a16f1de9c006f571087bb371b6bc3d95d16aedb6682b21928383afc3f22889",
+      "durationMs": 1921,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D13",
+      "text": "My bag is on the chair.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d13.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 14673,
+      "sha256": "7ad99a21d19b5f0976b623d8312f815b18049e9c4087b7dbdfeb2fd4eb1c40df",
+      "durationMs": 1666,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D14",
+      "text": "I draw with a pencil.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d14.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 13407,
+      "sha256": "55c9209d4ca68d6c3a90b924394f7cd315fb6b766955487034283d125d917971",
+      "durationMs": 1515,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D15",
+      "text": "The lamp is on the desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d15.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 15900,
+      "sha256": "e64767ad2e3abc979fd9214b13b94722dc616144ddca46b4dac01d1d9fa7bf37",
+      "durationMs": 1817,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D16",
+      "text": "The clock is on the wall.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d16.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 12535,
+      "sha256": "f40845af16a04d06025a38185e88eb9638d284fd2a5feacc38b977d65da521ef",
+      "durationMs": 1411,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D17",
+      "text": "I read at my desk.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d17.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 13877,
+      "sha256": "827a765fc70f2604fe4bb6836d0c3f7c6131eab4277d281f847db8b2ad2a7434",
+      "durationMs": 1608,
+      "sampleRateHz": 22050
+    },
+    {
+      "id": "D18",
+      "text": "I like my room.",
+      "voice": "Sam",
+      "sourceID": "piper-ljspeech",
+      "license": "Public-Domain-US",
+      "path": "p43-speaking/audio/d18.m4a",
+      "origin": "piper-offline",
+      "originID": "en_US-ljspeech-high",
+      "bytes": 11521,
+      "sha256": "5f06097f599aa6f234f258f8862a9e19589411ea7d815374fdc118ea1ba1fb6f",
+      "durationMs": 1353,
+      "sampleRateHz": 22050
+    }
+  ],
+  "images": [
+    {
+      "id": "morning",
+      "path": "p43-speaking/images/morning.png",
+      "width": 780,
+      "height": 804,
+      "objects": [
+        {
+          "id": "desk",
+          "rect": [
+            0.084615,
+            0.597015,
+            0.566667,
+            0.089552
+          ]
+        },
+        {
+          "id": "chair",
+          "rect": [
+            0.735897,
+            0.507463,
+            0.146154,
+            0.104478
+          ]
+        },
+        {
+          "id": "window",
+          "rect": [
+            0.066667,
+            0.054726,
+            0.346154,
+            0.40796
+          ]
+        },
+        {
+          "id": "picture",
+          "rect": [
+            0.674359,
+            0.099502,
+            0.130769,
+            0.161692
+          ],
+          "placement": "on-wall"
+        },
+        {
+          "id": "book",
+          "rect": [
+            0.705129,
+            0.610697,
+            0.174359,
+            0.11194
+          ],
+          "placement": "on-chair"
+        },
+        {
+          "id": "cup",
+          "rect": [
+            0.199487,
+            0.513681,
+            0.141026,
+            0.126866
+          ],
+          "placement": "on-desk"
+        }
+      ],
+      "origin": "original-room-geometry",
+      "license": "studio-original",
+      "bytes": 77657,
+      "sha256": "4f73760a4e8094c875351b0922383970488c4a7d5352fbf454d965fe698dd3f6"
+    },
+    {
+      "id": "afternoon",
+      "path": "p43-speaking/images/afternoon.png",
+      "width": 780,
+      "height": 804,
+      "objects": [
+        {
+          "id": "desk",
+          "rect": [
+            0.084615,
+            0.597015,
+            0.566667,
+            0.089552
+          ]
+        },
+        {
+          "id": "chair",
+          "rect": [
+            0.735897,
+            0.507463,
+            0.146154,
+            0.104478
+          ]
+        },
+        {
+          "id": "window",
+          "rect": [
+            0.066667,
+            0.054726,
+            0.346154,
+            0.40796
+          ]
+        },
+        {
+          "id": "picture",
+          "rect": [
+            0.674359,
+            0.099502,
+            0.130769,
+            0.161692
+          ],
+          "placement": "on-wall"
+        },
+        {
+          "id": "book",
+          "rect": [
+            0.266667,
+            0.75,
+            0.174359,
+            0.11194
+          ],
+          "placement": "under-desk"
+        },
+        {
+          "id": "cup",
+          "rect": [
+            0.721795,
+            0.603234,
+            0.141026,
+            0.126866
+          ],
+          "placement": "on-chair"
+        }
+      ],
+      "origin": "original-room-geometry",
+      "license": "studio-original",
+      "bytes": 77288,
+      "sha256": "51693cf1eeaf5ac1c506fa3ef3855bdd0c839f25e02f7502de727051b396ee7b"
+    },
+    {
+      "id": "under-desk-drill",
+      "path": "p43-speaking/images/under-desk-drill.png",
+      "width": 780,
+      "height": 804,
+      "objects": [
+        {
+          "id": "desk",
+          "rect": [
+            0.084615,
+            0.597015,
+            0.566667,
+            0.089552
+          ]
+        },
+        {
+          "id": "chair",
+          "rect": [
+            0.735897,
+            0.507463,
+            0.146154,
+            0.104478
+          ]
+        },
+        {
+          "id": "window",
+          "rect": [
+            0.066667,
+            0.054726,
+            0.346154,
+            0.40796
+          ]
+        },
+        {
+          "id": "picture",
+          "rect": [
+            0.674359,
+            0.099502,
+            0.130769,
+            0.161692
+          ],
+          "placement": "on-wall"
+        },
+        {
+          "id": "book",
+          "rect": [
+            0.705129,
+            0.610697,
+            0.174359,
+            0.11194
+          ],
+          "placement": "on-chair"
+        },
+        {
+          "id": "cup",
+          "rect": [
+            0.449487,
+            0.742537,
+            0.141026,
+            0.126866
+          ],
+          "placement": "under-desk"
+        }
+      ],
+      "origin": "original-room-geometry",
+      "license": "studio-original",
+      "bytes": 77118,
+      "sha256": "e2264914298093f8bc8ee10d12de6e47e62eefa8262dec568d5ad8683989c983"
+    },
+    {
+      "id": "writing-corner",
+      "path": "p43-speaking/images/writing-corner.png",
+      "width": 780,
+      "height": 804,
+      "objects": [
+        {
+          "id": "desk",
+          "rect": [
+            0.094872,
+            0.532338,
+            0.358974,
+            0.084577
+          ]
+        },
+        {
+          "id": "chair",
+          "rect": [
+            0.682051,
+            0.365672,
+            0.194872,
+            0.087065
+          ]
+        },
+        {
+          "id": "pen",
+          "rect": [
+            0.15641,
+            0.435323,
+            0.241026,
+            0.08209
+          ],
+          "placement": "on-desk"
+        },
+        {
+          "id": "notebook",
+          "rect": [
+            0.671795,
+            0.487562,
+            0.2,
+            0.104478
+          ],
+          "placement": "on-chair"
+        }
+      ],
+      "origin": "studio-original-corner",
+      "license": "studio-original",
+      "bytes": 104408,
+      "sha256": "fc7768e1b9f5abf3cbd53dd05749c8698d66e351a6a993edd4ad2e2fc1e44c76"
+    },
+    {
+      "id": "school-prep",
+      "path": "p43-speaking/images/school-prep.png",
+      "width": 780,
+      "height": 804,
+      "objects": [
+        {
+          "id": "desk",
+          "rect": [
+            0.094872,
+            0.532338,
+            0.358974,
+            0.084577
+          ]
+        },
+        {
+          "id": "chair",
+          "rect": [
+            0.682051,
+            0.365672,
+            0.194872,
+            0.087065
+          ]
+        },
+        {
+          "id": "pencil",
+          "rect": [
+            0.158974,
+            0.437811,
+            0.241026,
+            0.08209
+          ],
+          "placement": "on-desk"
+        },
+        {
+          "id": "bag",
+          "rect": [
+            0.684615,
+            0.412935,
+            0.176923,
+            0.181592
+          ],
+          "placement": "on-chair"
+        }
+      ],
+      "origin": "studio-original-corner",
+      "license": "studio-original",
+      "bytes": 105716,
+      "sha256": "014bc46eedd477b10f15f21aa75f79f8c80c2a17975841c5c6edb2e3b80958ca"
+    },
+    {
+      "id": "evening-reading",
+      "path": "p43-speaking/images/evening-reading.png",
+      "width": 780,
+      "height": 804,
+      "objects": [
+        {
+          "id": "desk",
+          "rect": [
+            0.094872,
+            0.532338,
+            0.358974,
+            0.084577
+          ]
+        },
+        {
+          "id": "lamp",
+          "rect": [
+            0.210256,
+            0.253731,
+            0.189744,
+            0.248756
+          ],
+          "placement": "on-desk"
+        },
+        {
+          "id": "clock",
+          "rect": [
+            0.638462,
+            0.106965,
+            0.169231,
+            0.164179
+          ],
+          "placement": "on-wall"
+        }
+      ],
+      "origin": "studio-original-corner",
+      "license": "studio-original",
+      "bytes": 99024,
+      "sha256": "a05d1a709632a09ffc1971edb6f57b30a7e965b60f4fefdbc29e0758dc596e7f"
+    }
+  ],
+  "sources": [
+    {
+      "id": "piper-ljspeech",
+      "voice": "Sam",
+      "model": "en_US-ljspeech-high",
+      "modelRevision": "v1.0.0",
+      "modelSha256": "5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a",
+      "license": "Public-Domain-US",
+      "sourceLinks": [
+        "https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/en/en_US/ljspeech/high/MODEL_CARD",
+        "https://keithito.com/LJ-Speech-Dataset/",
+        "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-trained-from-scratch"
+      ]
+    },
+    {
+      "id": "piper-kristin",
+      "voice": "Kristin",
+      "model": "en_US-kristin-medium",
+      "modelRevision": "bae641dcb5a608cff81ccaf7ff018baaca1a33e1",
+      "modelSha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+      "license": "Public-Domain-US",
+      "sourceLinks": [
+        "https://huggingface.co/rhasspy/piper-voices/blob/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/kristin/medium/MODEL_CARD",
+        "https://brycebeattie.com/files/tts/",
+        "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-trained-from-scratch"
+      ]
+    },
+    {
+      "id": "studio-original",
+      "author": "AI English Studio",
+      "license": "studio-original",
+      "description": "Original offline course artwork; three base figures reuse the approved room vector source; three corner views are newly authored independent instructional illustrations."
+    }
+  ]
+}

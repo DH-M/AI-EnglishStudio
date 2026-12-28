@@ -127,6 +127,22 @@ public final class AI08SessionEngine: AI08SessionObservable {
     private var liveTask: Task<Void, Never>?
     private var timerTask: Task<Void, Never>?
     private var lastInteraction: TimeInterval?
+    private var offlinePracticeFence:(owner:UUID,began:TimeInterval)?
+    /// Suspend this conversation in place, including its inactivity extraction.
+    /// The practice cannot race a previously-authorized extraction already under way.
+    public func enterOfflinePractice(_ owner:UUID)->Bool {
+        if let f=offlinePracticeFence {return f.owner==owner}
+        guard !isEnding else{return false}
+        offlinePracticeFence=(owner,clock());timerTask?.cancel();timerTask=nil
+        collapse()
+        return !isReceiving && !isEnding
+    }
+    public func leaveOfflinePractice(_ owner:UUID) {
+        guard let f=offlinePracticeFence,f.owner==owner else{return}
+        offlinePracticeFence=nil
+        if let last=lastInteraction {lastInteraction=last+max(0,clock()-f.began)}
+        resumeTimer()
+    }
     private var host: AssistantCourseHostV1?
     private var receipt: AssistantPauseReceiptV1?
     private var currentToken: (() -> HostContextToken?)?
@@ -208,6 +224,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
         return false
     }
     private func touch() {
+        guard offlinePracticeFence == nil else{return}
         lastInteraction = clock(); timerTask?.cancel()
         guard sessionID != nil, isForeground else { return }
         timerTask = Task { @MainActor [weak self] in
@@ -217,7 +234,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     }
     /// Called on foreground before any new send; course activity never calls touch.
     @discardableResult public func checkExpiry() -> Bool {
-        guard isForeground, sessionID != nil, let last = lastInteraction,
+        guard offlinePracticeFence == nil, isForeground, sessionID != nil, let last = lastInteraction,
               clock() - last >= 1800 else { return false }
         end(); return true
     }
@@ -228,7 +245,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     }
     private func resumeTimer() {
         timerTask?.cancel()
-        guard isForeground, sessionID != nil, let last = lastInteraction else { return }
+        guard offlinePracticeFence == nil, isForeground, sessionID != nil, let last = lastInteraction else { return }
         let remaining = min(1800, max(0, 1800 - (clock() - last)))
         timerTask = Task { @MainActor [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000)) } catch { return }
@@ -237,7 +254,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     }
 
     @discardableResult public func openStandalone() -> Bool {
-        guard isForeground, !checkExpiry(), !isEnding, ensureAvailable(availability()) else { return false }
+        guard offlinePracticeFence == nil, isForeground, !checkExpiry(), !isEnding, ensureAvailable(availability()) else { return false }
         // A course-scoped panel cannot be converted to unscoped by clearing its reference.
         if isPresented { return host == nil && hasLivePresentation }
         changed(); isPresented = true; reference = nil; includesReference = false
@@ -246,7 +263,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     @discardableResult public func openCourse(_ host: AssistantCourseHostV1, from source: AssistantEntrySourceV1,
         token proposed: HostContextToken, reference: CourseReferenceV1?,
         currentToken: @escaping () -> HostContextToken?, referenceIsCurrent: (() -> Bool)? = nil) -> Bool {
-        guard isForeground, !checkExpiry(), !isEnding, ensureAvailable(host.availability),
+        guard offlinePracticeFence == nil, isForeground, !checkExpiry(), !isEnding, ensureAvailable(host.availability),
               ensureAvailable(availability()) else { return false }
         guard currentToken() == proposed, reference == nil || reference?.token == proposed else {
             show(.stalePage); return false
@@ -494,6 +511,7 @@ public final class AI08SessionEngine: AI08SessionObservable {
     /// Closes in-memory chat immediately. One locked binding, one extraction, no retry queue.
     public private(set) var endDetail = ""
     public func end() {
+        guard offlinePracticeFence == nil else{return}
         guard !isEnding else { return }
         guard let id = sessionID, let locked = binding else {
             if isPresented { changed(); releasePanel() }

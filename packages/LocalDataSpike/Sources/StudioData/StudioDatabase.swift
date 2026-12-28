@@ -29,7 +29,7 @@ public final class StudioDatabase: Sendable {
             let currentVersion = try writer.read { try Int.fetchOne($0,sql:"PRAGMA user_version") ?? -1 }
             if courseOnly {
                 if currentVersion < 5 { try StudioSchema.migrator().migrate(writer, upTo: StudioSchema.names[4]) }
-            } else { try StudioSchema.migrator().migrate(writer) }
+            } else if currentVersion < 6 { try StudioSchema.migrator().migrate(writer,upTo:StudioSchema.names[5]) }
             try writer.read { db in
                 try Self.recognize(db)
                 guard try Int.fetchOne(db,sql:"PRAGMA foreign_keys")==1 else { throw StoreError.damaged }
@@ -58,10 +58,23 @@ public final class StudioDatabase: Sendable {
     public func enablePersonalKnowledge() throws {
         try translated {
             try queue.read { try Self.recognize($0) }
-            try StudioSchema.migrator().migrate(queue)
+            let version=try queue.read { try Int.fetchOne($0,sql:"PRAGMA user_version") ?? -1 }
+            if version < 6 { try StudioSchema.migrator().migrate(queue,upTo:StudioSchema.names[5]) }
             try queue.read {
                 try Self.recognize($0)
-                guard try Int.fetchOne($0,sql:"PRAGMA user_version") == 6 else { throw StoreError.unsupportedSchema }
+                guard let v=try Int.fetchOne($0,sql:"PRAGMA user_version"), v==6 || v==7 else { throw StoreError.unsupportedSchema }
+            }
+        }
+    }
+
+    /// Only an explicitly opened offline-speaking lesson can opt in to v7.
+    public func enableSpeaking() throws {
+        try translated {
+            try queue.read { try Self.recognize($0) }
+            try StudioSchema.migrator().migrate(queue,upTo:StudioSchema.names[6])
+            try queue.read { db in
+                try Self.recognize(db)
+                guard try Int.fetchOne(db,sql:"PRAGMA user_version")==7 else {throw StoreError.unsupportedSchema}
             }
         }
     }
@@ -121,6 +134,7 @@ public final class StudioDatabase: Sendable {
             else { throw StoreError.damaged }
         }
         if version >= 6 { try PersonalKnowledgeSchema.validate(db) }
+        if version == 7 { try SpeakingSchema.validate(db) }
         guard try String.fetchOne(db,sql:"PRAGMA quick_check(1)")=="ok",
               try Row.fetchOne(db,sql:"PRAGMA foreign_key_check")==nil else { throw StoreError.damaged }
     }
@@ -141,7 +155,7 @@ public final class StudioDatabase: Sendable {
             var config=Configuration(); config.foreignKeysEnabled=true; config.busyMode = .timeout(5)
             let db=try DatabaseQueue(path:temporary.path,configuration:config)
             if courseOnly { try StudioSchema.migrator().migrate(db, upTo: StudioSchema.names[4]) }
-            else { try StudioSchema.migrator().migrate(db) }
+            else { try StudioSchema.migrator().migrate(db, upTo: StudioSchema.names[5]) }
             try db.read { connection in
                 guard try String.fetchOne(connection,sql:"PRAGMA journal_mode")?.lowercased()=="delete" else { throw StoreError.unavailable }
                 try Self.recognize(connection)

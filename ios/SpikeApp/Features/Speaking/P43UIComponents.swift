@@ -45,19 +45,18 @@ struct P43UIKicker:View {
 }
 struct P43UIRoom:View {
     let picture:P43UIResources.Picture
-    let imageURL:URL
+    let artwork:UIImage
     let highlighted:String?
     let select:(String)->Void
     let interactive:Bool
     var prefix="p43.scene."
+    var highlightedHint:String? = nil
     var body:some View {
         GeometryReader { g in
             let size=g.size
             ZStack(alignment:.topLeading) {
-                if let img=UIImage(contentsOfFile:imageURL.path) {
-                    Image(uiImage:img).resizable().scaledToFit().frame(width:size.width,height:size.height)
-                        .accessibilityHidden(true).allowsHitTesting(false)
-                }
+                Image(uiImage:artwork).resizable().scaledToFit().frame(width:size.width,height:size.height)
+                    .accessibilityHidden(true).allowsHitTesting(false)
                 // Small props are placed above broad background regions. The art and
                 // all target centres use the same fitted image dimensions.
                 ForEach(picture.objects.sorted{ ($0.rect[2]*$0.rect[3]) > ($1.rect[2]*$1.rect[3]) }) { spot in
@@ -73,6 +72,7 @@ struct P43UIRoom:View {
                                 .frame(width:w,height:h).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                             .accessibilityLabel(P43UIStyle.objectName(spot.id))
+                            .accessibilityValue(highlighted==spot.id ? (highlightedHint ?? "当前选择") : "")
                             .accessibilityIdentifier(prefix+spot.id)
                             .position(x:x,y:y)
                     } else if highlighted==spot.id {

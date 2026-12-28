@@ -35,6 +35,7 @@ enum StudioRoute: Hashable {
     case previousRoomSource(String),knowledgeSource(String)
     case archivedRecap(String, UUID)
     case roomModes, listeningMenu, listeningRecords, listeningQueue, listeningPreferences, roomPractice(P42PracticeEntry)
+    case speaking(P43Entry)
     case roomGuided, roomFree, recordingDiagnostics, listeningLab, listeningDiagnostics, roomListening, roomExploreSix
 }
 
@@ -104,7 +105,7 @@ extension StudioRoute {
     @State private var path:[StudioRoute]=[]
     var body:some View {
         NavigationStack(path:$path) {
-            TodayFeature(page:page)
+            TodayFeature(page:page,speakingWorkspace:container.workspace)
                 .courseAssistantLanding(page == .today ? "今天" : "探索")
                 .navigationDestination(for:StudioRoute.self){StudioShell(container:container).destination($0)}
         }
@@ -122,6 +123,9 @@ extension StudioRoute {
         case .knowledgeSource(let id): StudioKnowledgeSource(id:id)
         case .archivedRecap(let group,let session):
             P42ArchivedRecap(workspace:container.workspace,group:group,session:session).toolbar(.hidden,for:.tabBar)
+        case .speaking(let entry):
+            P43AdmissionGate(entry:entry,workspace:container.workspace,dock:container.assistant.dock)
+                .toolbar(.hidden,for:.tabBar)
         case .roomModes:
             P42ModeHub(workspace:container.workspace).courseAssistantLanding("My Room").toolbar(.hidden,for:.tabBar)
         case .listeningMenu:
@@ -144,7 +148,7 @@ extension StudioRoute {
             RoomExperienceView(mode: .guided).toolbar(.hidden, for: .tabBar)
         case .roomFree:
             RoomExperienceView(mode: .free).toolbar(.hidden, for: .tabBar)
-        case .feature(.today): TodayFeature(page: .today)
+        case .feature(.today): TodayFeature(page: .today,speakingWorkspace:container.workspace)
         case .feature(.learning): LearningFeature(workspace: container.workspace).protectedCourseAssistant("离线课程")
         case .feature(.speechCapture): SpeechCaptureFeature().protectedCourseAssistant("本地录音与英文练习")
         case .feature(.aiTutor): StudioCourseSettings(center: container.assistant).courseAssistantSurface(point:{nil},admit:{false})

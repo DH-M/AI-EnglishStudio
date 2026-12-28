@@ -46,6 +46,7 @@ import Foundation
     func speak(_ text:String,locale:String,started:@escaping @MainActor ()->Void,finished:@escaping @MainActor (Bool)->Void) throws {
         started(); finished(true)
     }
+    var offlinePracticeQuiescent: Bool { true }
     func stop() {}
 }
 

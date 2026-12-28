@@ -34,7 +34,10 @@ final class P42ModeHubUITests:XCTestCase {
         let a=app();tap(a,"p42f.entry")
         XCTAssertTrue(el(a,"p42h.modes").waitForExistence(timeout:8))
         XCTAssertTrue(el(a,"p42h.mode.listening").exists);XCTAssertTrue(el(a,"p42h.mode.explore").exists)
-        XCTAssertFalse(el(a,"p42h.mode.guidedSpeech").exists);XCTAssertFalse(el(a,"p42h.mode.freeSpeech").exists)
+        // Phase 15 actually implements both native modes; retain all historical
+        // listening/records assertions while checking the two authorized entrances.
+        XCTAssertTrue(el(a,"p42h.mode.guidedSpeech").exists)
+        XCTAssertTrue(el(a,"p42h.mode.freeSpeech").exists)
         XCTAssertFalse(el(a,"p42h.resume").exists)
         snap(a,"P42H-Home-Fresh")
         tap(a,"p42h.quick.records");XCTAssertTrue(el(a,"p42h.records.empty").waitForExistence(timeout:8))

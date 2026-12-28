@@ -49,6 +49,7 @@ struct P42RecapResults: View {
     let stopReplay: () -> Void
     let play: (P42FormalCourse.Node, Bool) -> Void
     var onReveal: (P42FormalCourse.Node, UUID) -> Void = { _, _ in }
+    @Environment(\.p42Navigate) private var navigate
     @State private var slow = false
 
     var body: some View {
@@ -59,6 +60,11 @@ struct P42RecapResults: View {
                 .onChange(of: slow) { _, _ in stopReplay() }
             P42SummaryFacts(state: state)
             roundOverview
+            StudioGatedButton("和 Sam 说一说") {
+                stopReplay()
+                navigate(.speaking(.init(mode:.guided,source:.recap,
+                    layoutID:P43Entry.matchingLayout(course:course,state:state))))
+            }.frame(minHeight:44).accessibilityIdentifier("p43.entry.recap").assistantAvoid12()
             ForEach(state.results, id: \.attempt.id) { result in
                 if let node = course.allNodes.first(where: { $0.id == result.taskID }) {
                     let identifier = "p42f.recap." + node.id

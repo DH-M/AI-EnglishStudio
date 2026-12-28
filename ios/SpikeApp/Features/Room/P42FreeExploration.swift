@@ -6,6 +6,7 @@ import AVFoundation
 @MainActor struct P42FreeExploration: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.p42GoHome) private var goHome
+    @Environment(\.studioCourseAssistant) private var assistant
     @State private var presentation=UUID()
     @State private var mounted=true
     @State private var wantsHome=false
@@ -21,6 +22,10 @@ import AVFoundation
     @State private var saving=false
     @State private var launching=false
     @State private var launchPermit:P42LinkedLaunchPermit?
+    @State private var speaking:P43Entry?
+    @State private var speakAfterDismiss:P43Entry?
+    @State private var returnCard:P42FormalCourse.Card?
+    @State private var cardExposures=Set<String>()
     @State private var go=false
     @State private var transitionReady=false
     private struct Exposure { let id=UUID(), at=Date(), object:String, version:Int }
@@ -32,7 +37,7 @@ import AVFoundation
                     P42FormalScene(course:c,state:s,node:nil,selected:opened?.objectID,demo:nil,
                         exploring:true,broad:false,choose:{ id in
                             guard !saving, pending == nil, let card=c.cards.first(where:{$0.objectID==id}) else { return }
-                            voice.stop(); audioStatus=nil; opened=card
+                            voice.stop(); audioStatus=nil; cardExposures=[];opened=card
                             record(Exposure(object:id,version:c.version))
                         },drop:{_,_,_ in},blank:{})
                 } else {ProgressView()}
@@ -64,7 +69,22 @@ import AVFoundation
                     course=c;scene=snapshot
                 } catch {message="暂时无法读取离线房间，原记录已保留。"}
             }
-            .onAppear{mounted=true}
+            .onAppear{
+                mounted=true
+                if speaking == nil,let card=returnCard,!wantsHome {
+                    returnCard=nil;opened=card // no new exploration fact, no automatic audio
+                }
+            }
+            .onChange(of:speaking){ _,next in
+                if next==nil,mounted,phase == .active,let card=returnCard,!wantsHome {
+                    returnCard=nil;opened=card
+                }
+            }
+            .navigationDestination(item:$speaking) { entry in
+                if let center=assistant {
+                    P43AdmissionGate(entry:entry,workspace:workspace,dock:center.dock)
+                }
+            }
             .onDisappear{mounted=false;invalidate()}
             .onChange(of:phase){ _,new in if new != .active {invalidate()} }
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { n in
@@ -78,7 +98,11 @@ import AVFoundation
             .navigationDestination(isPresented:$go) { P42ListeningView(workspace:workspace) }
             .sheet(item:cardSheet,onDismiss:{
                 voice.stop()
-                if wantsHome {finishHome()}
+                if let requested=speakAfterDismiss {
+                    speakAfterDismiss=nil
+                    if !wantsHome,mounted,phase == .active {speaking=requested}
+                    else {returnCard=nil;invalidate()}
+                } else if wantsHome {finishHome()}
                 else if mounted && phase == .active && transitionReady {transitionReady=false;go=true}
                 else {invalidate()}
             }) { card in
@@ -90,11 +114,26 @@ import AVFoundation
                                 guard mounted, phase == .active, !wantsHome, let clip=c.clip(id) else {return}
                                 let ticket=presentation
                                 let actual=voice.playLine(clip.text,accent:"en-US",clip:c.bytes(for:clip),rate:slow ? 0.8:1,
-                                    onStarted:{source,_ in if ticket==presentation {audioStatus=source == .bundled ? "随包示范 · "+clip.voice : "设备离线示范（非原声）"}},
+                                    onStarted:{source,_ in
+                                        if ticket==presentation {
+                                            audioStatus=source == .bundled ? "随包示范 · "+clip.voice : "设备离线示范（非原声）"
+                                            if source == .bundled {noteExposure(id,card:card,course:c)}
+                                        }
+                                    },
                                     onFinished:nil,onFailure:{if ticket==presentation {audioStatus="未能播放完整，可以重试。"}})
                                 if actual==nil {audioStatus="没有可用的本地示范，可以阅读或稍后重试。"}
-                            },stop:{voice.stop()},reveal:{_ in})
+                            },stop:{voice.stop()},reveal:{id in noteExposure(id,card:card,course:c)})
                             if let audioStatus { Text(audioStatus).font(.caption) }
+                            Button("用它说一句") {
+                                guard mounted,phase == .active,!wantsHome,!saving,!launching,
+                                      pending==nil,let scene,assistant != nil else{return}
+                                invalidate()
+                                returnCard=card
+                                speakAfterDismiss = .init(mode:.free,source:.card,
+                                    layoutID:P43Entry.matchingLayout(course:c,state:scene),objectID:card.objectID,carryLineIDs:Array(cardExposures))
+                                opened=nil
+                            }.frame(minHeight:44).disabled(saving || launching || pending != nil)
+                                .accessibilityIdentifier("p43.entry.card")
                             Divider(); Text("用这个物品练一项").font(.headline)
                             ForEach(c.allNodes.filter{$0.target == card.objectID && ($0.action == "find" || c.item(card.objectID)?.movable == true)}) { t in
                                 Button(t.group == "word" ? "听单词，点物品" : t.instruction) { launch(object:card.objectID,task:t.id) }
@@ -124,6 +163,15 @@ import AVFoundation
             if next==nil && opened != nil {invalidate()}
             opened=next
         })
+    }
+    // Transfer only a genuinely offered, edition-matching line from the currently
+    // visible card. Do not infer that offscreen rows/other cards were seen or heard.
+    private func noteExposure(_ audioID:String,card:P42FormalCourse.Card,course:P42FormalCourse) {
+        guard mounted,phase == .active,opened?.id==card.id,
+              let clip=course.clip(audioID), let line=P43Content.clips.values.first(where:{
+                  $0.english==clip.text && $0.voice==clip.voice
+              }) else{return}
+        cardExposures.insert(line.id)
     }
     private func invalidate() {
         presentation=UUID()

@@ -156,12 +156,42 @@ final class P43JourneyUITests:XCTestCase {
         tap(a,"p43.back");see(a,"p42f.summary");XCTAssertEqual(reveal(a,"p42f.result.S04a").label,first)
     }
     @MainActor func testLargeHelpAndListenOnlyReturnsWithoutMic() {
-        let a=launch(large:true);tap(a,"p43.entry.today");tap(a,"p43.act.2");see(a,"p43.task.s07a")
+        let a=launch(large:true);tap(a,"p43.entry.today");tap(a,"p43.act.2");let originalTitle=see(a,"p43.task.s07a").label
         let helpButton=see(a,"p43.help"),moreButton=see(a,"p43.more")
         for b in [helpButton,moreButton] {XCTAssertTrue(b.isHittable);XCTAssertGreaterThanOrEqual(b.frame.height,44);XCTAssertGreaterThanOrEqual(b.frame.width,44);XCTAssertTrue(a.frame.contains(CGPoint(x:b.frame.midX,y:b.frame.midY)))}
-        tap(a,"p43.more");tap(a,"p43.more.listen");see(a,"p43.performance")
-        _=reveal(a,"p43.performance.play");snap(a,"P43-ListenOnly");tap(a,"p43.performance.play")
-        tap(a,"p43.performance.return");see(a,"p43.task.s07a");noKey(a)
+        tap(a,"p43.more");tap(a,"p43.more.listen")
+        let mode=see(a,"p43.performance")
+        XCTAssertEqual(mode.label,"只听演出")
+        XCTAssertEqual(see(a,"p43.mediaStatus").label,"示范角色 · 麦克风关闭")
+        XCTAssertFalse(el(a,"p43.pause").exists);noKey(a)
+        // No reveal/swipe here: the entry itself must surface both primary controls.
+        let play=see(a,"p43.performance.play"),back=see(a,"p43.performance.return")
+        let mainScroll=a.scrollViews.firstMatch,nav=a.navigationBars.firstMatch
+        XCTAssertTrue(mainScroll.exists && nav.exists)
+        let sf=mainScroll.frame.intersection(a.frame),top=max(sf.minY,nav.frame.maxY)
+        let visible=CGRect(x:sf.minX,y:top,width:sf.width,height:max(0,sf.maxY-top))
+        for e in [mode,play,back] {
+            let frame=e.frame,part=visible.intersection(frame)
+            XCTAssertGreaterThan(frame.height,0);XCTAssertGreaterThan(frame.width,0)
+            XCTAssertFalse(part.isNull);XCTAssertGreaterThanOrEqual(part.height,frame.height*0.95)
+            XCTAssertGreaterThanOrEqual(part.width,frame.width*0.95)
+        }
+        for b in [play,back] {
+            XCTAssertTrue(b.isEnabled && b.isHittable)
+            XCTAssertGreaterThanOrEqual(b.frame.height,44);XCTAssertGreaterThanOrEqual(b.frame.width,44)
+        }
+        let fixed=see(a,"p43.primary")
+        XCTAssertEqual(fixed.label,"回到练习");XCTAssertTrue(fixed.isHittable)
+        XCTAssertGreaterThan(fixed.frame.width,fixed.frame.height,"Primary action must not wrap into a vertical column")
+        let spokenLine=a.staticTexts.matching(NSPredicate(format:"identifier BEGINSWITH %@","p43.line.")).firstMatch
+        XCTAssertFalse(spokenLine.exists,"Entering listen-only must not start any demonstration line")
+        snap(a,"P43-ListenOnly");tap(a,"p43.performance.play")
+        // Captions in performance mode are issued only by the actual playback-start
+        // callback. Accept any current cue instead of racing one short audio file.
+        XCTAssertTrue(spokenLine.waitForExistence(timeout:8),"No playback-start caption for the manual demonstration")
+        tap(a,"p43.performance.return");XCTAssertEqual(see(a,"p43.task.s07a").label,originalTitle)
+        XCTAssertFalse(el(a,"p43.performance").exists)
+        XCTAssertEqual(see(a,"p43.mediaStatus").label,"轮到你了 · 麦克风关闭");noKey(a)
         tap(a,"p43.help");tap(a,"p43.help.say");tap(a,"p43.help.example")
         _=reveal(a,"p43.line.Q14")
         let close=see(a,"p43.sheet.close")

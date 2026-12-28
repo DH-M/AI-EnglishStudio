@@ -49,6 +49,15 @@ import SwiftUI
         case .recap:return "从听力小结进入 · 回去仍是刚才的小结"
         case .card:return "从探索词卡进入 · 回去仍看这张词卡"}
     }
+    @ViewBuilder var performanceControls:some View {
+        // These controls belong to the actual listen-only presentation (never a placeholder).
+        Text("只听演出").font(.headline).accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("p43.performance")
+            .accessibilityHint("示范角色的对话，不算你已找到或说过。")
+        action("播放对话","play.circle","p43.performance.play",primary:true){m.send(.playPerformance)}
+        action("回到练习","arrow.uturn.backward","p43.performance.return"){handle(.listen)}
+        if caption {line(mainViewport)}
+    }
     @ViewBuilder var practice:some View {
         P43UIKicker(text:m.mode == .guided ? "故事练习   /   "+P43UIStyle.layoutName(l.layout) : "离线自练   /   "+P43UIStyle.layoutName(l.layout))
         Text(verbatim:nodeTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("p43.task."+l.node.rawValue)
@@ -62,11 +71,7 @@ import SwiftUI
             }.disabled(busy || l.listenOnly)
         }
         if l.listenOnly {
-            Text("只听演出 · 角色示范，不算你已找到或说过。").font(.subheadline).accessibilityIdentifier("p43.performance")
-            if caption { line(mainViewport) }
-            action("播放这段对话","play.circle","p43.performance.play",primary:true){m.send(.playPerformance)}
             action("下一幕或结束演出","forward.end","p43.performance.next"){m.send(.nextPerformance)}
-            action("回到我刚才的练习","arrow.uturn.backward","p43.performance.return"){handle(.listen)}
         } else {
             if l.node == .free {freePanel} else {guidedPanel}
             if caption,layer == nil {line(mainViewport)}
@@ -89,7 +94,7 @@ import SwiftUI
     }
     var referenceHint:String? {l.node == .s06Transfer || (l.node == .exercise && l.exerciseID=="G02") ? "Sam 正指向这里" : nil}
     var nodeTitle:String {l.listenOnly ? "听 Sam 和学习者示范" : l.publicTitle}
-    var taskPrompt:String {l.listenOnly ? "这是示范角色之间的对话，你可以在任一句停下。" : l.publicPrompt}
+    var taskPrompt:String {l.listenOnly ? "可以随时停下；角色示范不算你已找到或说过。" : l.publicPrompt}
     var guidedPanel:some View {
         VStack(alignment:.leading,spacing:8) {
             speaker("和 Sam 练习")

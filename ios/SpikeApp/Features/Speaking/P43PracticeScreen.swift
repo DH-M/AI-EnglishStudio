@@ -53,6 +53,7 @@ extension View {
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:13) {
                         Color.clear.frame(height:1).id("top").accessibilityHidden(true)
+                        if m.loaded && pictureOK && l.listenOnly {performanceControls}
                         if m.loaded && !isRecap && m.media.clips.contains(where:{["recoverable","unfinished"].contains($0.state)}) {
                             action("有未完成的录音保存 · 查看或处理","tray","p43.unfinished"){layer = .unfinished}.disabled(busy)
                         }
@@ -75,6 +76,7 @@ extension View {
                     }.padding(.horizontal,16).padding(.bottom,12).frame(maxWidth:580).frame(maxWidth:.infinity)
                 }.p43Viewport($mainViewport)
                     .onChange(of:l.node){_,_ in reader.scrollTo("top",anchor:.top)}
+                    .onChange(of:l.listenOnly){_,_ in reader.scrollTo("top",anchor:.top)}
             }
             if m.loaded && !isLanding && !isRecap && pictureOK {Divider(); footer}
         }

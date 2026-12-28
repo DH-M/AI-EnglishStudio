@@ -2,8 +2,11 @@ import SwiftUI
 
 @MainActor extension P43PracticeScreen {
     var footer:some View {
-        VStack(alignment:.leading,spacing:5) {
-            Text(verbatim:mediaStatus).font(.caption.weight(.semibold))
+        let compactListen = type.isAccessibilitySize && l.listenOnly
+        let compactStatus = compactListen && (m.media.phase == .idle || m.media.phase == .playing)
+        return VStack(alignment:.leading,spacing:5) {
+            Text(verbatim:compactStatus ? "麦克风关闭" : mediaStatus).font(.caption.weight(.semibold))
+                .accessibilityLabel(Text(verbatim:mediaStatus))
                 .foregroundStyle(recording ? .red : P43UIStyle.quiet)
                 .accessibilityIdentifier("p43.mediaStatus")
             switch m.media.phase {
@@ -23,7 +26,22 @@ import SwiftUI
                     .font(.body).frame(minHeight:44)
             default:
                 HStack(spacing:6) {
-                    if m.media.phase == .playing || l.active != nil {
+                    if compactListen {
+                        // Two glyphs at the user's chosen font size; keep the complete
+                        // spoken label and real pause/return action, with no redundant icon.
+                        let playing = m.media.phase == .playing || l.active != nil
+                        Button {
+                            if playing {m.send(.stop);m.media.stopPlayback()}
+                            else {handle(.listen)}
+                        } label: {
+                            Text(playing ? "暂停" : "返回").font(.body.bold())
+                                .padding(.horizontal,8).padding(.vertical,5)
+                                .frame(maxWidth:.infinity,minHeight:44)
+                                .foregroundStyle(.white).background(P43UIStyle.green,in:RoundedRectangle(cornerRadius:12))
+                                .contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel(playing ? "暂停" : "回到练习")
+                            .accessibilityIdentifier(playing ? "p43.pause" : "p43.primary")
+                    } else if m.media.phase == .playing || l.active != nil {
                         action("暂停","pause.fill","p43.pause",primary:true){m.send(.stop);m.media.stopPlayback()}
                     } else if l.listenOnly {
                         action("回到练习","arrow.uturn.backward","p43.primary",primary:true){handle(.listen)}

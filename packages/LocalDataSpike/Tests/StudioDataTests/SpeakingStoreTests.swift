@@ -150,6 +150,19 @@ final class SpeakingStoreTests:XCTestCase {
         try store.recoverPending()
         XCTAssertEqual(try store.list(session:session).map(\.state),["deleted"])
         try db.queue.read{d in XCTAssertEqual(try Int.fetchOne(d,sql:"SELECT COUNT(*) FROM speakingClips WHERE deletion IS NOT NULL"),1)}
+        // Exercise the descriptor reader at a chunk boundary and past one and two chunks.
+        for size in [65536,65537,131073] {
+            let id=UUID()
+            let payload=Data((0..<size).map { UInt8(truncatingIfNeeded:$0 ^ ($0 >> 16)) })
+            try store.save(id:id,session:session,attempt:attempt,bytes:payload,durationMs:500,
+                           createdMs:12000,saveFact:ev(id,clipID:id))
+            XCTAssertEqual(try store.bytes(for:id),payload)
+            let path=store.root.appendingPathComponent(id.uuidString.lowercased()+".m4a")
+            var changed=payload;changed[size-1] ^= 0xff
+            try changed.write(to:path)
+            XCTAssertThrowsError(try store.bytes(for:id))
+            XCTAssertEqual(try Data(contentsOf:path),changed)
+        }
     }
     func testUnrelatedFilesLinksAndForeignClipsAreNeverRemoved()throws{
         let dir=try uniqueDir(),(_,db,store)=try setup(dir)

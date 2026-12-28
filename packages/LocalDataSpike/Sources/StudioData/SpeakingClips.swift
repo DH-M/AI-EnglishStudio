@@ -42,14 +42,23 @@ public struct SpeakingClipStore: Sendable {
         let fd=openat(dir,leaf(i),O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC)
         if fd<0 && errno==ENOENT {return nil}
         guard fd>=0 else {throw StoreError.conflict}
-        let handle=FileHandle(fileDescriptor:fd,closeOnDealloc:true)
-        defer{try? handle.close()}
+        defer{_ = Darwin.close(fd)}
         var st=stat()
-        guard fstat(fd,&st)==0,UInt32(st.st_mode)&UInt32(S_IFMT)==UInt32(S_IFREG),st.st_nlink==1,st.st_size==Int64(i.size) else {throw StoreError.damaged}
+        guard (1...8*1024*1024).contains(i.size),
+              fstat(fd,&st)==0,UInt32(st.st_mode)&UInt32(S_IFMT)==UInt32(S_IFREG),st.st_nlink==1,st.st_size==Int64(i.size) else {throw StoreError.damaged}
+        // Read from the checked descriptor, including one extra byte to detect growth.
+        // POSIX read preserves the SwiftPM package's iOS 13.0 deployment floor.
         var bytes=Data()
+        var chunk=[UInt8](repeating:0,count:min(65536,i.size+1))
         while bytes.count<=i.size {
-            let next=try handle.read(upToCount:min(65536,i.size+1-bytes.count)) ?? Data()
-            if next.isEmpty {break};bytes.append(next)
+            let limit=min(chunk.count,i.size+1-bytes.count)
+            let n=chunk.withUnsafeMutableBufferPointer { buffer in
+                Darwin.read(fd,buffer.baseAddress!,limit)
+            }
+            if n<0 && errno==EINTR {continue}
+            guard n>=0 else {throw StoreError.damaged}
+            if n==0 {break}
+            bytes.append(contentsOf:chunk.prefix(n))
         }
         var after=stat()
         guard fstat(fd,&after)==0,after.st_nlink==1,after.st_size==st.st_size,

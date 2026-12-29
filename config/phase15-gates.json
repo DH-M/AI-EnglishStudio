@@ -737,6 +737,13 @@
       "shots": [
         "P43-LargeMic"
       ]
+    },
+    {
+      "name": "EnglishStudioSpikeTests/CourseAIEndToEndTests/testRoomRealHostRevokesLateInputAndIsolatesTeacherWire",
+      "covers": [
+        "T14",
+        "T24"
+      ]
     }
   ],
   "newHost": [

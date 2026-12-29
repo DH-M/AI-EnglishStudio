@@ -25,6 +25,22 @@ import CourseAssistantKit
     @Published var candidate: AI08ProviderBinding?
     @Published var binding: AI08ProviderBinding?
     @Published var includeObject = false
+    @Published var once = false
+    @Published private(set) var lastTiming = ""
+    private var finishingAt: TimeInterval?
+    private var submittedAt: TimeInterval?
+    private var beganAt: TimeInterval?
+    private var timing = [String]()
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+    private func measure(_ stage: String, from: TimeInterval?) {
+        guard let from else { return }
+        timing.append(stage + " " + String(Int(max(0, now - from) * 1000)) + " ms")
+    }
+    private func beganSpeaking() {
+        guard beganAt == nil, submittedAt != nil else { return }
+        beganAt = now
+        measure("提交到首声", from: submittedAt)
+    }
     @Published var referent: String?
     @Published var editing = false
     @Published var more = false
@@ -74,6 +90,7 @@ import CourseAssistantKit
         phase = .ready
     }
     private func resetContext() {
+        lastTiming = ""
         turns.removeAll()
         awaitingPlayback = nil
         referent = nil
@@ -127,6 +144,10 @@ import CourseAssistantKit
         pending?.cancel()
         pending = nil
         networkBinding = nil
+        finishingAt = nil
+        submittedAt = nil
+        beganAt = nil
+        timing.removeAll()
         editing = false
         draft = ""
         let quiet = device.stop()
@@ -183,6 +204,7 @@ import CourseAssistantKit
         guard phase == .listening else { return }
         phase = .finishing
         status = "核对听写中"
+        finishingAt = now
         device.finish()
     }
     private func receive(_ event: RoomVoiceEvent, id: UUID) {
@@ -191,7 +213,7 @@ import CourseAssistantKit
         case .authorizing: phase = .permission; status = "检查麦克风与识别权限"
         case .authorized: pause("已允许 · 请再点开始说")
         case .listening: phase = .listening; status = "正在听 · " + language
-        case .finishing: phase = .finishing; status = "核对听写中"
+        case .finishing: finishingAt = now; phase = .finishing; status = "核对听写中"
         case .partial(let text): draft = text
         case .failed(let message): review(draft, message)
         case let .final(text, confident):
@@ -268,6 +290,8 @@ import CourseAssistantKit
         guard valid(id), let m = model, device.quiet else { pause(); return }
         draft = ""
         phase = .thinking
+        measure("结束收音到听写", from: finishingAt)
+        submittedAt = now
         status = "正在理解"
         let reply = P43Semantics.resolve(text, lesson: m.lesson, referent: currentObject, teacher: teacher, prior: last?.scope == issued ? last?.response.text : nil)
         guard reply.needsAI, let binding else { handle(reply, text, source); return }
@@ -278,12 +302,18 @@ import CourseAssistantKit
            P43Utterance(prior.input).subjects == [object], m.lesson.availableObjects.contains(object) {
             instruction += "\nPrevious explicit object: " + object
         }
+        if once {
+            self.binding = nil
+            includeObject = false
+        }
         pending = Task { [weak self] in
             guard let self, valid(id) else { return }
             do {
+                let sentAt = now
                 let plan = try await rt.roomPlan(binding: binding, instruction: instruction, utterance: text,
                     allowed: { [weak self] in self?.valid(id) == true })
                 guard valid(id) else { if turnID == id { revoke() }; return }
+                measure("网络", from: sentAt)
                 let checked = P43Semantics.resolve(text, lesson: m.lesson, referent: currentObject, teacher: teacher, plan: plan, prior: last?.scope == issued ? last?.response.text : nil)
                 handle(checked, text, source)
             } catch {
@@ -332,6 +362,7 @@ import CourseAssistantKit
         if let line = lines.first, let url = m.assets.audio[line] {
             m.media.playDemo(url, rate: 1, onStart: { [weak self] in
                 guard let self, valid(id) else { return }
+                beganSpeaking()
                 phase = .speaking
                 status = name + " · 课程音频"
             }, onComplete: { [weak self] in
@@ -343,6 +374,7 @@ import CourseAssistantKit
             guard obtain() else { pause("声音被占用，可稍后重听。"); return }
             device.speak(turn.response.text, started: { [weak self] in
                 guard let self, valid(id) else { return }
+                beganSpeaking()
                 phase = .speaking
                 status = name + " · 系统朗读"
             }, finished: { [weak self] ok in self?.complete(turn, id: id, ok: ok) })
@@ -352,13 +384,15 @@ import CourseAssistantKit
         guard valid(id), phase == .speaking || phase == .preparing, let m = model else { return }
         release()
         guard ok, device.quiet else { pause("声音未播完。请看字幕或重听。"); return }
+        measure("首声到播毕", from: beganAt)
+        if !timing.isEmpty { lastTiming = timing.joined(separator: " · ") }
         if teacher { shown(turn) }
         if awaitingPlayback == turn.id, !teacher, let event = turn.response.event {
             m.send(.voice(event, turn.scope))
             issued = m.lesson.scope
         }
         awaitingPlayback = nil
-        guard autoNext, continuous, m.lesson.performable else { pause("麦克风关闭 · 可以继续"); return }
+        guard autoNext, continuous, m.lesson.performable, m.lesson.scope == turn.scope else { pause("麦克风关闭 · 可以继续"); return }
         phase = .tail
         status = "即将继续听"
         pending = Task { [weak self] in

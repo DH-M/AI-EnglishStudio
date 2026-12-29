@@ -26,6 +26,7 @@ extension View {
     @StateObject var m:P43UIModel
     @State var afterOptions:P43UILayer?
     @State var layer:P43UILayer?
+    @State var replacementScope:P43Scope?
     @State var helpPage:P43UIHelpPage = .home
     @State var request:P43UIExit?
     @State var promptRecordingChoice=false
@@ -107,11 +108,17 @@ extension View {
         .onChange(of:layer) { _,value in if value != nil && voiceActive {voice.pause()} }
         .sheet(isPresented:$voice.more,onDismiss:{if let next=afterOptions {afterOptions=nil;layer=next}}) { voiceOptions }
         .onChange(of:m.media.clips){_,_ in m.refreshMediaFacts(for:l.sessionID)}
-        .onChange(of:scenePhase){_,v in voice.scene(active:v == .active,background:v == .background); if v == .background {m.background();request=nil;promptRecordingChoice=false} else if v == .active {m.refreshMediaFacts(for:l.sessionID)} }
+        .onChange(of:scenePhase){_,v in voice.scene(active:v == .active,background:v == .background); if v == .background {replacementScope=nil;m.background();request=nil;promptRecordingChoice=false} else if v == .active {m.refreshMediaFacts(for:l.sessionID)} }
         .sheet(item:$layer,onDismiss:{
             m.closeRoom()
             if l.helpOpen {m.send(.closeHelp)}
             helpPage = .home;chosenTopic=nil;usageObject=nil
+            // A sheet replacement also dismisses the previous sheet. Open the
+            // new selection only after the previous one has been torn down.
+            if let scope = replacementScope {
+                replacementScope=nil
+                if scenePhase == .active, scope == l.scope { showRoom(replace:true) }
+            }
         }) { value in sheetBody(value) }
         .confirmationDialog(recording ? "仍在录音" : "本段还没保存",isPresented:$promptRecordingChoice,titleVisibility:.visible) {
             if recording {

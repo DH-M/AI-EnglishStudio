@@ -11,6 +11,31 @@ struct P43Utterance {
     var normal: String { words.joined(separator: " ") }
     var quoted: Bool { raw.contains(where: { "“”‘「」\"".contains($0) }) || raw.hasPrefix("'") }
     var pronoun: Bool { any(["it","that one","this one","its"]) }
+    var closesWithThanks: Bool {
+        guard !question, !negated else { return false }
+        let endings = ["thanks","thank you","thanks sam","thank you sam","thanks a lot","thank you very much","谢谢"]
+        let prefaces = ["","there it is ","here it is ","i found it ","oh there it is ","got it "]
+        return prefaces.contains { intro in endings.contains { normal == intro + $0 } }
+    }
+
+    /// Speech often has no punctuation. Require two complete noun/landmark
+    /// clauses in order, not a zip of independent subject and place lists.
+    var placePair: [(String,String)]? {
+        guard !question, !quoted else { return nil }
+        var rest = words[...]
+        var pair: [(String,String)] = []
+        for i in 0..<2 {
+            if i == 1, rest.first == "and" { rest = rest.dropFirst() }
+            if let det = rest.first, ["a","my","the","this"].contains(det) { rest = rest.dropFirst() }
+            guard let item = rest.popFirst(), P43Content.names[item] != nil else { return nil }
+            if rest.first == "is" || rest.first == "s" { rest = rest.dropFirst() }
+            guard let prep = rest.popFirst(), ["on","under"].contains(prep) else { return nil }
+            if let det = rest.first, ["a","my","the","this"].contains(det) { rest = rest.dropFirst() }
+            guard let landmark = rest.popFirst(), ["desk","chair","wall"].contains(landmark) else { return nil }
+            pair.append((item,prep + "-" + landmark))
+        }
+        return rest.isEmpty && pair[0].0 != pair[1].0 ? pair : nil
+    }
     var requestsAction: Bool {
         let verbs = ["move","moved","put","drag","remove","delete","change","score","grade","open","close","pick","turn"]
         for (i,word) in words.enumerated() where verbs.contains(word) {

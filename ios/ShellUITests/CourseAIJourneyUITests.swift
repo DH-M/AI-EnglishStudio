@@ -30,8 +30,9 @@ final class CourseAIJourneyUITests: XCTestCase {
         guard reveal(control,in:app) else { return XCTFail("Required course control not reachable: " + id,file:file,line:line) }
         XCTAssertTrue(control.isEnabled,id,file:file,line:line); control.tap()
     }
-    @MainActor private func snap(_ a: XCUIApplication, _ name: String) {
-        let shot = XCTAttachment(data:a.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png")
+    @MainActor private func snap(_: XCUIApplication, _ name: String) {
+        // Include the system keyboard without resolving the app element again.
+        let shot = XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png")
         shot.name=name; shot.lifetime = .keepAlways; add(shot)
     }
     /// No microphone permissions, credentials or HTTP requests. The real course

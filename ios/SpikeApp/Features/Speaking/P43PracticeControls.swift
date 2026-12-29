@@ -251,7 +251,7 @@ import UIKit
             action("藏起示范，重新说一遍","arrow.counterclockwise","p43.retry"){layer=nil;m.send(.retry)}
             action("练习方式","slider.horizontal.3","p43.more.ways"){layer = .ways}
             if l.node == .free || (l.node == .exercise && ["G10","G13","G17","G18","G20","G21"].contains(l.exerciseID ?? "")) {action("换一幅图","photo","p43.more.layout"){layer = .layouts}}
-            if l.node == .free || (l.node == .exercise && ["G07","G08","G10","G13","G14","G15"].contains(l.exerciseID ?? "")) {action(l.exerciseID=="G07" ? "换两件物品":"换一个物品","move.3d","p43.more.object"){showRoom(replace:true)}}
+            if l.node == .free || (l.node == .exercise && ["G07","G08","G10","G13","G14","G15"].contains(l.exerciseID ?? "")) {action(l.exerciseID=="G07" ? "换两件物品":"换一个物品","move.3d","p43.more.object"){replacementScope=l.scope;layer=nil}}
             if l.node == .free {action("换话题","square.grid.2x2","p43.more.topic"){chosenTopic=nil;layer = .topics}}
             Toggle("显示正在听的英文",isOn:$caption).frame(minHeight:44)
         }

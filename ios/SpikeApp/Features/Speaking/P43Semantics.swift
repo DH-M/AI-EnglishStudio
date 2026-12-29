@@ -59,10 +59,14 @@ struct P43Semantics {
         lesson.node == .s08a || ["G17","G18","G20","G21","G23"].contains(lesson.exerciseID ?? "")
     }
     var sayTask: Bool {
-        lesson.node == .s07d || ["G06","G10","G11","G12","G14","G15"].contains(lesson.exerciseID ?? "")
+        lesson.node == .s07d || pointed || ["G06","G10","G11","G12","G14","G15"].contains(lesson.exerciseID ?? "")
+    }
+    private var pointed: Bool {
+        guard ["G09","G13"].contains(lesson.exerciseID ?? "") else { return false }
+        return lesson.facts.contains { $0.kind == "foundObject" && $0.scope == lesson.scope && $0.objectID == lesson.objectID }
     }
     var pointTask: Bool {
-        lesson.node == .s07a || ["G09","G13"].contains(lesson.exerciseID ?? "")
+        lesson.node == .s07a || (["G09","G13"].contains(lesson.exerciseID ?? "") && !pointed)
     }
     var clarify: P43Reply { P43Reply("Which thing do you mean?") }
 
@@ -99,6 +103,10 @@ struct P43Semantics {
         if input.any(["if","imagine","suppose","pretend","would","could be","might be"]) {
             return P43Reply("Do you mean the picture, or an idea for a story?")
         }
+        // These are complete pointing utterances. Only an actual hit can complete the task.
+        if pointTask, ["here it is","there it is"].contains(s) {
+            return P43Reply("Can you point to it for me?")
+        }
         if ["the","a","is","on","under","my","and","to","i see","it s","it is","where s","where is"].contains(where: {
             s == $0 || s.hasSuffix(" " + $0)
         }) { return P43Reply(command: .review) }
@@ -112,7 +120,7 @@ struct P43Semantics {
                 return P43Reply("Tell me more about the \(subject). What happened next?", object:subject)
             }
         }
-        if ["thanks","thank you","thanks sam","thank you sam","thanks a lot","thank you very much","谢谢"].contains(s) {
+        if !input.quoted, input.closesWithThanks {
             return clips(["Q07"], object: last)
         }
         if ["you re welcome","you are welcome","you re welcome sam","no problem","my pleasure","youre welcome"].contains(s) {
@@ -144,6 +152,9 @@ struct P43Semantics {
             }
         }
         if items.count > 1 {
+            if lesson.node == .free, items.count == 2, let response = comparePlaces() {
+                return response
+            }
             if items.count == 2, input.any(["and"]), input.place == nil, !input.search {
                 let pair = items.joined(separator: " and the ")
                 return P43Reply("The \(pair)! Which one do you use more?")
@@ -174,6 +185,10 @@ struct P43Semantics {
         if lesson.exerciseID == "G04", input.place == "on-chair" {
             return P43Reply("A chair is a good place to sit. What do you do there?", object: "chair")
         }
+        if lesson.exerciseID == "G05", explicit == "window", !input.negated, !input.question, input.place == nil,
+           input.bare || input.any(["through the window","from the window","light","sunlight"]) {
+            return P43Reply("The light comes through the window. Do you like the light?", object:"window")
+        }
         if let place = input.place {
             guard let object = target else { return clarify }
             if explicit == nil, !input.pronoun, !["on","under","is","isn","isnt"].contains(input.words.first ?? "") {
@@ -193,7 +208,8 @@ struct P43Semantics {
                 return location(object, question: true)
             }
             if input.bare {
-                if !sayTask && (askTask || last != nil || lesson.topicID == "F04" || lesson.exerciseID == "G19") {
+                let answeringSearch = lesson.topicID == "F05" && prior != nil && prior == P43Content.clips["Q15"]?.english
+                if !sayTask && (askTask || answeringSearch || last != nil || lesson.topicID == "F04" || lesson.exerciseID == "G19") {
                     return location(object, question: true)
                 }
                 if node == .free, lesson.topicID == nil {
@@ -217,6 +233,24 @@ struct P43Semantics {
         }
         if ["no","no thanks"].contains(s) { return P43Reply("What would you like to talk about?") }
         return P43Reply("Let’s talk about My Room. What can you see?", needsAI: true)
+    }
+
+    private func comparePlaces() -> P43Reply? {
+        guard let pair = input.placePair else { return nil }
+        var ids: [String] = [], sentences: [String] = []
+        for (item,position) in pair {
+            guard let actual = P43Content.place(of:item,in:lesson.layout),
+                  let short = P43Content.short(item,in:lesson.layout),
+                  let phrase = P43Content.clips[short]?.english.lowercased() else { return nil }
+            let sentence = "The " + item + " is " + phrase
+            guard actual == position else {
+                return P43Reply("Let’s look again. " + sentence, object:item)
+            }
+            sentences.append(sentence)
+            if let id = P43Content.subject(item,in:lesson.layout) { ids.append(id) }
+        }
+        if ids.count == pair.count { return clips(ids,object:pair.last?.0) }
+        return P43Reply(sentences.joined(separator:" "),object:pair.last?.0)
     }
 
     func respondToUse(_ object: String) -> P43Reply {

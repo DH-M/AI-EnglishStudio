@@ -62,6 +62,100 @@ final class CourseAIEndToEndTests: XCTestCase {
         XCTAssertFalse(e.isReceiving); XCTAssertFalse(e.isEnding)
     }
     #if DEBUG && targetEnvironment(simulator)
+    @MainActor func testRoomRealHostRevokesLateInputAndIsolatesTeacherWire() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let workspace = StudioWorkspace(support:{root})
+        let center = StudioCourseAssistant(workspace:workspace)
+        try await center.prepareLibrary()
+        let store = try AI08ConfigStore(persistence:AI08ConfigFile(supportDirectory:root),vault:JourneyVault())
+        let wire = JourneyWire(), provider = AI08DeepSeekProvider(store:store,transport:wire)
+        try store.setEnabled(true)
+        let config = try store.save(alias:"room",modelID:"local-test-model",newKey:"synthetic-dock-fixture")
+        let selection = try XCTUnwrap(store.configs.first?.binding)
+        try await provider.testMinimalQuestion(binding:selection){_ in}
+        try store.setDefault(config)
+        wire.clear()
+        let runtime = AI08CourseRuntime(store:store,provider:provider,repository:center.library)
+        runtime.updateReachability(true)
+        center.installTestRuntime12(runtime)
+        let dock = center.dock, page = UUID()
+        XCTAssertTrue(dock.admitOfflinePractice(page))
+        XCTAssertTrue(P43AudioOwnership.enter(page))
+        let host = P43UIModel(entry:.init(mode:.free,source:.hub),workspace:workspace)
+        let io = DockFixtureIO12()
+        let session = P43Conversation(device:RoomVoiceDevice(io:io,needsPrompt:{false}))
+        defer {
+            session.end()
+            host.disappear()
+            P43AudioOwnership.leave(page)
+            dock.leaveOfflinePractice(page)
+        }
+        func until(_ ready: () -> Bool) async {
+            let deadline = Date().addingTimeInterval(6)
+            while !ready(), Date() < deadline { await Task.yield() }
+            XCTAssertTrue(ready())
+        }
+        await host.appear()
+        host.send(.startFree(topic:nil,start:0))
+        session.open(host,dock:dock)
+        session.configure()
+        await until { session.candidate == selection }
+        XCTAssertNil(session.binding)
+        XCTAssertTrue(wire.turns.isEmpty)
+        session.binding = selection
+        session.once = true
+        session.includeObject = true
+        session.start()
+        await until { io.input != nil }
+        let first = try XCTUnwrap(io.input)
+        first(.voiceActivity)
+        first(.partial("My book"))
+        session.finish()
+        first(.final("My book has vanished.",confident:true))
+        first(.final("stale",confident:true))
+        await until { session.phase == .speaking }
+        XCTAssertEqual(wire.turns.count,1)
+        XCTAssertEqual(wire.turns.first?.count,2)
+        XCTAssertEqual(wire.turns.first?.last?["content"],"My book has vanished.")
+        XCTAssertNil(session.binding)
+        XCTAssertFalse(session.includeObject)
+        // Fixture returns card JSON. No raw or rejected text can be rendered.
+        XCTAssertEqual(session.last?.response.text,"Could you tell me which thing you mean?")
+        let staleOutput = try XCTUnwrap(io.spoke)
+        session.pause()
+        staleOutput(true)
+        XCTAssertEqual(session.phase,.paused)
+        session.binding = selection
+        session.start()
+        await until { io.input != nil }
+        let stale = try XCTUnwrap(io.input)
+        stale(.partial("unsubmitted fragment"))
+        session.switchRole()
+        stale(.final("late user",confident:true))
+        XCTAssertTrue(session.teacher)
+        XCTAssertTrue(session.draft.isEmpty)
+        XCTAssertNil(session.binding)
+        XCTAssertNil(session.last)
+        session.edit("What else?")
+        session.sendDraft()
+        XCTAssertEqual(session.phase,.speaking)
+        session.switchRole()
+        XCTAssertFalse(session.teacher)
+        XCTAssertEqual(wire.turns.count,1)
+        XCTAssertFalse(P43AudioOwnership.hasMediaOwner)
+        session.start()
+        await until { io.input != nil }
+        let late = try XCTUnwrap(io.input)
+        session.scene(active:false,background:true)
+        late(.final("background",confident:true))
+        session.scene(active:true,background:false)
+        XCTAssertEqual(session.phase,.paused)
+        XCTAssertNil(io.input)
+        XCTAssertEqual(session.turns.count,1)
+        XCTAssertEqual(wire.turns.count,1)
+    }
+
     @MainActor func testOfflineSpeakingGateBlocksBusyTeacherAndOtherAudioUntilManualResume() async throws {
         let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:tmp) }

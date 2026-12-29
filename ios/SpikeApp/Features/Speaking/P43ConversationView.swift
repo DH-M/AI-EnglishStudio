@@ -91,7 +91,7 @@ import CourseAssistantKit
         if voice.teacher {
             Button(voice.folded ? "展开老师提示" : "收起老师提示"){voice.folded.toggle()}.frame(minHeight:44)
         }
-        Text(voice.binding.map { "在线增强 · " + $0.modelID } ?? "本机问答 · 支持物品和位置")
+        Text(voice.binding.map { (voice.once ? "单次在线增强 · " : "在线增强 · ") + $0.modelID } ?? "本机问答 · 支持物品和位置")
             .font(.footnote).accessibilityIdentifier("p43.voice.capability")
     }
     var voicePrompt: String {
@@ -176,7 +176,14 @@ import CourseAssistantKit
                         Button("撤回发送许可"){voice.revoke()}
                     } else if let selection = voice.candidate {
                         Text(selection.providerID + " · " + selection.modelID)
+                        Button("仅同意 " + voice.name + " 下次使用增强时发送一次") {
+                            voice.once = true
+                            voice.binding = selection
+                            voice.candidate = nil
+                            voice.status = "已允许单次发送 · 麦克风关闭"
+                        }
                         Button("同意本次与 " + voice.name + " 连续发送问题文字") {
+                            voice.once = false
                             voice.binding = selection
                             voice.candidate = nil
                             voice.status = "已允许当前角色发送 · 麦克风关闭"
@@ -185,6 +192,11 @@ import CourseAssistantKit
                         Button("检查所选服务与模型"){voice.configure()}
                     }
                     Text(voice.status).font(.footnote)
+                }
+                if !voice.lastTiming.isEmpty {
+                    Section("上次完整回复 · 仅本次显示") {
+                        Text(voice.lastTiming).font(.footnote)
+                    }
                 }
             }.navigationTitle("语音与隐私").navigationBarTitleDisplayMode(.inline)
                 .toolbar {Button("返回"){voice.more=false}}

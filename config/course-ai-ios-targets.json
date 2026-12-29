@@ -9,6 +9,7 @@
     "CourseAIEndToEndTests/testDockPermissionInactiveBackgroundAndFreshReopen",
     "CourseAIEndToEndTests/testOfflineSpeakingGateBlocksBusyTeacherAndOtherAudioUntilManualResume",
     "CourseAIEndToEndTests/testRealCourseConsentMockTransportAndPersistentKnowledgeJourney",
+    "CourseAIEndToEndTests/testRoomRealHostRevokesLateInputAndIsolatesTeacherWire",
     "CourseAIKnowledgeDurabilityTests/testExtractEditDeleteAndReplayInRealCourseStore",
     "CourseAIKnowledgeDurabilityTests/testKnowledgeUnavailableDoesNotClaimSavingOrBlockCourse",
     "CourseFixtureTests/testCourseFixtureIsDecodedInActualAppBundle",

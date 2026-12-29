@@ -302,5 +302,6 @@
   "P43VoiceUITests/testContinuousDeviceEventsAndLayout",
   "P43VoiceUITests/testLargeVoiceStopAndReturn",
   "P43VoiceUITests/testTeacherReturnsToPositionAndKeyboard",
-  "UnifiedCourseRuntimeTests/testRoomPlanFenceIsolationRevocationAndOffline"
+  "UnifiedCourseRuntimeTests/testRoomPlanFenceIsolationRevocationAndOffline",
+  "CourseAIEndToEndTests/testRoomRealHostRevokesLateInputAndIsolatesTeacherWire"
 ]
